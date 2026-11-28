@@ -128,7 +128,7 @@ export default function TaskmanduActivityMinutes({ onCancel, onSaved, lastMeetin
   return (
     <div className="flex flex-col gap-4">
       <button onClick={onCancel} className="self-start text-sm text-slate-500 hover:text-slate-700">← Back to meetings</button>
-      <PageHeader icon="notes" title="Build minutes from Taskmandu" description="Collect status movements and subtask comments, grouped like a daily standup, then review before saving. Nothing is pushed back to Taskmandu." />
+      <PageHeader showTitle icon="notes" title="Build minutes from Taskmandu" description="Collect status movements and subtask comments, grouped like a daily standup, then review before saving. Nothing is pushed back to Taskmandu." />
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Activity from"><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></Field>

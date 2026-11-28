@@ -186,7 +186,7 @@ export function Section({
           aria-controls={`${id}-body`}
           className="flex min-w-0 flex-1 items-center gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
         >
-          <span className="truncate text-sm font-semibold tracking-tight text-slate-900">{title}</span>
+          <span className="max-w-[75%] shrink-0 truncate text-sm font-semibold tracking-tight text-slate-900">{title}</span>
           {count !== undefined && count !== '' && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${toneSoft[tone]}`}>{count}</span>}
           {subtitle && <span className="hidden truncate text-xs font-normal text-slate-500 md:inline">{subtitle}</span>}
         </button>
@@ -301,13 +301,17 @@ export interface QuickLink {
   tab: string;
 }
 
+/**
+ * The line under the page title. The shell's top bar already shows the page name, so this is only a slim
+ * toolbar: what the page is for, a status line, and the page's main actions. Pass `showTitle` for a
+ * sub-view that needs its own heading (e.g. a screen you open from inside a tab).
+ */
 export function PageHeader({
   title,
   description,
-  icon,
   status,
   actions,
-  links,
+  showTitle = false,
 }: {
   title: string;
   description?: ReactNode;
@@ -315,42 +319,19 @@ export function PageHeader({
   /** One line under the description — e.g. "Last synced 4 min ago". */
   status?: ReactNode;
   actions?: ReactNode;
-  /** "Go to" shortcuts to other tabs. */
+  /** Kept for existing callers; the sidebar already links every page. */
   links?: QuickLink[];
+  showTitle?: boolean;
 }) {
+  if (!showTitle && !description && !status && !actions) return null;
   return (
-    <header className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          {icon && (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">
-              <Icon name={icon} className="h-5 w-5" />
-            </span>
-          )}
-          <div className="min-w-0">
-            <h1 className="text-lg font-semibold leading-tight tracking-tight text-slate-900 sm:text-xl">{title}</h1>
-            {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
-            {status && <div className="mt-1 text-xs text-slate-500">{status}</div>}
-          </div>
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0 flex-1">
+        {showTitle && <h2 className="text-lg font-semibold leading-tight tracking-tight text-slate-900">{title}</h2>}
+        {description && <p className={`text-sm text-slate-600 ${showTitle ? 'mt-0.5' : ''}`}>{description}</p>}
+        {status && <div className="mt-0.5 text-xs text-slate-500">{status}</div>}
       </div>
-
-      {links && links.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-3">
-          <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-slate-400">Go to</span>
-          {links.map((l) => (
-            <button
-              key={l.tab}
-              onClick={() => goTab(l.tab)}
-              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
-            >
-              {l.label}
-              <Icon name="arrow" className="h-3 w-3" />
-            </button>
-          ))}
-        </div>
-      )}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
