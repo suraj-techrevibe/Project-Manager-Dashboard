@@ -185,19 +185,15 @@ export default function BossOperationsWorkspace() {
   const sectionTitle = (title: string, description?: string) => <div><h3 className="text-base font-semibold text-slate-900">{title}</h3>{description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}</div>;
 
   return <div className="flex flex-col gap-4">
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><div className="text-xs font-semibold uppercase tracking-wider text-indigo-600">Private management workspace</div><h2 className="mt-1 text-2xl font-semibold text-slate-900">Boss & Business Operations</h2><p className="mt-1 max-w-2xl text-sm text-slate-500">Capture what matters, turn selected goals into proposed plans, and record the boss’s decisions before coordinating delivery.</p></div>
-      <div className="flex gap-2"><button type="button" onClick={() => void load()} className={secondary}>Refresh</button><button type="button" onClick={openNewGoal} className={primary}>+ Record goal</button></div>
-    </header>
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}<button className="ml-2 underline" onClick={() => setNotice('')}>Dismiss</button></div>}
-    <nav className="flex gap-1 overflow-x-auto border-b border-slate-200">{tabs.map((t) => <button key={t.id} type="button" onClick={() => { setTab(t.id); setNotice(''); }} className={buttonTab(t.id)}>{t.label}{t.id === 'plans' && awaiting.length > 0 ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px]">{awaiting.length}</span> : null}</button>)}</nav>
+    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200"><nav className="flex gap-1 overflow-x-auto">{tabs.map((t) => <button key={t.id} type="button" onClick={() => { setTab(t.id); setNotice(''); }} className={buttonTab(t.id)}>{t.label}{t.id === 'plans' && awaiting.length > 0 ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px]">{awaiting.length}</span> : null}</button>)}</nav><div className="mb-1.5 flex gap-2"><button type="button" onClick={() => void load()} className={secondary}>Refresh</button><button type="button" onClick={openNewGoal} className={primary}>+ Record goal</button></div></div>
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading operations workspace…</p> : <>
     {tab === 'overview' && <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {[
-          ['Upcoming deadlines', upcoming.length, 'goals'], ['Urgent', urgent.length, 'urgent'], ['High priority', highPriority.length, 'high'], ['Goals without dates', noDate.length, 'nodate'],
-          ['Awaiting approval', awaiting.length, 'awaiting'], ['Changes requested', changes.length, 'changes'], ['Active goals', goals.filter((g) => g.status === 'active').length, 'active'],
+          ['Awaiting approval', awaiting.length, 'awaiting'], ['Changes requested', changes.length, 'changes'], ['Urgent goals', urgent.length, 'urgent'],
+          ['Upcoming deadlines', upcoming.length, 'goals'], ['Goals without a date', noDate.length, 'nodate'],
         ].map(([name, count, key]) => <button key={String(key)} onClick={() => { setTab(key === 'awaiting' || key === 'changes' ? 'plans' : 'goals'); if (key === 'urgent') setPriorityFilter('urgent'); if (key === 'high') setPriorityFilter('high'); if (key === 'nodate') { setStatusFilter('active'); setUnscheduledOnly(true); } }} className="rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm hover:border-indigo-300"><div className="text-xs text-slate-500">{name}</div><div className="mt-1 text-2xl font-semibold text-slate-900">{count}</div></button>)}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
