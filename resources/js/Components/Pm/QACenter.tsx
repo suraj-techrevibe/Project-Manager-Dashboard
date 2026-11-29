@@ -89,36 +89,37 @@ export default function QACenter() {
 
   return <div ref={rootRef} className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h2 className="text-lg font-semibold text-slate-900">QA Center</h2><p className="text-sm text-slate-500">Queue, test, then pass or send back.</p></div>
-      <div className="flex flex-wrap gap-2">
-        <button className={tab(panel === 'project')} aria-pressed={panel === 'project'} onClick={() => toggle('project')}>+ Project</button>
-        <button className={tab(panel === 'site')} aria-pressed={panel === 'site'} onClick={() => toggle('site')}>+ Site or app</button>
-        <button className={tab(panel === 'item')} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>+ QA item</button>
-        <button className={tab(panel === 'summary')} aria-pressed={panel === 'summary'} onClick={() => toggle('summary')}>Summary</button>
+      <div role="tablist" aria-label="QA stage" className="flex flex-wrap gap-1.5">
+        <button role="tab" aria-selected={stage === ''} onClick={() => setStage('')} className={`rounded-lg border px-3 py-1.5 text-sm ${stage === '' ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>All <span className="text-slate-500">{scoped.length}</span></button>
+        {STAGES.map(s => <button key={s} role="tab" aria-selected={stage === s} onClick={() => setStage(cur => (cur === s ? '' : s))}
+          className={`rounded-lg border px-3 py-1.5 text-sm ${stage === s ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>{s} <span className={`font-semibold ${stageTone[s]}`}>{counts(s)}</span></button>)}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className={tab(panel === 'summary')} aria-pressed={panel === 'summary'} onClick={() => toggle('summary')}>{panel === 'summary' ? 'Back to list' : 'Summary table'}</button>
+        <details className="relative">
+          <summary className={button + ' cursor-pointer list-none'}>Set up ▾</summary>
+          <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+            <button className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={(e) => { toggle('project'); (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; }}>+ Project</button>
+            <button className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={(e) => { toggle('site'); (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; }}>+ Site or app</button>
+          </div>
+        </details>
         <button className={button} onClick={() => void load()}>Refresh</button>
+        <button className={panel === 'item' ? button : primary} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>{panel === 'item' ? 'Cancel' : '+ QA item'}</button>
       </div>
     </div>
 
     {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {data.warnings.map(w => <div key={w} role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{w}</div>)}
 
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-      {STAGES.map(s => <button key={s} onClick={() => setStage(cur => (cur === s ? '' : s))}
-        className={`rounded-xl border bg-white p-3 text-left transition hover:border-indigo-300 ${stage === s ? 'border-indigo-600 ring-1 ring-indigo-600' : ''}`} aria-pressed={stage === s}>
-        <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{s}</div>
-        <div className={`text-2xl font-semibold ${stageTone[s]}`}>{counts(s)}</div>
-      </button>)}
-    </div>
-
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-      <input className={input + ' lg:col-span-2'} type="search" placeholder="Search code, title, URL" value={search} onChange={e => setSearch(e.target.value)}/>
-      <select className={input} aria-label="Business" value={business} onChange={e => { setBusiness(e.target.value); setSite(''); }}><option value="">All businesses</option>{data.businesses.map(b => <option key={b}>{b}</option>)}</select>
-      <select className={input} aria-label="Site or app" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites / apps</option>{siteNames.map(s => <option key={s}>{s}</option>)}</select>
-      <select className={input} aria-label="Source" value={source} onChange={e => setSource(e.target.value as '' | Source)}><option value="">All sources</option>{SOURCES.map(s => <option key={s}>{s}</option>)}</select>
-      <select className={input} aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Everyone</option>{assignees.map(a => <option key={a}>{a}</option>)}</select>
+    <div className="flex flex-wrap items-center gap-2">
+      <input className={input + ' min-w-[12rem] flex-1'} type="search" placeholder="Search code, title, URL" value={search} onChange={e => setSearch(e.target.value)}/>
+      <select className={input + ' w-auto'} aria-label="Business" value={business} onChange={e => { setBusiness(e.target.value); setSite(''); }}><option value="">All businesses</option>{data.businesses.map(b => <option key={b}>{b}</option>)}</select>
+      <select className={input + ' w-auto'} aria-label="Site or app" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites / apps</option>{siteNames.map(s => <option key={s}>{s}</option>)}</select>
+      <select className={input + ' w-auto'} aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Everyone</option>{assignees.map(a => <option key={a}>{a}</option>)}</select>
+      <select className={input + ' w-auto'} aria-label="Where the item came from" value={source} onChange={e => setSource(e.target.value as '' | Source)}><option value="">Any origin</option>{SOURCES.map(s => <option key={s}>{s}</option>)}</select>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-      <span>{visible.length} of {data.items.length} items</span>
+      <span>Showing {visible.length} of {data.items.length} items{filtered ? ` · ${scope}` : ''}</span>
       <div className="flex items-center gap-2">
         <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as Sort)}><option value="newest">Recently updated</option><option value="oldest">Oldest updated</option><option value="code">QA code</option></select>
         {filtered && <button className="font-medium text-indigo-700 hover:underline" onClick={clear}>Clear filters</button>}
