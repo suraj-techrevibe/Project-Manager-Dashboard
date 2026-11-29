@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
 import type { ScopeItem } from '../../types/pm';
-import { EmptyState, JumpNav, Notice, PageHeader, Pill, Section, btnPrimary, btnSecondary } from './ui/kit';
+import { EmptyState, Notice, PageHeader, Pill, Section, btnPrimary, btnSecondary } from './ui/kit';
 
 const verdictClasses: Record<string, string> = {
   in_scope: 'bg-emerald-100 text-emerald-700',
@@ -70,14 +70,6 @@ export default function ScopeCheck() {
         links={[
           { label: 'Brief to tickets', tab: 'brief' },
           { label: 'Projects', tab: 'projects' },
-        ]}
-      />
-
-      <JumpNav
-        items={[
-          { id: 'scope-compare', label: '1 · Compare' },
-          ...(items ? [{ id: 'scope-results', label: '2 · Verdicts', count: items.length }] : []),
-          ...(hasOutOfScope ? [{ id: 'scope-change', label: '3 · Change request', tone: 'warn' as const }] : []),
         ]}
       />
 

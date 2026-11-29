@@ -117,7 +117,7 @@ export default function QAReportsPanel() {
   const ta = 'mt-1 w-full rounded-lg border p-2 text-sm';
 
   return <div className="space-y-5"><style>{'@media print { body * {visibility:hidden!important} #qa-print,#qa-print *{visibility:visible!important} #qa-print{position:absolute;inset:0;width:100%;padding:24px;background:white;color:#111827}.no-print{display:none!important}.qa-finding{break-inside:avoid-page} }'}</style>
-    <div className="no-print flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">QA Report Generator</h2><p className="text-sm text-slate-500">Developer handover reports built from QA Center items.</p></div><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Refresh QA data</button></div>
+    <div className="no-print flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-slate-500">Developer handover reports built from QA Center items.</p><button onClick={() => void load()} className="rounded-lg border px-3 py-2 text-sm">Refresh QA data</button></div>
 
     {active ? (() => {
       const rows = active.findings.map(toRow);
@@ -151,19 +151,21 @@ export default function QAReportsPanel() {
         </article>
       </div>;
     })() : <>
-      <section className="no-print rounded-xl border bg-white p-4"><h3 className="font-semibold">Report scope</h3><p className="mt-1 text-sm text-slate-500">Choose a business and optionally a site. Every QA item in scope is included, failed first; passed items are listed separately.</p>
+<div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"><div className="space-y-4">
+      <section className="no-print rounded-xl border bg-white p-4"><h3 className="font-semibold">1. Choose what to include</h3><p className="mt-1 text-sm text-slate-500">Choose a business and optionally a site. Every QA item in scope is included, failed first; passed items are listed separately.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="text-sm">Business<select className="mt-1 w-full rounded-lg border p-2" value={business} onChange={e => { setBusiness(e.target.value); setSite(ALL_SITES); }}><option value="">Select business</option>{businesses.map(x => <option key={x}>{x}</option>)}</select></label>
           <label className="text-sm">Website / App<select className="mt-1 w-full rounded-lg border p-2" value={site} onChange={e => setSite(e.target.value)}><option>{ALL_SITES}</option>{sites.map(x => <option key={x}>{x}</option>)}</select></label>
           <label className="text-sm">Report date<input className="mt-1 w-full rounded-lg border p-2" type="date" value={date} onChange={e => setDate(e.target.value)}/></label>
         </div></section>
       <section className="no-print grid grid-cols-2 gap-3 sm:grid-cols-4">{STAGES.map(s => <div key={s} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{s}</p><p className="text-2xl font-semibold">{business ? c[s] : '—'}</p></div>)}</section>
-      <section className="no-print rounded-xl border bg-white p-4"><h3 className="font-semibold">Included items</h3>
+      <section className="no-print rounded-xl border bg-white p-4"><h3 className="font-semibold">2. Check the items, then generate</h3>
         {loading ? <p className="py-4 text-sm">Loading…</p> : !business ? <p className="py-3 text-sm text-slate-500">Select a business to preview report contents.</p> : scoped.length === 0 ? <p className="py-3 text-sm">No QA items in this scope.</p>
           : <div className="mt-2 divide-y">{scoped.map(i => <div key={i.key} className="flex flex-wrap justify-between gap-2 py-3"><span className="text-sm font-medium"><span className="mr-2 font-mono text-xs text-slate-500">{i.code}</span>{i.title}<span className="block text-xs text-slate-500">{[i.site, i.source, i.assignee].filter(Boolean).join(' · ')}</span></span><span className={'h-fit rounded-full px-2 py-0.5 text-xs font-medium ' + stageClass[i.stage]}>{i.stage}</span></div>)}</div>}
         {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
         <button disabled={saving || loading || !business || !scoped.length} onClick={() => void generate()} className="mt-4 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">{saving ? 'Generating…' : 'Generate report from scope'}</button></section>
-      <section className="no-print rounded-xl border bg-white p-4"><h3 className="font-semibold">Saved reports</h3>{reports.length === 0 ? <p className="mt-2 text-sm text-slate-500">Generated reports will appear here.</p> : reports.map(r => <button key={r.id} onClick={() => setActive(r)} className="flex w-full justify-between gap-3 border-b py-3 text-left"><span className="text-sm font-medium">{r.business} · {r.report_code}<span className="block text-xs text-slate-500">{r.report_date} · {r.findings?.length || 0} items</span></span><span className="text-xs">{r.handed_over_at ? 'Handed over' : 'Saved'} →</span></button>)}</section>
+</div>
+      <section className="no-print rounded-xl border bg-white p-4 lg:sticky lg:top-16"><h3 className="font-semibold">Saved reports</h3>{reports.length === 0 ? <p className="mt-2 text-sm text-slate-500">Generated reports will appear here.</p> : reports.map(r => <button key={r.id} onClick={() => setActive(r)} className="flex w-full justify-between gap-3 border-b py-3 text-left"><span className="text-sm font-medium">{r.business} · {r.report_code}<span className="block text-xs text-slate-500">{r.report_date} · {r.findings?.length || 0} items</span></span><span className="text-xs">{r.handed_over_at ? 'Handed over' : 'Saved'} →</span></button>)}</section></div>
     </>}
   </div>;
 }
