@@ -8,9 +8,9 @@ import { btnChip } from './ui/kit';
 import InvestigationPanel from './investigation/InvestigationPanel';
 import type { InvByDeveloper } from '../../types/pmInvestigation';
 
-type Level = 'none' | 'light' | 'balanced' | 'full' | 'over' | 'heavy';
+export type Level = 'none' | 'light' | 'balanced' | 'full' | 'over' | 'heavy';
 
-const LEVELS: Record<Level, { label: string; pill: string; bar: string }> = {
+export const LEVELS: Record<Level, { label: string; pill: string; bar: string }> = {
   none: { label: 'No tasks', pill: 'bg-sky-100 text-sky-700', bar: 'bg-sky-300' },
   light: { label: 'Light', pill: 'bg-sky-50 text-sky-700', bar: 'bg-sky-400' },
   balanced: { label: 'Balanced', pill: 'bg-green-50 text-green-700', bar: 'bg-green-500' },
@@ -19,9 +19,9 @@ const LEVELS: Record<Level, { label: string; pill: string; bar: string }> = {
   heavy: { label: 'Many tasks', pill: 'bg-red-50 text-red-700', bar: 'bg-red-400' },
 };
 
-const HIDDEN_KEY = 'pm.hidden_staff';
+export const HIDDEN_KEY = 'pm.hidden_staff';
 
-function loadHidden(): string[] {
+export function loadHidden(): string[] {
   try {
     return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]');
   } catch {
@@ -50,10 +50,10 @@ export function overloadThreshold(workload: WorkloadRow[]): number {
   return Math.max(5, Math.ceil(avg * 1.5));
 }
 
-type Mode = 'week' | 'all';
+export type Mode = 'week' | 'all';
 
 /** Category hours for a row in the chosen mode (this week's work, or everything open). */
-const hoursOf = (w: WorkloadRow, mode: Mode): CategoryHours => (mode === 'week' ? w.category_week_hours : w.category_hours) ?? emptyHours();
+export const hoursOf = (w: WorkloadRow, mode: Mode): CategoryHours => (mode === 'week' ? w.category_week_hours : w.category_hours) ?? emptyHours();
 
 /**
  * Who has too much, who has nothing — so work can be divided evenly.
