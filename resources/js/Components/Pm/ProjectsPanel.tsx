@@ -5,7 +5,7 @@ import TasksPage from './TasksPage';
 import type { AllTask } from './AllTasksPanel';
 import { setUrlParams, useUrlParam } from '../../lib/urlState';
 import { PROJECT_STATUSES } from '../../types/pm';
-import { EmptyState, JumpNav, PageHeader, Pill, Section, SortSelect, StatTile, btnChip, btnPrimary, btnSecondary, compareDates, type SortOption } from './ui/kit';
+import { EmptyState, Pill, SortSelect, StatTile, btnChip, btnPrimary, btnSecondary, compareDates, type SortOption } from './ui/kit';
 import ProjectWorkspace, { ColorPicker } from './Projects/ProjectWorkspace';
 import {
   Badge,
@@ -194,176 +194,86 @@ export default function ProjectsPanel({
   const filtersOn = Boolean(search || statusFilter !== 'All' || risk !== 'all');
   const goList = () => document.getElementById('projects-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
+  const clearFilters = () => { setSearch(''); setStatusFilter('All'); setRisk('all'); };
+  const tile = (label: string, value: string | number, hint: string, tone: 'neutral' | 'danger' | 'warn' | 'ok' | 'info', active: boolean, onClick?: () => void) => (
+    <StatTile label={label} value={value} hint={hint} tone={tone} active={active} onClick={onClick ? () => { onClick(); goList(); } : undefined} />
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      {workspaceNav}
-      <PageHeader
-        icon="folder"
-        title="Projects"
-        description="Live from Taskmandu — open a project to manage its tasks, documents, secrets and members."
-        status={projects.length ? `${projects.length} project${projects.length === 1 ? '' : 's'} · ${totalTasks} task${totalTasks === 1 ? '' : 's'}` : undefined}
-        actions={
-          <>
-            <button onClick={load} disabled={loading} className={btnSecondary}>
-              {loading ? 'Loading…' : 'Refresh'}
-            </button>
-            <button onClick={() => setShowNew(true)} className={btnPrimary}>
-              + New project
-            </button>
-          </>
-        }
-        links={[
-          { label: 'Today', tab: 'today' },
-          { label: 'Meeting minutes', tab: 'minutes' },
-          { label: 'Brief to tickets', tab: 'brief' },
-          { label: 'Reports', tab: 'reports' },
-        ]}
-      />
-
-      <JumpNav
-        items={[
-          { id: 'projects-overview', label: 'Overview' },
-          { id: 'projects-list', label: 'All projects', count: projects.length },
-        ]}
-      />
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200">
+        {workspaceNav}
+        <div className="mb-1.5 flex items-center gap-2">
+          <button onClick={load} disabled={loading} className={btnSecondary}>{loading ? 'Loading…' : 'Refresh'}</button>
+          <button onClick={() => setShowNew(true)} className={btnPrimary}>+ New project</button>
+        </div>
+      </div>
 
       <ErrorNote message={error} />
 
-      <Section id="projects-overview" title="Overview" subtitle="Click a number to filter the list below" tone="brand">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatTile
-            label="Projects"
-            value={projects.length}
-            hint={atRisk ? `${atRisk} at risk` : 'none at risk'}
-            active={!filtersOn}
-            onClick={() => {
-              setRisk('all');
-              setStatusFilter('All');
-              setSearch('');
-              goList();
-            }}
-          />
-          <StatTile
-            label="Overdue tasks"
-            value={overdueTasks}
-            tone={overdueTasks ? 'danger' : 'neutral'}
-            hint="projects with late tasks"
-            active={risk === 'overdue'}
-            onClick={() => {
-              setRisk((r) => (r === 'overdue' ? 'all' : 'overdue'));
-              goList();
-            }}
-          />
-          <StatTile
-            label="Blocked tasks"
-            value={blockedTasks}
-            tone={blockedTasks ? 'warn' : 'neutral'}
-            hint="projects with blockers"
-            active={risk === 'blocked'}
-            onClick={() => {
-              setRisk((r) => (r === 'blocked' ? 'all' : 'blocked'));
-              goList();
-            }}
-          />
-          <StatTile label="Completed" value={`${donePct}%`} tone="ok" hint={`${doneTasks} of ${totalTasks} tasks`} />
-          <StatTile
-            label="Active projects"
-            value={projects.filter((p) => p.status === 'Active').length}
-            tone="info"
-            active={statusFilter === 'Active'}
-            onClick={() => {
-              setStatusFilter((s) => (s === 'Active' ? 'All' : 'Active'));
-              goList();
-            }}
-          />
-        </div>
-      </Section>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tile('Projects', projects.length, atRisk ? `${atRisk} need attention` : 'All on track', 'neutral', !filtersOn, clearFilters)}
+        {tile('Overdue tasks', overdueTasks, overdueTasks ? 'Show projects with late tasks' : 'Nothing late', overdueTasks ? 'danger' : 'neutral', risk === 'overdue', () => setRisk((r) => (r === 'overdue' ? 'all' : 'overdue')))}
+        {tile('Blocked tasks', blockedTasks, blockedTasks ? 'Show projects with blockers' : 'Nothing blocked', blockedTasks ? 'warn' : 'neutral', risk === 'blocked', () => setRisk((r) => (r === 'blocked' ? 'all' : 'blocked')))}
+        {tile('Tasks done', `${donePct}%`, `${doneTasks} of ${totalTasks} tasks`, 'ok', false)}
+      </div>
 
-      <Section
-        id="projects-list"
-        title="All projects"
-        count={filtersOn ? `${filtered.length} of ${projects.length}` : projects.length}
-        tone="info"
-        actions={
-          filtersOn ? (
-            <button
-              onClick={() => {
-                setSearch('');
-                setStatusFilter('All');
-                setRisk('all');
-              }}
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
-            >
-              Clear filters
-            </button>
-          ) : undefined
-        }
-      >
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects…"
-            aria-label="Search projects"
-            className="min-w-[10rem] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
+      <section id="projects-list" className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search projects or managers…" aria-label="Search projects"
+            className="min-w-[10rem] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
           <div className="flex flex-wrap gap-1.5">
-            {(['All', ...PROJECT_STATUSES] as const).map((s) => (
-              <button key={s} onClick={() => setStatusFilter(s)} className={btnChip(statusFilter === s)}>
-                {s}
-              </button>
-            ))}
+            {(['All', ...PROJECT_STATUSES] as const).map((st) => <button key={st} onClick={() => setStatusFilter(st)} className={btnChip(statusFilter === st)}>{st}</button>)}
           </div>
           <SortSelect value={sort} onChange={setSort} options={PROJECT_SORTS} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
         </div>
-
-        {loading && <p className="text-sm text-slate-500">Loading projects…</p>}
-        {!loading && !error && projects.length === 0 && <EmptyState title="No projects found in Taskmandu" />}
-        {!loading && projects.length > 0 && filtered.length === 0 && <EmptyState title="No projects match those filters" />}
-
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {sortedFiltered.map((p) => {
-            const progress = projectProgress(p);
-            const st = stats(p);
-            return (
-              <button
-                key={p._id}
-                onClick={() => openProject(p._id)}
-                className="group flex flex-col rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className={`h-3 w-3 shrink-0 rounded-full ${p.color || 'bg-slate-300'}`} />
-                    <div className="truncate font-semibold text-slate-900 group-hover:text-indigo-700">{p.name}</div>
-                  </div>
-                  <Badge className={projectStatusColors[p.status]}>{p.status}</Badge>
-                </div>
-                {p.description && <div className="mt-1.5 line-clamp-2 text-xs text-slate-500">{p.description}</div>}
-
-                <div className="mt-3">
-                  <div className="mb-1 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>
-                      {progress.done}/{progress.total} tasks done
-                    </span>
-                    <span>{progress.pct}%</span>
-                  </div>
-                  <ProgressBar pct={progress.pct} />
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {st.overdue > 0 && <Pill tone="danger">{st.overdue} overdue</Pill>}
-                  {st.blocked > 0 && <Pill tone="warn">{st.blocked} blocked</Pill>}
-                  {st.overdue === 0 && st.blocked === 0 && progress.total > 0 && <Pill tone="ok">On track</Pill>}
-                  <span className="ml-auto text-[11px] text-slate-400">
-                    {p.members.length} member{p.members.length === 1 ? '' : 's'}
-                    {p.manager && ` · ${p.manager}`}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+        <div className="flex items-center justify-between px-4 py-2 text-xs text-slate-500">
+          <span>{filtersOn ? `Showing ${filtered.length} of ${projects.length} projects` : `${projects.length} project${projects.length === 1 ? '' : 's'}`}</span>
+          {filtersOn && <button onClick={clearFilters} className="font-medium text-indigo-600 hover:text-indigo-800">Clear filters</button>}
         </div>
-      </Section>
+
+        {loading && <p className="px-4 pb-4 text-sm text-slate-500">Loading projects…</p>}
+        {!loading && !error && projects.length === 0 && <div className="p-4"><EmptyState title="No projects found in Taskmandu" /></div>}
+        {!loading && projects.length > 0 && filtered.length === 0 && <div className="p-4"><EmptyState title="No projects match those filters" /></div>}
+
+        {sortedFiltered.length > 0 && (
+          <>
+            <div className="hidden grid-cols-[minmax(12rem,2.2fr)_6rem_minmax(8rem,1.4fr)_minmax(7rem,1fr)_8rem] gap-3 border-y border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-slate-400 md:grid">
+              <span>Project</span><span>Status</span><span>Progress</span><span>Needs attention</span><span className="text-right">Manager</span>
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {sortedFiltered.map((p) => {
+                const progress = projectProgress(p);
+                const st = stats(p);
+                return (
+                  <li key={p._id}>
+                    <button onClick={() => openProject(p._id)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 text-left hover:bg-slate-50 md:grid-cols-[minmax(12rem,2.2fr)_6rem_minmax(8rem,1.4fr)_minmax(7rem,1fr)_8rem]">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.color || 'bg-slate-300'}`} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-slate-900">{p.name}</span>
+                          {p.description && <span className="block truncate text-xs text-slate-500">{p.description}</span>}
+                        </span>
+                      </span>
+                      <span className="justify-self-end md:justify-self-start"><Badge className={projectStatusColors[p.status]}>{p.status}</Badge></span>
+                      <span className="col-span-2 md:col-span-1">
+                        <span className="mb-1 block text-[11px] text-slate-500">{progress.done} of {progress.total} tasks done ({progress.pct}%)</span>
+                        <ProgressBar pct={progress.pct} />
+                      </span>
+                      <span className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1">
+                        {st.overdue > 0 && <Pill tone="danger">{st.overdue} overdue</Pill>}
+                        {st.blocked > 0 && <Pill tone="warn">{st.blocked} blocked</Pill>}
+                        {st.overdue === 0 && st.blocked === 0 && <span className="text-xs text-slate-400">{progress.total > 0 ? 'On track' : 'No tasks yet'}</span>}
+                      </span>
+                      <span className="col-span-2 truncate text-xs text-slate-500 md:col-span-1 md:text-right">{p.manager || 'No manager'} · {p.members.length} member{p.members.length === 1 ? '' : 's'}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
 
       {showNew && (
         <NewProjectModal
