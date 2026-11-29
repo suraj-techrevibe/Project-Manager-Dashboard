@@ -3,7 +3,7 @@ import { pmApi } from '../../lib/pmApi';
 import { reportText } from '../../lib/Reporttext';
 import MeetingMinutesDocument from './MeetingMinutesDocument';
 import type { DailyContent, Report, ReportItem, ReportPill, WeeklyContent } from '../../types/pm';
-import { EmptyState, JumpNav, Notice, PageHeader, Section as UiSection, btnChip, btnPrimary, btnSecondary } from './ui/kit';
+import { EmptyState, Notice, Section as UiSection, btnChip, btnPrimary, btnSecondary } from './ui/kit';
 
 const inputCls = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
@@ -748,30 +748,18 @@ export default function ReportsPanel() {
     setTimeout(() => setCopied((cur) => (cur?.id === r.id ? null : cur)), 1500);
   }
 
-  const weeklyCount = reports.filter((r) => r.kind === 'weekly').length;
+  const [reportsTab, setReportsTab] = useState<'overview' | 'period' | 'saved'>('overview');
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        icon="chart"
-        title="Reports"
-        description="Business performance, delivery risks, team workload and boss-facing daily or weekly updates."
-        status={reports.length ? `${reports.length} saved · ${weeklyCount} weekly` : undefined}
-        links={[
-          { label: 'Today', tab: 'today' },
-          { label: 'Projects', tab: 'projects' },
-          { label: 'Meeting minutes', tab: 'minutes' },
-        ]}
-      />
+      <div role="tablist" aria-label="Reports" className="flex flex-wrap items-center gap-1.5">
+        {([['overview', 'Management overview', 'Current board snapshot'], ['period', 'Date-range reports', 'QA, meetings and performance for a period'], ['saved', 'Daily & weekly reports', `${reports.length} saved`]] as const).map(([k, label, hint]) => (
+          <button key={k} role="tab" aria-selected={reportsTab === k} title={hint} onClick={() => setReportsTab(k)} className={btnChip(reportsTab === k)}>{label}</button>
+        ))}
+        <span className="ml-1 text-xs text-slate-500">{reportsTab === 'overview' ? 'Current board snapshot, not tied to a date range.' : reportsTab === 'period' ? 'Choose a period, then switch between QA, meeting minutes and task performance.' : 'Generate and save daily or weekly updates for the boss.'}</span>
+      </div>
 
-      <JumpNav
-        items={[
-          { id: 'report-overview', label: 'Management overview' },
-          { id: 'report-new', label: 'New report' },
-          { id: 'report-list', label: 'Saved reports', count: reports.length },
-        ]}
-      />
-      <UiSection id="report-period" title="Date-range report centre" subtitle="Choose a period, then switch between QA, meeting minutes and task / team / project performance." tone="brand">
+      {reportsTab === 'period' && <UiSection id="report-period" title="Date-range report centre" subtitle="Choose a period, then switch between QA, meeting minutes and task / team / project performance." tone="brand">
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs text-slate-500">From<input type="date" value={periodFrom} max={periodTo || undefined} onChange={e => setPeriodFrom(e.target.value)} className={`${inputCls} mt-1 block`} /></label>
           <label className="text-xs text-slate-500">To<input type="date" value={periodTo} min={periodFrom || undefined} max={todayStr()} onChange={e => setPeriodTo(e.target.value)} className={`${inputCls} mt-1 block`} /></label>
@@ -848,9 +836,9 @@ export default function ReportsPanel() {
             <p className="text-xs text-slate-500">{periodData.performance.data_note}</p>
           </div>
         )}
-      </UiSection>
+      </UiSection>}
 
-      <UiSection id="report-overview" title="Management overview" subtitle="Current board snapshot, independent of the selected historical date range above." tone="info" actions={<button onClick={loadOverview} className={btnSecondary}>Refresh</button>}>
+      {reportsTab === 'overview' && <UiSection id="report-overview" title="Management overview" subtitle={undefined} tone="info" actions={<button onClick={loadOverview} className={btnSecondary}>Refresh</button>}>
         <div className="mb-4 flex flex-wrap gap-1.5">
           {(['company', 'business', 'team'] as const).map((v) => (
             <button key={v} onClick={() => setReportView(v)} className={`${btnChip(reportView === v)} capitalize`}>{v === 'company' ? 'Company overview' : v === 'business' ? 'Business reports' : 'Team reports'}</button>
@@ -1023,10 +1011,10 @@ export default function ReportsPanel() {
             <div className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-400">Snapshot: {new Date(overview.generated_at).toLocaleString()} · {overview.data_notes.join(' ')}</div>
           </>
         ) : null}
-      </UiSection>
+      </UiSection>}
 
 
-      <UiSection id="report-new" title="Generate report pack" subtitle="Choose a period. One click creates three separate saved reports." tone="brand">
+      {reportsTab === 'saved' && <><UiSection id="report-new" title="Generate report pack" subtitle="Choose a period. One click creates three separate saved reports." tone="brand">
         <div className="flex flex-wrap gap-2">{(['daily','weekly','range'] as const).map(k=><button key={k} onClick={()=>setReportType(k)} className={btnChip(reportType===k)}>{k==='range'?'Date range':k==='daily'?'Daily':'Weekly'}</button>)}</div>
         {reportType !== 'range' ? <label className="mt-3 block text-xs text-slate-500">{reportType === 'weekly' ? 'Choose any date in the week' : 'Report date'}<input type="date" max={todayStr()} value={date} onChange={e=>setDate(e.target.value||todayStr())} className={inputCls+' mt-1 block'}/></label> : <div className="mt-3 flex flex-wrap gap-3"><label className="text-xs text-slate-500">From<input type="date" value={periodFrom} max={periodTo} onChange={e=>setPeriodFrom(e.target.value)} className={inputCls+' mt-1 block'}/></label><label className="text-xs text-slate-500">To<input type="date" value={periodTo} min={periodFrom} max={todayStr()} onChange={e=>setPeriodTo(e.target.value)} className={inputCls+' mt-1 block'}/></label></div>}
         <div className="mt-4 grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><strong className="text-sm">QA Report</strong><p className="text-xs text-slate-500">Findings, severity, pass/fail and fixes.</p></div><div className="rounded-lg border p-3"><strong className="text-sm">Meeting Minutes</strong><p className="text-xs text-slate-500">Meetings, decisions, actions and follow-ups.</p></div><div className="rounded-lg border p-3"><strong className="text-sm">Tasks &amp; Performance</strong><p className="text-xs text-slate-500">Task progress, business, project and team activity.</p></div></div>
@@ -1113,7 +1101,7 @@ export default function ReportsPanel() {
             })}
           </div>
         )}
-      </UiSection>
+      </UiSection></>}
     </div>
   );
 }
