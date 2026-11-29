@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
 import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Project, WeeklyPlan, WeeklyPlanInput, WeeklyPlanTicket, WeeklyPlanTicketInput, WorkloadRow } from '../../types/pm';
-import { EmptyState, PageHeader, Section, btnPrimary, btnSecondary } from './ui/kit';
+import { EmptyState, btnPrimary, btnSecondary } from './ui/kit';
 import { visitPm } from '../../lib/pmNav';
 
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -371,188 +371,181 @@ export default function WeeklyAssignmentPlanner() {
   const hasQueue = selected?.tickets.some((ticket) => ticket.push_state === 'queued') ?? false;
   const hasFailed = selected?.tickets.some((ticket) => ticket.push_state === 'failed') ?? false;
 
+  const STEPS = ['draft', 'submitted_for_approval', 'approved', 'released'];
+  const stepIndex = !selected ? 0 : selected.status === 'changes_requested' ? 0 : selected.status === 'releasing' || selected.status === 'partially_released' ? 2 : Math.max(0, STEPS.indexOf(selected.status));
+  const STEP_LABELS = ['1 Draft', '2 Approval', '3 Release', '4 Done'];
+  const WEEK_CAP = 36;
+  const lbl = 'block text-[11px] font-medium text-slate-500';
+
   return <div className="flex flex-col gap-4">
-    <PageHeader
-      icon="calendar-check"
-      title="Weekly Assignment Plan"
-      description="Prepare the team's Sunday–Friday workload, get approval and automatically release approved tickets to Taskmandu."
-      status={selected ? statusLabel(selected.status) : 'New weekly batch'}
-    />
-
-    <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm text-indigo-950">
-      <div className="font-semibold">Team schedule · Nepal time</div>
-      <div className="mt-1">Sunday–Friday, 12:00 pm–6:00 pm NPT · Saturday off · 36 scheduled hours per week before breaks.</div>
-      <div className="mt-1 text-indigo-800">Your Sydney availability: 7:00 am–10:00 pm. Live overlap depends on Sydney daylight saving (Sydney is 4h15 or 5h15 ahead of Nepal). Use asynchronous Taskmandu handovers after your availability ends.</div>
-    </div>
-
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="space-y-4">
-        <Section id="weekly-plan-batch" title="1 · Weekly batch" subtitle="One plan per Sunday start date. Keep daily Meeting Minutes separate." >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-slate-900">Saved weekly plans</div>
-              <div className="text-xs text-slate-500">Select a week to view its assignments and release history.</div>
-            </div>
-            <button type="button" className={btnSecondary} onClick={startNewPlan}>+ New week</button>
-          </div>
-          {plans.length > 0 ? <div className="mt-3 flex flex-wrap gap-2">
-            {plans.map((plan) => <button key={plan.id} type="button" onClick={() => pmApi.weeklyPlan(plan.id).then(({ data }) => applyPlan(data.plan)).catch((e) => setError(errorText(e, 'Could not open this plan.')))}
-              className={`rounded-lg border px-3 py-2 text-left text-xs transition ${selected?.id === plan.id ? 'border-indigo-400 bg-indigo-50 text-indigo-900' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>
-              <span className="block font-semibold">{plan.week_start} – {plan.week_end}</span>
-              <span className="mt-0.5 block">{statusLabel(plan.status)} · {plan.counts.total} tasks</span>
-            </button>)}
-          </div> : <p className="mt-3 text-sm text-slate-500">No weekly plans saved yet.</p>}
-          {loading && <p className="mt-3 text-xs text-slate-500">Loading employees, projects and weekly plans…</p>}
-        </Section>
-
-        <Section id="weekly-plan-editor" title="2 · Prepare assignments" subtitle="Choose the correct existing Taskmandu project, owner, hours, priority and due date. Each row becomes one Taskmandu ticket after approval.">
-          <div className="grid gap-3 md:grid-cols-3">
-            <label className="text-xs font-medium text-slate-600">Plan title
-              <input className={inputCls} value={title} disabled={!editable} onChange={(e) => setTitle(e.target.value)} placeholder="Weekly assignments" />
-            </label>
-            <label className="text-xs font-medium text-slate-600">Week starts · Sunday
-              <input type="date" className={inputCls} value={weekStart} disabled={!editable} onChange={(e) => changeWeekStart(e.target.value)} />
-            </label>
-            <label className="text-xs font-medium text-slate-600">Week ends · Friday
-              <input type="date" className={inputCls} value={weekEnd} disabled={!editable} onChange={(e) => setWeekEnd(e.target.value)} />
-            </label>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-semibold text-slate-900">Assignments ({tickets.length})</div>
-            {editable && <button type="button" className={btnSecondary} onClick={addTicket}>+ Add assignment</button>}
-          </div>
-
-          <div className="mt-3 space-y-3">
-            {tickets.map((ticket, index) => {
-              const saved = selected?.tickets[index];
-              const state = saved?.push_state;
-              return <article key={ticket.uid} className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Assignment {index + 1}</span>
-                  {state && <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${state === 'released' ? 'bg-green-100 text-green-800' : state === 'failed' ? 'bg-red-100 text-red-800' : state === 'queued' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{state === 'released' ? 'Taskmandu ticket created' : state}</span>}
-                  {editable && <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => removeTicket(index)}>Remove</button>}
-                </div>
-                <label className="block text-xs font-medium text-slate-600">Task title
-                  <input className={inputCls} value={ticket.title} disabled={!editable} onChange={(e) => updateTicket(index, { title: e.target.value })} placeholder="[QA] AdEvents – Full pre-event website QA" />
-                </label>
-                <label className="mt-2 block text-xs font-medium text-slate-600">Objective, scope and acceptance criteria
-                  <textarea className={inputCls} rows={3} value={ticket.description} disabled={!editable} onChange={(e) => updateTicket(index, { description: e.target.value })} placeholder="Explain what to do, expected deliverable and how completion will be checked…" />
-                </label>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  <label className="text-xs font-medium text-slate-600">Assignee
-                    <select className={inputCls} value={ticket.assignee_employee_id} disabled={!editable} onChange={(e) => updateTicket(index, { assignee_employee_id: e.target.value })}>
-                      <option value="">Choose team member…</option>
-                      {employees.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.name}{employee.designation ? ` · ${employee.designation}` : ''}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-xs font-medium text-slate-600">Taskmandu project / business
-                    <select className={inputCls} value={ticket.project_id ?? ''} disabled={!editable} onChange={(e) => changeProject(index, e.target.value)}>
-                      <option value="">Standalone task</option>
-                      {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-xs font-medium text-slate-600">Priority
-                    <select className={inputCls} value={ticket.priority} disabled={!editable} onChange={(e) => updateTicket(index, { priority: e.target.value as WeeklyPlanTicketInput['priority'] })}>
-                      {TASK_PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-xs font-medium text-slate-600">Estimated hours
-                    <input type="number" min="0" max="1000" step="0.5" className={inputCls} value={ticket.estimate_hours ?? ''} disabled={!editable} onChange={(e) => updateTicket(index, { estimate_hours: e.target.value === '' ? null : Number(e.target.value) })} placeholder="e.g. 6" />
-                  </label>
-                  <label className="text-xs font-medium text-slate-600">Due date (Nepal time)
-                    <input type="date" className={inputCls} value={ticket.due_date} min={weekStart} max={weekEnd} disabled={!editable} onChange={(e) => updateTicket(index, { due_date: e.target.value })} />
-                  </label>
-                  <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700">
-                    <input type="checkbox" checked={ticket.release_now} disabled={!editable} onChange={(e) => updateTicket(index, { release_now: e.target.checked })} />
-                    Release with this batch
-                  </label>
-                </div>
-                {saved?.push_error && <p className="mt-2 text-xs text-red-700">{saved.push_error}</p>}
-                {saved?.task_id && <p className="mt-2 text-xs text-green-700">Taskmandu ID: {saved.task_id}{saved.task_url ? <> · <a className="underline" href={saved.task_url} target="_blank" rel="noreferrer">Open project/task</a></> : ''}</p>}
-              </article>;
-            })}
-          </div>
-
-          <label className="mt-3 block text-xs font-medium text-slate-600">Planning notes / dependencies
-            <textarea className={inputCls} rows={2} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} placeholder="Key priorities, dependencies, boss decisions or risks for this week…" />
-          </label>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {editable && <button type="button" className={btnPrimary} disabled={saving || acting || loading} onClick={() => void persist()}>{saving ? 'Saving…' : 'Save draft'}</button>}
-            {editable && <button type="button" className={btnSecondary} disabled={saving || acting || loading} onClick={() => void submitForApproval()}>{acting ? 'Submitting…' : 'Save & submit for approval'}</button>}
-            {selected && editable && <button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" disabled={acting || saving} onClick={() => void deleteDraft()}>Delete draft</button>}
-          </div>
-        </Section>
-
-        {selected && <Section id="weekly-plan-approval" title="3 · Approval and automatic release" subtitle="Approval is the trigger. Once approved, the server creates each selected Taskmandu ticket and stores its returned ID.">
-          <div className="flex flex-wrap gap-2 text-xs text-slate-600">
-            <span className="rounded-md bg-slate-100 px-2 py-1">Status: {statusLabel(selected.status)}</span>
-            <span className="rounded-md bg-slate-100 px-2 py-1">Released: {selected.counts.released}</span>
-            <span className="rounded-md bg-slate-100 px-2 py-1">Queued: {selected.counts.queued}</span>
-            <span className="rounded-md bg-slate-100 px-2 py-1">Failed: {selected.counts.failed}</span>
-          </div>
-          {selected.status === 'submitted_for_approval' && <>
-            <label className="mt-3 block text-xs font-medium text-slate-600">Approval notes (optional)
-              <textarea className={inputCls} rows={2} value={approvalNotes} onChange={(e) => setApprovalNotes(e.target.value)} placeholder="Boss approval notes or conditions…" />
-            </label>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className={btnPrimary} disabled={acting} onClick={() => void approveAndRelease()}>{acting ? 'Approving and releasing…' : 'Approve & automatically release batch'}</button>
-              <button type="button" className={btnSecondary} disabled={acting} onClick={() => void requestChanges()}>Return for changes</button>
-            </div>
-          </>}
-          {selected.status === 'releasing' && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <p>Taskmandu release is still marked as running. Do not start another release immediately.</p>
-            {selected.release_started_at && Date.now() - new Date(selected.release_started_at).getTime() >= 5 * 60 * 1000
-              ? <button type="button" className={btnSecondary + ' mt-2'} disabled={acting} onClick={() => void recoverInterrupted()}>{acting ? 'Recovering…' : 'Recover interrupted release'}</button>
-              : <p className="mt-1 text-xs">Recovery becomes available after five minutes if the server process was interrupted.</p>}
-          </div>}
-          {['approved', 'partially_released'].includes(selected.status) && <div className="mt-3 flex flex-wrap gap-2">
-            {hasQueue && <button type="button" className={btnPrimary} disabled={acting} onClick={() => void releaseQueued()}>{acting ? 'Releasing…' : 'Release queued assignments'}</button>}
-            {hasFailed && <button type="button" className={btnSecondary} disabled={acting} onClick={() => void retryFailed()}>{acting ? 'Retrying…' : 'Retry failed tickets only'}</button>}
-          </div>}
-          {selected.approved_by && <p className="mt-3 text-xs text-slate-500">Approved by {selected.approved_by}{selected.approved_at ? ` · ${new Date(selected.approved_at).toLocaleString()}` : ''}. {selected.approval_notes || ''}</p>}
-          {selected.status === 'released' && <p className="mt-3 text-sm font-medium text-green-700">All assignments in this batch have been released to Taskmandu.</p>}
-          {selected.status === 'changes_requested' && <p className="mt-3 text-sm text-amber-700">Changes requested: {selected.approval_notes}</p>}
-        </Section>}
-      </div>
-
-      <aside className="space-y-4">
-        <Section id="weekly-plan-capacity" title="Current workload" subtitle="Live snapshot from the existing Team Workload data, not a second tracker.">
-          {workloadRows.length ? <div className="space-y-2">
-            {workloadRows.map((member) => <div key={member.name} className="border-b border-slate-100 pb-2 last:border-0">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="min-w-0 truncate font-medium text-slate-800">{member.name}</span>
-                <span className="shrink-0 text-xs text-slate-500">{(proposedHoursByMember.get(member.name) ?? 0)}h proposed</span>
-              </div>
-              <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
-                <span>{member.open} open</span><span>{member.overdue} overdue</span><span>{member.blocked} blocked</span>
-                <span>{member.hours ?? 0}h open estimate</span><span>{member.week_hours ?? 0}h due this week</span>
-                {member.capacity !== undefined && <span>{member.capacity}h capacity</span>}
-              </div>
-            </div>)}
-            {teamCapacity > 0 && <p className="text-xs text-slate-500">PM Dashboard configured capacity: {teamCapacity}h. The team schedule itself is 36 hours per person before breaks.</p>}
-            <p className="text-xs text-slate-500">Tasks awaiting category review: {workloadReviewCount}. Review the QA Center separately before releasing new work.</p>
-          </div> : <p className="text-sm text-slate-500">{loading ? 'Loading workload…' : 'Workload snapshot unavailable. Open Team Workload and refresh the source data.'}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={btnSecondary} onClick={() => visitPm('projects', { ptab: 'tasks' })}>Open All Tasks</button>
-            <button type="button" className={btnSecondary} onClick={() => visitPm('qa')}>Open QA Center</button>
-            <button type="button" className={btnSecondary} onClick={() => visitPm('operations')}>Open Operations</button>
-            <button type="button" className={btnSecondary} onClick={() => visitPm('today')}>Open Command Center</button>
-          </div>
-        </Section>
-        <Section id="weekly-plan-summary" title="Batch summary" subtitle="Based on the assignments currently shown.">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Assignments</div><div className="text-xl font-semibold">{tickets.length}</div></div>
-            <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Estimated hours</div><div className="text-xl font-semibold">{plannedHours}h</div></div>
-            <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Release now</div><div className="text-xl font-semibold">{tickets.filter((ticket) => ticket.release_now).length}</div></div>
-            <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs text-slate-500">Next-task queue</div><div className="text-xl font-semibold">{tickets.filter((ticket) => !ticket.release_now).length}</div></div>
-          </div>
-          {selected && <div className="mt-3 text-xs text-slate-500">Remote release: {selected.counts.released} created · {selected.counts.failed} failed · {selected.counts.queued} queued.</div>}
-        </Section>
-      </aside>
-    </div>
-
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</div>}
     {!loading && !ctx && <EmptyState title="Taskmandu team data unavailable">The weekly planner needs the same employee list used by Brief to tickets. Check Taskmandu connectivity, then reload this page.</EmptyState>}
+
+    <section className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-700">Week
+          <select className="rounded-lg border border-slate-200 bg-white py-1.5 pl-2.5 pr-7 text-sm" value={selected?.id ?? ''} onChange={(e) => { const id = Number(e.target.value); if (!id) { startNewPlan(); return; } pmApi.weeklyPlan(id).then(({ data }) => applyPlan(data.plan)).catch((err) => setError(errorText(err, 'Could not open this plan.'))); }}>
+            <option value="">{selected ? 'New week…' : `New: ${weekStart} to ${weekEnd}`}</option>
+            {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.week_start} to {plan.week_end} · {statusLabel(plan.status)} · {plan.counts.total} tasks</option>)}
+          </select>
+        </label>
+        <button type="button" className={btnSecondary} onClick={startNewPlan}>+ New week</button>
+        {loading && <span className="text-xs text-slate-500">Loading…</span>}
+        <ol className="ml-auto flex items-center gap-1.5 text-xs" aria-label="Plan progress">
+          {STEP_LABELS.map((label, n) => <li key={label} className={`rounded-full px-2.5 py-1 ${n < stepIndex ? 'bg-green-100 text-green-800' : n === stepIndex ? 'bg-indigo-600 font-semibold text-white' : 'bg-slate-100 text-slate-400'}`}>{label}</li>)}
+        </ol>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">One plan per week, Sunday to Friday (Nepal time). Nothing is created in Taskmandu until the plan is approved. {selected && <b className="text-slate-700">Status: {statusLabel(selected.status)}.</b>}</p>
+    </section>
+
+    {selected && !['draft'].includes(selected.status) && <section id="weekly-plan-approval" className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-900">{selected.status === 'submitted_for_approval' ? 'Waiting for your approval' : selected.status === 'changes_requested' ? 'Changes requested' : 'Release status'}</h2>
+        <p className="text-xs text-slate-600">Created: {selected.counts.released} · Queued: {selected.counts.queued} · Failed: {selected.counts.failed}</p>
+      </div>
+      {selected.status === 'submitted_for_approval' && <>
+        <label className="mt-3 block text-xs font-medium text-slate-600">Approval notes (optional)
+          <textarea className={inputCls} rows={2} value={approvalNotes} onChange={(e) => setApprovalNotes(e.target.value)} placeholder="Boss approval notes or conditions…" />
+        </label>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={btnPrimary} disabled={acting} onClick={() => void approveAndRelease()}>{acting ? 'Approving and releasing…' : 'Approve and release to Taskmandu'}</button>
+          <button type="button" className={btnSecondary} disabled={acting} onClick={() => void requestChanges()}>Return for changes</button>
+        </div>
+      </>}
+      {selected.status === 'releasing' && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p>Release is still running. Do not start another one yet.</p>
+        {selected.release_started_at && Date.now() - new Date(selected.release_started_at).getTime() >= 5 * 60 * 1000
+          ? <button type="button" className={btnSecondary + ' mt-2'} disabled={acting} onClick={() => void recoverInterrupted()}>{acting ? 'Recovering…' : 'Recover interrupted release'}</button>
+          : <p className="mt-1 text-xs">Recovery becomes available after five minutes if the server process was interrupted.</p>}
+      </div>}
+      {['approved', 'partially_released'].includes(selected.status) && (hasQueue || hasFailed) && <div className="mt-3 flex flex-wrap gap-2">
+        {hasQueue && <button type="button" className={btnPrimary} disabled={acting} onClick={() => void releaseQueued()}>{acting ? 'Releasing…' : 'Release queued assignments'}</button>}
+        {hasFailed && <button type="button" className={btnSecondary} disabled={acting} onClick={() => void retryFailed()}>{acting ? 'Retrying…' : 'Retry failed tickets only'}</button>}
+      </div>}
+      {selected.status === 'released' && <p className="mt-2 text-sm font-medium text-green-700">All assignments have been released to Taskmandu.</p>}
+      {selected.status === 'changes_requested' && <p className="mt-2 text-sm text-amber-800">{selected.approval_notes || 'Edit the assignments below and submit again.'}</p>}
+      {selected.approved_by && <p className="mt-2 text-xs text-slate-500">Approved by {selected.approved_by}{selected.approved_at ? ` · ${new Date(selected.approved_at).toLocaleString()}` : ''}. {selected.approval_notes || ''}</p>}
+    </section>}
+
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <section id="weekly-plan-editor" className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Assignments ({tickets.length})</h2>
+            <p className="text-xs text-slate-500">Each row becomes one Taskmandu ticket after approval.</p>
+          </div>
+          {editable && <button type="button" className={btnSecondary} onClick={addTicket}>+ Add assignment</button>}
+        </div>
+
+        <details className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <summary className="cursor-pointer text-xs font-medium text-slate-600">Plan title and dates: {weekStart} to {weekEnd}</summary>
+          <div className="mt-2 grid gap-3 md:grid-cols-3">
+            <label className={lbl}>Plan title<input className={inputCls} value={title} disabled={!editable} onChange={(e) => setTitle(e.target.value)} placeholder="Weekly assignments" /></label>
+            <label className={lbl}>Starts (Sunday)<input type="date" className={inputCls} value={weekStart} disabled={!editable} onChange={(e) => changeWeekStart(e.target.value)} /></label>
+            <label className={lbl}>Ends (Friday)<input type="date" className={inputCls} value={weekEnd} disabled={!editable} onChange={(e) => setWeekEnd(e.target.value)} /></label>
+          </div>
+        </details>
+
+        <div className="mt-3 space-y-3">
+          {tickets.map((ticket, index) => {
+            const saved = selected?.tickets[index];
+            const state = saved?.push_state;
+            return <article key={ticket.uid} className="rounded-lg border border-slate-200 p-3">
+              <div className="flex items-start gap-2">
+                <span className="mt-2 w-5 shrink-0 text-xs font-semibold text-slate-400">{index + 1}</span>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <input aria-label="Task title" className={inputCls + ' font-medium'} value={ticket.title} disabled={!editable} onChange={(e) => updateTicket(index, { title: e.target.value })} placeholder="Task title, e.g. [QA] AdEvents: full pre-event website QA" />
+                  <textarea aria-label="Objective, scope and acceptance criteria" className={inputCls} rows={2} value={ticket.description} disabled={!editable} onChange={(e) => updateTicket(index, { description: e.target.value })} placeholder="What to do, the expected deliverable, and how completion will be checked" />
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                    <label className={lbl + ' xl:col-span-2'}>Assignee
+                      <select className={inputCls} value={ticket.assignee_employee_id} disabled={!editable} onChange={(e) => updateTicket(index, { assignee_employee_id: e.target.value })}>
+                        <option value="">Choose…</option>
+                        {employees.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.name}</option>)}
+                      </select>
+                    </label>
+                    <label className={lbl + ' xl:col-span-2'}>Project
+                      <select className={inputCls} value={ticket.project_id ?? ''} disabled={!editable} onChange={(e) => changeProject(index, e.target.value)}>
+                        <option value="">Standalone task</option>
+                        {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
+                      </select>
+                    </label>
+                    <label className={lbl}>Priority
+                      <select className={inputCls} value={ticket.priority} disabled={!editable} onChange={(e) => updateTicket(index, { priority: e.target.value as WeeklyPlanTicketInput['priority'] })}>
+                        {TASK_PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                      </select>
+                    </label>
+                    <label className={lbl}>Hours
+                      <input type="number" min="0" max="1000" step="0.5" className={inputCls} value={ticket.estimate_hours ?? ''} disabled={!editable} onChange={(e) => updateTicket(index, { estimate_hours: e.target.value === '' ? null : Number(e.target.value) })} placeholder="6" />
+                    </label>
+                    <label className={lbl + ' sm:col-span-1 xl:col-span-2'}>Due
+                      <input type="date" className={inputCls} value={ticket.due_date} min={weekStart} max={weekEnd} disabled={!editable} onChange={(e) => updateTicket(index, { due_date: e.target.value })} />
+                    </label>
+                    <label className="flex items-center gap-2 self-end rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 xl:col-span-4">
+                      <input type="checkbox" checked={ticket.release_now} disabled={!editable} onChange={(e) => updateTicket(index, { release_now: e.target.checked })} />
+                      Release with this batch (untick to keep in the next-task queue)
+                    </label>
+                  </div>
+                  {saved?.push_error && <p className="text-xs text-red-700">{saved.push_error}</p>}
+                  {saved?.task_id && <p className="text-xs text-green-700">Taskmandu ID: {saved.task_id}{saved.task_url ? <> · <a className="underline" href={saved.task_url} target="_blank" rel="noreferrer">Open task</a></> : ''}</p>}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  {state && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${state === 'released' ? 'bg-green-100 text-green-800' : state === 'failed' ? 'bg-red-100 text-red-800' : state === 'queued' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{state === 'released' ? 'Created' : state}</span>}
+                  {editable && <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => removeTicket(index)}>Remove</button>}
+                </div>
+              </div>
+            </article>;
+          })}
+        </div>
+
+        <label className="mt-3 block text-xs font-medium text-slate-600">Planning notes and dependencies
+          <textarea className={inputCls} rows={2} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} placeholder="Key priorities, dependencies, boss decisions or risks for this week" />
+        </label>
+        {editable && <div className="sticky bottom-0 -mx-4 -mb-4 mt-3 flex flex-wrap items-center gap-2 rounded-b-xl border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur">
+          <button type="button" className={btnPrimary} disabled={saving || acting || loading} onClick={() => void persist()}>{saving ? 'Saving…' : 'Save draft'}</button>
+          <button type="button" className={btnSecondary} disabled={saving || acting || loading} onClick={() => void submitForApproval()}>{acting ? 'Submitting…' : 'Save and submit for approval'}</button>
+          {selected && <button type="button" className="ml-auto rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" disabled={acting || saving} onClick={() => void deleteDraft()}>Delete draft</button>}
+        </div>}
+      </section>
+
+      <aside className="space-y-4 lg:sticky lg:top-16 lg:self-start">
+        <section id="weekly-plan-summary" className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <h2 className="mb-2 text-sm font-semibold text-slate-900">This batch</h2>
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-lg bg-slate-50 p-2"><dd className="text-lg font-semibold">{tickets.length}</dd><dt className="text-[11px] text-slate-500">Tasks</dt></div>
+            <div className="rounded-lg bg-slate-50 p-2"><dd className="text-lg font-semibold">{plannedHours}h</dd><dt className="text-[11px] text-slate-500">Estimated</dt></div>
+            <div className="rounded-lg bg-slate-50 p-2"><dd className="text-lg font-semibold">{tickets.filter((t) => !t.release_now).length}</dd><dt className="text-[11px] text-slate-500">Queued</dt></div>
+          </dl>
+        </section>
+
+        <section id="weekly-plan-capacity" className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <h2 className="text-sm font-semibold text-slate-900">Who has room</h2>
+          <p className="mb-3 text-xs text-slate-500">Hours already due this week plus this plan, against {WEEK_CAP}h scheduled per person.</p>
+          {workloadRows.length ? <ul className="space-y-2.5">
+            {[...workloadRows].sort((a, b) => ((a.week_hours ?? 0) + (proposedHoursByMember.get(a.name) ?? 0)) - ((b.week_hours ?? 0) + (proposedHoursByMember.get(b.name) ?? 0))).map((m) => {
+              const now = m.week_hours ?? 0; const add = proposedHoursByMember.get(m.name) ?? 0; const total = now + add;
+              return <li key={m.name}>
+                <div className="flex items-baseline justify-between gap-2 text-sm"><span className="truncate font-medium text-slate-800">{m.name}</span><span className={`shrink-0 text-xs tabular-nums ${total > WEEK_CAP ? 'font-semibold text-red-600' : 'text-slate-600'}`}>{total}h / {WEEK_CAP}h</span></div>
+                <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-slate-100"><span className="bg-slate-400" style={{ width: `${Math.min(100, (now / WEEK_CAP) * 100)}%` }} /><span className={total > WEEK_CAP ? 'bg-red-500' : 'bg-indigo-500'} style={{ width: `${Math.max(0, Math.min(100 - Math.min(100, (now / WEEK_CAP) * 100), (add / WEEK_CAP) * 100))}%` }} /></div>
+                <p className="mt-0.5 text-[11px] text-slate-500">{now}h existing{add ? ` + ${add}h in this plan` : ''}{m.overdue ? ` · ${m.overdue} overdue` : ''}</p>
+              </li>;
+            })}
+          </ul> : <p className="text-sm text-slate-500">{loading ? 'Loading workload…' : 'Workload unavailable. Press Sync now on the Command center.'}</p>}
+          {workloadReviewCount > 0 && <p className="mt-3 text-xs text-slate-500">{workloadReviewCount} task{workloadReviewCount === 1 ? '' : 's'} still need a category; this does not change hours.</p>}
+          <button type="button" className="mt-3 text-xs font-medium text-indigo-700 hover:underline" onClick={() => visitPm('team')}>Open Team workload →</button>
+        </section>
+
+        <details className="rounded-xl border border-slate-200/80 bg-white p-4 text-sm shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-900">Team schedule (Nepal time)</summary>
+          <p className="mt-2 text-xs text-slate-600">Sunday to Friday, 12:00 pm to 6:00 pm NPT. Saturday off. 36 scheduled hours per week before breaks.</p>
+          <p className="mt-1 text-xs text-slate-600">Your Sydney availability is 7:00 am to 10:00 pm. Sydney is 4h15 or 5h15 ahead of Nepal depending on daylight saving. Use Taskmandu handovers after your hours end.</p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <button type="button" className="text-indigo-700 hover:underline" onClick={() => visitPm('projects', { ptab: 'tasks' })}>All tasks</button>
+            <button type="button" className="text-indigo-700 hover:underline" onClick={() => visitPm('qa')}>QA Center</button>
+            <button type="button" className="text-indigo-700 hover:underline" onClick={() => visitPm('operations')}>Operations</button>
+          </div>
+        </details>
+      </aside>
+    </div>
   </div>;
 }
