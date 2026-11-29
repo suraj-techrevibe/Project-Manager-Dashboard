@@ -224,23 +224,6 @@ export default function MeetingMinutesPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        icon="notes"
-        title="Meeting minutes"
-        description="Record decisions and action items, then turn them into tasks."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => setActivityBuilderOpen(true)} className={ghostBtn}>Build from Taskmandu activity</button>
-            <button onClick={() => setEditing({ minute: null, copy: false })} className={btnPrimary}>+ New meeting</button>
-          </div>
-        }
-        links={[
-          { label: 'Brief to tickets', tab: 'brief' },
-          { label: 'Projects', tab: 'projects' },
-          { label: 'Today', tab: 'today' },
-        ]}
-      />
-
       <div className="flex flex-wrap items-center gap-3">
         <div role="tablist" aria-label="Meeting minutes views" className="flex rounded-xl bg-slate-200 p-1">
           <button role="tab" aria-selected={tab === 'meetings'} onClick={() => setTab('meetings')} className={tabBtn(tab === 'meetings')}>Meetings {count(minutes.length, 'bg-slate-500')}</button>
@@ -249,6 +232,10 @@ export default function MeetingMinutesPanel() {
         </div>
         {overdue > 0 && <button type="button" onClick={() => setTab('actions')} className="text-sm font-semibold text-red-600 hover:underline">{overdue} overdue</button>}
         {drafts > 0 && <button type="button" onClick={() => { setTab('meetings'); setFilter('draft'); }} className="text-sm text-slate-600 hover:underline">{drafts} draft{drafts === 1 ? '' : 's'} not finalised</button>}
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button onClick={() => setActivityBuilderOpen(true)} className={ghostBtn}>Build from Taskmandu activity</button>
+          <button onClick={() => setEditing({ minute: null, copy: false })} className={btnPrimary}>+ New meeting</button>
+        </div>
       </div>
 
       <ErrorNote message={error} />
