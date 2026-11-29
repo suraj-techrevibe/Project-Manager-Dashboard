@@ -325,6 +325,18 @@ export default function DictionaryPanel() {
 
       {error && <Notice tone="danger">{error} <button className="underline" onClick={() => void load()}>Try again</button></Notice>}
 
+      {review && review.unclassified.length > 0 && (
+      <Section id="needs-review" title="Needs review" subtitle="Tasks the rules couldn't classify with confidence" count={review?.unclassified.length ?? 0} tone={review && review.unclassified.length > 0 ? 'warn' : 'ok'}>
+          {review && review.unclassified.length === 0 ? (
+            <EmptyState title="Nothing to review">Every open task has a clear category.</EmptyState>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} onChanged={() => void load()} />)}
+            </ul>
+          )}
+        </Section>
+      )}
+
       <TestBox />
 
       {!data && !error && <p className="text-sm text-slate-500">Loading…</p>}
@@ -337,15 +349,17 @@ export default function DictionaryPanel() {
         </div>
       )}
 
+      {review && review.unclassified.length === 0 && (
       <Section id="needs-review" title="Needs review" subtitle="Tasks the rules couldn't classify with confidence" count={review?.unclassified.length ?? 0} tone={review && review.unclassified.length > 0 ? 'warn' : 'ok'}>
-        {review && review.unclassified.length === 0 ? (
-          <EmptyState title="Nothing to review">Every open task has a clear category.</EmptyState>
-        ) : (
-          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-            {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} onChanged={() => void load()} />)}
-          </ul>
-        )}
-      </Section>
+          {review && review.unclassified.length === 0 ? (
+            <EmptyState title="Nothing to review">Every open task has a clear category.</EmptyState>
+          ) : (
+            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} onChanged={() => void load()} />)}
+            </ul>
+          )}
+        </Section>
+      )}
 
       <Section id="overrides" title="Manual corrections" subtitle="Categories you set by hand. Reset returns a task to automatic classification." count={review?.overrides.length ?? 0} defaultOpen={Boolean(review?.overrides.length)}>
         {review && review.overrides.length === 0 ? (

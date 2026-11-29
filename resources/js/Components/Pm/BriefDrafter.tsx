@@ -197,12 +197,12 @@ export default function BriefDrafter() {
       </article>)}</div>
     </Section> : <EmptyState title="No tickets yet">Choose a saved meeting, approved request or accepted idea above.</EmptyState>}
 
-    {tickets.length > 0 && <Section id="brief-push" title="3 · Push to Taskmandu" subtitle={activeIntake ? `Source: ${activeIntake.title} · Project: ${activeIntake.linked_project_name}` : meeting ? `Source meeting: ${meeting.title} · ${meeting.meeting_date}` : 'Review every owner and project before pushing.'}>
+    {tickets.length > 0 && <div className="sticky bottom-2 z-10 rounded-xl shadow-lg"><Section id="brief-push" title="3 · Push to Taskmandu" subtitle={activeIntake ? `Source: ${activeIntake.title} · Project: ${activeIntake.linked_project_name}` : meeting ? `Source meeting: ${meeting.title} · ${meeting.meeting_date}` : 'Review every owner and project before pushing.'}>
       {pushError && <p className="mb-2 text-sm text-red-600">{pushError}</p>}{pushSummary && <p className="mb-2 text-sm text-green-700">{pushSummary}</p>}
       {activeIntake && activeIntake.task_links?.length > 0 && <p className="mb-2 text-xs text-slate-500">This request now has {activeIntake.task_links.length} linked Taskmandu Tasks. Their live status is tracked in the Taskmandu project.</p>}
       <button className={btnPrimary} disabled={pushing || pending.length === 0} onClick={() => pushList(pending)}>{pushing ? 'Pushing…' : `Push ${pending.length} to Taskmandu`}</button>
       {attempted && !pending.length && <p className="mt-2 text-xs text-slate-500">All Tasks in this batch have been pushed.</p>}
-    </Section>}
+    </Section></div>}
 
     {questions.length > 0 && <Section id="brief-questions" title="Client questions" subtitle="Questions raised by the brief."><button className={btnSecondary} onClick={copyQuestions}>{copied ? 'Copied' : 'Copy questions'}</button><ul className="mt-2 space-y-1 text-sm">{questions.map((q) => <li key={q}><label><input type="checkbox" checked={!skipped[q]} onChange={() => setSkipped((s) => ({ ...s, [q]: !s[q] }))} /> {q}</label></li>)}</ul></Section>}
   </div>;
