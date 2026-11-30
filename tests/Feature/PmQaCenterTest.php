@@ -524,16 +524,46 @@ class PmQaCenterTest extends TestCase
         $this->assertSame('Awaiting Review', $review->fresh()->task_status);
     }
 
-    public function test_failing_or_requeueing_never_touches_the_taskmandu_status(): void
+    public function test_requesting_retest_moves_taskmandu_task_to_pending_and_next_review_opens_new_cycle(): void
     {
         $user = User::factory()->create();
-        $review = $this->review(['project_id' => 'cccccccccccccccccccccccc', 'task_id' => 'dddddddddddddddddddddddd']);
+        $projectId = 'cccccccccccccccccccccccc';
+        $taskId = 'dddddddddddddddddddddddd';
+        $review = $this->review(['project_id' => $projectId, 'task_id' => $taskId]);
         $client = $this->mockTaskmandu();
-        $client->shouldNotReceive('patch');
+        $client->shouldReceive('patch')->once()
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Pending'])
+            ->andReturn([]);
 
-        $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
-        $this->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Queue'])->assertOk();
-        $this->assertTrue($review->fresh()->qa_keep, 'a hand re-queue keeps the item on the screen');
+        $url = '/pm/api/qa-center/items/task/'.$review->id;
+        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
+        $this->patchJson($url, ['stage' => 'Queue'])
+            ->assertOk()->assertJsonPath('item.stage', 'Queue');
+
+        $queued = $review->fresh();
+        $this->assertSame('Pending', $queued->task_status);
+        $this->assertFalse($queued->qa_in_trigger);
+        $this->assertTrue($queued->qa_keep, 'the retest request keeps the item visible while the developer works');
+        $this->assertSame(1, $queued->cycle, 'the next QA cycle starts when the developer returns the task to review');
+
+        // Sync the task after it has left review, then when the developer submits it for QA again.
+        $card = PmCard::create([
+            'external_id' => $review->external_id, 'project_id' => $projectId,
+            'project_name' => 'Salon', 'task_id' => $taskId,
+            'title' => 'Fix booking calendar', 'status' => 'Pending',
+        ]);
+        $inbox = app(\\App\\Services\\Pm\\TaskQaInboxService::class);
+        $inbox->observe($card);
+        $card->update(['status' => 'In Progress']);
+        $inbox->observe($card);
+        $card->update(['status' => 'In Review']);
+        $inbox->observe($card);
+
+        $returned = $review->fresh();
+        $this->assertSame(2, $returned->cycle);
+        $this->assertSame('Awaiting QA', $returned->qa_status);
+        $this->assertTrue($returned->qa_in_trigger);
+        $this->assertFalse($returned->qa_keep);
     }
 
     // ------------------------------------------------------------ the "Taskmandu no longer has this task" bug
