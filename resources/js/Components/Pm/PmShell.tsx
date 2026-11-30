@@ -50,8 +50,8 @@ interface Props {
   children: ReactNode;
 }
 
-export type DockSheet = 'action-list' | 'checklist';
-const SHEET_TITLE: Record<DockSheet, string> = { 'action-list': 'My Action List', checklist: 'Daily Checklist' };
+export type DockSheet = 'action-list' | 'checklist' | 'guide';
+const SHEET_TITLE: Record<DockSheet, string> = { 'action-list': 'My Action List', checklist: 'Daily Checklist', guide: 'Operations Guide' };
 
 /** A slide-up panel over the current page, with a ✕ in the corner. Esc or a tap on the dark area also closes it. */
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
