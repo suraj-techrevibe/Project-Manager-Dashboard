@@ -31,6 +31,18 @@ class TaskQaInboxService
         $isTrigger = $triggerLabel !== null;
         $review = PmQaTaskReview::query()->where('external_id', $externalId)->first();
 
+        // After QA sends a failed task back to the developer, a lingering trigger tag must not
+        // immediately reopen QA while the task is Pending or In Progress. The next configured
+        // review status (normally In Review) is what starts the next cycle.
+        if ($review && $review->qa_stage === QaStage::FAILED) {
+            $triggerStatuses = array_map([$this, 'normalise'], (array) config('pm.qa.trigger_statuses', []));
+            $isStatusTrigger = $status !== '' && in_array($this->normalise($status), $triggerStatuses, true);
+            if (! $isStatusTrigger) {
+                $triggerLabel = null;
+                $isTrigger = false;
+            }
+        }
+
         if (! $review && ! $isTrigger) {
             return;
         }
