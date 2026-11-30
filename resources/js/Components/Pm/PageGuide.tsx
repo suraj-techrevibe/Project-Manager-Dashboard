@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { PmPage } from '@/lib/pmNav';
 import { PAGE_GUIDES } from './pageGuides';
 
@@ -19,9 +20,9 @@ export default function PageGuide({ page, title }: { page: PmPage; title: string
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label={`How to use ${title}`} title="How to use this page"
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-300 text-sm font-semibold text-slate-500 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">?</button>
-      {open && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label={`Guide: ${title}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+      {open && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-3" role="dialog" aria-modal="true" aria-label={`Guide: ${title}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-600">How to use this page</p>
@@ -37,7 +38,8 @@ export default function PageGuide({ page, title }: { page: PmPage; title: string
             <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">{guide.lookFor.map((s) => <li key={s}>{s}</li>)}</ul>
             <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600"><span className="font-semibold text-slate-800">Then: </span>{guide.next}</p>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -262,7 +262,7 @@ export default function DailyChecklistPanel({
       go: { page: 'today', label: 'Open Command Center' },
     },
     ...(new Date().getDay() === 5 ? ([
-      { id: 'fri_ideas', section: 'close', title: 'Friday: review ideas', doneWhen: 'Ideas for review have a decision or next step.', count: null, unit: '', go: { page: 'operations', label: 'Open Operations' } },
+      { id: 'fri_ideas', section: 'close', title: 'Friday: review ideas', doneWhen: 'Ideas for review have a decision or next step.', count: ops ? ops.ideas_for_review : 0, unit: 'ideas waiting for review', unknown: notReady, go: { page: 'operations', label: 'Open Operations' } },
       { id: 'fri_balance', section: 'close', title: 'Friday: review next week’s capacity', doneWhen: 'Next week’s workload is balanced.', count: null, unit: '', go: { page: 'today', label: 'Open workload' } },
       { id: 'fri_health', section: 'close', title: 'Friday: review project health', doneWhen: 'Project risks and progress have been reviewed.', count: null, unit: '', go: { page: 'projects', label: 'Open Projects' } },
     ] satisfies Step[]) : []),
