@@ -1,7 +1,6 @@
 import PageGuide from './PageGuide';
 import { Link, usePage } from '@inertiajs/react';
-import axios from 'axios';
-import { useCallback, useEffect, useState, type ReactNode, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ScrollToTop from '@/Components/ScrollToTop';
 import AssistantBubble from '@/Components/Pm/AssistantBubble';
 import { Icon } from '@/Components/Pm/ui/kit';
@@ -24,7 +23,7 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
   'qa-reports': { icon: 'notes', blurb: 'Build developer-ready reports from recorded QA findings' },
   qa: { icon: 'target', blurb: 'Verify completed Taskmandu tasks and retest fixes' },
   checklist: { icon: 'check-square', blurb: 'Your repeatable daily PM routine' },
-  'action-list': { icon: 'clipboard-list', blurb: 'Your personal follow-ups, rough notes and unresolved items' },
+  'action-list': { icon: 'clipboard-list', blurb: 'Write anything down, sort it later, never lose a follow-up' },
   dictionary: { icon: 'book', blurb: 'Keyword rules that sort tasks into Development, Research, QA and Maintenance' },
 };
 
@@ -78,23 +77,19 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-/** Full-width bottom bar: Guide · Action list · Capture (raised, centre) · Checklist · Assistant. Sits beside the sidebar on desktop. */
-function Dock({ active, onOpen, onCapture }: { active: DockSheet | null; onOpen: (k: DockSheet) => void; onCapture: () => void }) {
+/** Full-width bottom bar: Guide · Action list · Checklist · Assistant. Sits beside the sidebar on desktop. */
+function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSheet) => void }) {
   const { open: aiOpen, unread, pending } = useAssistant();
   const badge = pending > 0 ? pending : unread;
   const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition ${on ? 'bg-white/20 text-white' : 'text-indigo-100 hover:bg-white/10 hover:text-white'}`;
   return (
     <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-indigo-500/60 bg-indigo-700 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-64">
-      <div className="grid grid-cols-5 items-end">
+      <div className="grid grid-cols-4 items-end">
         <button type="button" onClick={() => onOpen('guide')} aria-pressed={active === 'guide'} aria-label="Guide" title="Operations Guide" className={slot(active === 'guide')}>
           <Icon name="book" className="h-5 w-5" />Guide
         </button>
         <button type="button" onClick={() => onOpen('action-list')} aria-pressed={active === 'action-list'} className={slot(active === 'action-list')}>
           <Icon name="clipboard-list" className="h-5 w-5" />Action list
-        </button>
-        <button type="button" onClick={onCapture} aria-label="Capture" className="-mt-6 flex flex-col items-center gap-0.5 text-[11px] font-semibold text-white">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-indigo-700 shadow-lg ring-4 ring-indigo-700 transition hover:bg-indigo-50"><Icon name="plus" className="h-7 w-7" /></span>
-          <span className="pb-1">Capture</span>
         </button>
         <button type="button" onClick={() => onOpen('checklist')} aria-pressed={active === 'checklist'} className={slot(active === 'checklist')}>
           <Icon name="check-square" className="h-5 w-5" />Checklist
@@ -193,24 +188,8 @@ function UserCard({ name, email }: { name: string; email: string }) {
 export default function PmShell({ page, attention = 0, onOpenSearch, businesses = [], businessId = 'all', onBusinessChange, renderSheet, children }: Props) {
   const user = usePage().props.auth.user;
   const [drawer, setDrawer] = useState(false);
-  const [captureOpen, setCaptureOpen] = useState(false);
   const [sheet, setSheet] = useState<DockSheet | null>(null);
   const closeSheet = useCallback(() => setSheet(null), []);
-  const [captureKind, setCaptureKind] = useState<'Action' | 'Rough note'>('Action');
-  const [captureTitle, setCaptureTitle] = useState('');
-  const [captureNotes, setCaptureNotes] = useState('');
-  const [captureSaving, setCaptureSaving] = useState(false);
-  const [captureError, setCaptureError] = useState('');
-  const saveCapture = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!captureTitle.trim()) return;
-    setCaptureSaving(true); setCaptureError('');
-    try {
-      await axios.post('/pm/api/action-items', { kind: captureKind, title: captureTitle.trim(), notes: captureNotes.trim() || null, source: current.label, priority: 'Medium' });
-      setCaptureTitle(''); setCaptureNotes(''); setCaptureOpen(false); window.dispatchEvent(new Event('pm:action-items-changed'));
-    } catch { setCaptureError('Could not save this capture. Please try again.'); }
-    finally { setCaptureSaving(false); }
-  };
   const current = PM_PAGES.find((p) => p.key === page)!;
 
   useEffect(() => {
@@ -283,18 +262,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
         <main className="mx-auto w-full max-w-[1400px] px-3 pb-32 pt-4 sm:px-6 sm:pb-32 sm:pt-6">{children}</main>
       </div>
 
-      {captureOpen && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label="Capture follow-up" onMouseDown={(e) => { if (e.target === e.currentTarget) setCaptureOpen(false); }}>
-        <form onSubmit={saveCapture} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
-          <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-900">Capture for later</h2><p className="mt-1 text-xs text-slate-500">Captured from: {current.label}</p></div><button type="button" onClick={() => setCaptureOpen(false)} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100">✕</button></div>
-          <div className="mt-4 flex gap-2">{(['Action', 'Rough note'] as const).map((v) => <button key={v} type="button" onClick={() => setCaptureKind(v)} className={`rounded-lg px-3 py-2 text-sm font-semibold ${captureKind === v ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200' : 'bg-slate-100 text-slate-600'}`}>{v}</button>)}</div>
-          <label className="mt-4 block text-xs font-semibold text-slate-600">{captureKind === 'Action' ? 'What needs to be checked or done?' : 'What did you notice or want to remember?'}</label>
-          <input autoFocus required maxLength={200} value={captureTitle} onChange={(e) => setCaptureTitle(e.target.value)} placeholder={captureKind === 'Action' ? 'e.g. Follow up on delayed task' : 'e.g. Clarify broker commission requirements'} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100" />
-          <textarea value={captureNotes} onChange={(e) => setCaptureNotes(e.target.value)} rows={4} placeholder="Add rough context, questions, people to ask, or what to investigate later…" className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100" />
-          {captureError && <p role="alert" className="mt-2 text-sm text-rose-600">{captureError}</p>}
-          <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => setCaptureOpen(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600">Cancel</button><button disabled={captureSaving || !captureTitle.trim()} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{captureSaving ? 'Saving…' : 'Save capture'}</button></div>
-        </form>
-      </div>}
-      <Dock active={sheet} onOpen={(k) => setSheet((cur) => (cur === k ? null : k))} onCapture={() => { setSheet(null); setCaptureOpen(true); }} />
+      <Dock active={sheet} onOpen={(k) => setSheet((cur) => (cur === k ? null : k))} />
       {sheet && renderSheet && <Sheet title={SHEET_TITLE[sheet]} onClose={closeSheet}>{renderSheet(sheet, closeSheet)}</Sheet>}
       <ScrollToTop raised />
       <AssistantBubble />

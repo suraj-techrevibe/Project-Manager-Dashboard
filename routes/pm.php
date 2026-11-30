@@ -142,6 +142,9 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::post('action-items', [PmActionItemController::class, 'store'])->name('action-items.store');
     Route::patch('action-items/{item}', [PmActionItemController::class, 'update'])->name('action-items.update');
     Route::delete('action-items/{item}', [PmActionItemController::class, 'destroy'])->name('action-items.destroy');
+    Route::post('action-items/{item}/follow-ups', [PmActionItemController::class, 'followUp'])->name('action-items.follow-up');
+    Route::get('action-items/{item}/events', [PmActionItemController::class, 'events'])->name('action-items.events');
+    Route::post('action-items/{item}/send', [PmActionItemController::class, 'send'])->name('action-items.send');
     Route::get('qa', [PmQaController::class, 'index'])->name('qa.index');
     // QA Center tab: Queue -> Testing -> Failed / Passed over site checks and Taskmandu task reviews.
     Route::prefix('qa-center')->name('qa-center.')->where(['kind' => 'issue|task', 'id' => '[0-9]+', 'check' => '[0-9]+'])->group(function () {

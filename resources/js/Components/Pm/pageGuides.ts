@@ -136,6 +136,19 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
     lookFor: ['Completion versus overdue trend', 'QA fail rate', 'Meeting actions closed'],
     next: 'Reports read data; fix problems in the page they come from.',
   },
+  'action-list': {
+    purpose: 'Your personal notebook. Write anything down at once, sort it later, and let the Needs attention strip stop you forgetting things.',
+    when: 'Whenever something comes to mind, and for a 5-minute review at the start of each day.',
+    steps: [
+      'Type anything in the box and press Save to Inbox. No category, date or priority needed.',
+      'Star (☆) anything you must not forget. Starred items always rise to the top.',
+      'Later, press Organise on an Inbox note to set its type, dates and who you are waiting for, or use Send to… to create it in Operations or open another tab.',
+      'After chasing someone, press Followed up and set the next follow-up date. This never closes the item.',
+      'Mark an item Done yourself when it is truly resolved. Nothing completes automatically.',
+    ],
+    lookFor: ['Starred and overdue items', 'Follow-ups due today', 'Waiting items with no follow-up date', 'Inbox notes older than 2 days'],
+    next: 'Real team tasks belong in Taskmandu. This list is for what you need to remember, chase and prepare.',
+  },
   dictionary: {
     purpose: 'The keyword rules that sort tasks into Development, Research, QA and Maintenance. Used by Team workload.',
     when: 'When "Needs review" shows tasks it could not sort, or when categories look wrong.',

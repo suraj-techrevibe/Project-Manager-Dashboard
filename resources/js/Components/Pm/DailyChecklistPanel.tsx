@@ -179,7 +179,7 @@ export default function DailyChecklistPanel({
     {
       id: 'capture_new', section: 'prepare',
       title: 'Capture new instructions, issues and ideas',
-      doneWhen: 'Unplanned instructions, unusual observations and feature ideas have been captured using the bottom Capture button.',
+      doneWhen: 'Unplanned instructions, unusual observations and feature ideas have been written into My Action List.',
       count: null, unit: '',
       go: { page: 'operations', label: 'Open Operations' },
     },
@@ -414,7 +414,7 @@ export default function DailyChecklistPanel({
                   ))}
                 </div>
               )}
-              {s.id === 'capture_new' && <p className="mt-2 pl-11 text-xs text-slate-500">Use the bottom <b>Capture</b> button. Choose Action for something you must personally follow up; choose Rough note for an observation or idea.</p>}
+              {s.id === 'capture_new' && <p className="mt-2 pl-11 text-xs text-slate-500">Open <b>Action list</b> in the bottom bar and just write it down. Sort it later from the Inbox.</p>}
               {s.id === 'process_capture' && <p className="mt-2 pl-11 text-xs text-slate-500">Open Action List to review your personal reminders. Create or update team Tasks for work that needs an owner; record website defects in QA.</p>}
               {s.id === 'priorities' && (
                 <div className="mt-3 space-y-2 pl-11">

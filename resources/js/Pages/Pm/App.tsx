@@ -294,7 +294,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
       onBusinessChange={business.setSelectedId}
       renderSheet={(key, close) => key === 'checklist'
         ? <DailyChecklistPanel today={today} taskCounts={{ overdue: counts.overdue, blocked: counts.blocked, no_owner: counts.unassigned }} scopeLabel={business.selected?.name ?? null} loading={todayLoading} error={todayError} onRetry={() => void loadToday()} onNavigate={(target, params) => { close(); visitPm(target, params); }} />
-         : key === 'guide' ? <GuidePanel /> : <MyActionListPanel />}
+         : key === 'guide' ? <GuidePanel /> : <MyActionListPanel onNavigate={(p) => { close(); visitPm(p); }} />}
     >
       <Head title={`${current.label} · Company Operations`} />
       <QuickSearch
@@ -404,7 +404,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
           <QACenter />
         </Pane>}
         {mounted('checklist') && <Pane show={page === 'checklist'}><DailyChecklistPanel today={today} taskCounts={{ overdue: counts.overdue, blocked: counts.blocked, no_owner: counts.unassigned }} scopeLabel={business.selected?.name ?? null} loading={todayLoading} error={todayError} onRetry={() => void loadToday()} onNavigate={(target, params) => visitPm(target, params)} /></Pane>}
-        {mounted('action-list') && <Pane show={page === 'action-list'}><MyActionListPanel /></Pane>}
+        {mounted('action-list') && <Pane show={page === 'action-list'}><MyActionListPanel onNavigate={(p) => visitPm(p)} /></Pane>}
         {mounted('dictionary') && <Pane show={page === 'dictionary'}><DictionaryPanel key={gen.dictionary ?? 0} /></Pane>}
       </div>
     </PmShell>
