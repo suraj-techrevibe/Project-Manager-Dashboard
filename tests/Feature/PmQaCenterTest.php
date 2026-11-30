@@ -566,6 +566,45 @@ class PmQaCenterTest extends TestCase
         $this->assertFalse($returned->qa_keep);
     }
 
+    public function test_failed_task_can_be_corrected_directly_to_passed_and_taskmandu_completed(): void
+    {
+        $user = User::factory()->create();
+        $projectId = 'cccccccccccccccccccccccc';
+        $taskId = 'dddddddddddddddddddddddd';
+        $review = $this->review(['project_id' => $projectId, 'task_id' => $taskId]);
+        $url = '/pm/api/qa-center/items/task/'.$review->id;
+
+        // Record the accidental failure first, then leave the existing checklist completed.
+        $this->actingAs($user)->patchJson($url, [
+            'stage' => 'Failed',
+            'fail_note' => 'Marked failed by mistake',
+        ])->assertOk()->assertJsonPath('item.stage', 'Failed');
+
+        $checks = \App\Models\PmQaCheck::query()
+            ->where('item_type', 'task')
+            ->where('item_id', $review->id)
+            ->get();
+        foreach ($checks as $check) {
+            $this->patchJson($url.'/checks/'.$check->id, ['is_done' => true])->assertOk();
+        }
+
+        $client = $this->mockTaskmandu();
+        $client->shouldReceive('patch')->once()
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Completed'])
+            ->andReturn([]);
+
+        // Correct the result in place: no Pending status and no new QA cycle.
+        $this->patchJson($url, ['stage' => 'Passed'])
+            ->assertOk()->assertJsonPath('item.stage', 'Passed');
+
+        $passed = $review->fresh();
+        $this->assertSame('Passed', $passed->qa_status);
+        $this->assertSame('Passed', $passed->qa_stage);
+        $this->assertSame('Completed', $passed->task_status);
+        $this->assertSame(1, $passed->cycle);
+        $this->assertEqualsCanonicalizing(['Fail', 'Pass'], $passed->events()->pluck('result')->all());
+    }
+
     public function test_retest_request_keeps_qa_failed_if_taskmandu_rejects_pending_status(): void
     {
         $user = User::factory()->create();

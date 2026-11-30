@@ -8,7 +8,7 @@ const STANDARD_CHECKS = ['Works on desktop', 'Works on mobile'];
 const MOVES: Record<Stage, { to: Stage; label: string; tone: 'primary' | 'danger' | 'plain' }[]> = {
   Queue: [{ to: 'Testing', label: 'Start testing', tone: 'plain' }, { to: 'Failed', label: 'Fail and send back', tone: 'danger' }, { to: 'Passed', label: 'Pass', tone: 'primary' }],
   Testing: [{ to: 'Failed', label: 'Fail and send back', tone: 'danger' }, { to: 'Passed', label: 'Pass', tone: 'primary' }, { to: 'Queue', label: 'Back to queue', tone: 'plain' }],
-  Failed: [{ to: 'Queue', label: 'Re-queue for retest', tone: 'primary' }],
+  Failed: [{ to: 'Passed', label: 'Correct to Pass', tone: 'primary' }, { to: 'Queue', label: 'Re-queue for retest', tone: 'plain' }],
   Passed: [{ to: 'Queue', label: 'Re-open', tone: 'plain' }],
 };
 
@@ -213,7 +213,10 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     <div className="mt-4 flex flex-wrap gap-2">
       {MOVES[item.stage].map(m => <button key={m.to + m.label} disabled={busy}
         className={m.tone === 'primary' ? primary : m.tone === 'danger' ? button + ' border-rose-300 text-rose-700 hover:bg-rose-50' : button}
-        onClick={() => void move(m.to)}>{m.label}</button>)}
+        onClick={() => {
+          if (item.stage === 'Failed' && m.to === 'Passed' && !window.confirm('Correct this failed QA result to Passed? The linked Taskmandu task will be marked Completed. No retest cycle will be started.')) return;
+          void move(m.to);
+        }}>{m.label}</button>)}
     </div>
 
     <div className="mt-4 border-t pt-3">

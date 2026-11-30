@@ -22,7 +22,8 @@ final class QaStage
     public const TRANSITIONS = [
         self::QUEUE => [self::TESTING, self::FAILED, self::PASSED],
         self::TESTING => [self::QUEUE, self::FAILED, self::PASSED],
-        self::FAILED => [self::QUEUE],
+        // A failed result may be corrected directly to Passed when the failure was accidental.
+        self::FAILED => [self::QUEUE, self::PASSED],
         self::PASSED => [self::QUEUE],
     ];
 
