@@ -108,9 +108,9 @@ class PmActionListTest extends TestCase
     {
         $u = User::factory()->create();
         $i = $this->make($u);
-        $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'qa'])->assertOk()->assertJsonPath('created_id', null);
+        $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'brief'])->assertOk()->assertJsonPath('created_id', null);
         $this->assertSame(0, PmIntake::count());
-        $this->assertSame('qa', $i->fresh()->sent_to);
+        $this->assertSame('brief', $i->fresh()->sent_to);
     }
 
     public function test_cannot_touch_another_users_item(): void
@@ -119,5 +119,36 @@ class PmActionListTest extends TestCase
         $i = $this->make(User::factory()->create());
         $this->actingAs($u)->patchJson("/pm/api/action-items/{$i->id}", ['starred' => true])->assertNotFound();
         $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'qa'])->assertNotFound();
+    }
+
+    public function test_send_to_goal_and_qa_create_records_instantly(): void
+    {
+        $u = User::factory()->create();
+        \App\Models\PmBusiness::create(['name' => 'Techmandu', 'slug' => 'techmandu']);
+        $i = $this->make($u, ['title' => 'Review checkout', 'business' => 'techmandu', 'priority' => 'High', 'due_date' => '2026-12-10']);
+        $g = $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'goal'])->assertOk();
+        $this->assertDatabaseHas('pm_operation_goals', ['id' => $g->json('created_id'), 'title' => 'Review checkout', 'priority' => 'high']);
+        $this->assertNotNull(\App\Models\PmOperationGoal::find($g->json('created_id'))->business_id);
+        $q = $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'qa'])->assertOk();
+        $this->assertDatabaseHas('pm_qa_issues', ['id' => $q->json('created_id'), 'title' => 'Review checkout', 'severity' => 'High', 'status' => 'Reported']);
+    }
+
+    public function test_task_send_is_recorded_with_reference(): void
+    {
+        $u = User::factory()->create();
+        $i = $this->make($u);
+        $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'task', 'ref' => 'Website: Fix footer'])->assertOk()->assertJsonPath('item.sent_to', 'task');
+        $ev = $this->actingAs($u)->getJson("/pm/api/action-items/{$i->id}/events")->json('events');
+        $this->assertSame('Sent to Taskmandu task: Website: Fix footer', $ev[0]['body']);
+    }
+
+    public function test_manual_order_is_saved_and_scoped_to_owner(): void
+    {
+        $u = User::factory()->create();
+        $a = $this->make($u, ['title' => 'a']); $b = $this->make($u, ['title' => 'b']); $c = $this->make($u, ['title' => 'c']);
+        $other = $this->make(User::factory()->create(), ['title' => 'theirs']);
+        $this->actingAs($u)->postJson('/pm/api/action-items/reorder', ['ids' => [$c->id, $a->id, $b->id, $other->id]])->assertOk();
+        $this->assertSame([1, 2, 3], [$c->fresh()->sort_order, $a->fresh()->sort_order, $b->fresh()->sort_order]);
+        $this->assertNull($other->fresh()->sort_order);
     }
 }

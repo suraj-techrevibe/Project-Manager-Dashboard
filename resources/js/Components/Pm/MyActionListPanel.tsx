@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import axios from 'axios';
 import type { PmPage } from '@/lib/pmNav';
 import { pmApi } from '@/lib/pmApi';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 type Kind = 'Action' | 'Follow-up' | 'Idea' | 'Note' | 'Rough note';
 type Status = 'Open' | 'Waiting' | 'Done' | 'Archived';
@@ -10,7 +13,7 @@ type Item = {
   business: string | null; project_name: string | null; source: string;
   priority: 'High' | 'Medium' | 'Low'; starred: boolean; status: Status;
   due_date: string | null; follow_up_date: string | null; waiting_for: string | null; last_followed_up_at: string | null;
-  organised_at: string | null; sent_to: string | null; sent_at: string | null;
+  sort_order: number | null; organised_at: string | null; sent_to: string | null; sent_at: string | null;
   created_at: string; updated_at: string; rank: number;
 };
 type Attention = {
@@ -21,8 +24,9 @@ type Ev = { id: number; type: string; body: string | null; follow_up_date: strin
 
 const api = axios.create({ baseURL: '/pm/api' });
 const KINDS: Kind[] = ['Action', 'Follow-up', 'Idea', 'Note'];
-const TARGET_PAGE: Record<string, PmPage> = { goal: 'operations', request: 'operations', idea: 'operations', minutes: 'minutes', brief: 'brief', qa: 'qa', weekly: 'weekly-plan' };
+const TARGET_PAGE: Record<string, PmPage> = { task: 'projects', goal: 'operations', request: 'operations', idea: 'operations', minutes: 'minutes', brief: 'brief', qa: 'qa', weekly: 'weekly-plan' };
 const TARGET_LABEL: Record<string, string> = {
+  task: 'Taskmandu task',
   goal: 'Operations goal', request: 'Operations request', idea: 'Operations idea', minutes: 'Meeting minutes action',
   brief: 'Brief to tickets', qa: 'QA item', weekly: 'Weekly plan',
 };
@@ -37,6 +41,7 @@ type View = typeof VIEWS[number][0];
 type Special = null | 'starred' | 'followups' | 'waiting_nodate' | 'inbox_old' | 'stale' | 'high_noplan';
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const manualSort = (list: Item[]) => [...list].sort((a, b) => (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity));
 const day = (v: string | null) => (v ? v.slice(0, 10) : null);
 const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 /** The part of the note that is not already shown as the title. */
@@ -48,12 +53,21 @@ const rest = (i: Item): string => {
 const isActive = (i: Item) => i.status === 'Open' || i.status === 'Waiting';
 const inField = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
 
+function Sortable({ id, enabled, className, children }: { id: number; enabled: boolean; className: string; children: (handle: (n: number) => React.ReactNode) => React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !enabled });
+  const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 20 : undefined, opacity: isDragging ? 0.85 : 1 };
+  const handle = (n: number) => enabled ? <button type="button" {...attributes} {...listeners} aria-label="Drag to reorder" title="Drag to reorder"
+    className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-slate-500 active:cursor-grabbing"><span aria-hidden>⠿</span><span className="tabular-nums">{n}</span></button> : null;
+  return <div ref={setNodeRef} style={style} className={className}>{children(handle)}</div>;
+}
+
 export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: PmPage) => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [att, setAtt] = useState<Attention | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [noticePage, setNoticePage] = useState<PmPage | null>(null);
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [view, setView] = useState<View>('open');
@@ -65,7 +79,12 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const [review, setReview] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const toggleOpen = (id: number) => setExpanded((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const [sortBy, setSortBy] = useState<'smart' | 'new' | 'old'>('smart');
+  const [sortBy, setSortBy] = useState<'smart' | 'manual' | 'new' | 'old'>('smart');
+  const [taskFor, setTaskFor] = useState<number | null>(null);
+  const [task, setTask] = useState({ project: '', assignee: '', due: '', priority: 'Medium' });
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const [editing, setEditing] = useState<number | null>(null);
   const [form, setForm] = useState({ kind: 'Action' as Kind, title: '', notes: '', business: '', project: '', priority: 'Medium' as Item['priority'], due: '', follow: '', waiting: '' });
   const [fuId, setFuId] = useState<number | null>(null);
@@ -76,7 +95,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const [projList, setProjList] = useState<string[]>([]);
   useEffect(() => {
     pmApi.businesses().then((r) => setBizList(r.data.businesses.map((b) => ({ name: b.name, projects: b.project_links.map((l) => l.project_name ?? '').filter(Boolean) })))).catch(() => undefined);
-    pmApi.projects().then((r) => setProjList(r.data.projects.map((p) => p.name).filter(Boolean))).catch(() => undefined);
+    pmApi.projects().then((r) => { setProjList(r.data.projects.map((p) => p.name).filter(Boolean)); setProjects(r.data.projects.map((p) => ({ id: String(p._id), name: p.name }))); }).catch(() => undefined);
+    pmApi.employees().then((r) => setPeople(r.data.employees.map((e) => ({ id: String(e.employeeId), name: e.name })))).catch(() => undefined);
   }, []);
   const today = localToday();
   const captureRef = useRef<HTMLTextAreaElement>(null);
@@ -96,7 +116,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   }, [load]);
 
   const replace = (item: Item) => { setItems((old) => old.map((r) => r.id === item.id ? { ...r, ...item } : r)); void load(); };
-  const flash = (m: string) => { setNotice(m); window.setTimeout(() => setNotice(''), 4000); };
+  const flash = (m: string, page: PmPage | null = null) => { setNotice(m); setNoticePage(page); window.setTimeout(() => setNotice(''), 8000); };
 
   const capture = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -148,17 +168,57 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     catch { setError('Could not load the history.'); }
   };
 
+  const HANDOFF = ['minutes', 'brief', 'weekly'];
   const sendTo = async (item: Item, target: string) => {
     if (!target) return;
+    if (target === 'task') {
+      const match = projects.find((p) => p.name.toLowerCase() === (item.project_name ?? '').toLowerCase());
+      const tomorrow = new Date(Date.now() + 86400000); const t = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+      setTask({ project: match?.id ?? '', assignee: '', due: day(item.due_date) ?? t, priority: item.priority === 'High' ? 'High' : item.priority === 'Low' ? 'Low' : 'Medium' });
+      setTaskFor(item.id); setEditing(null); setFuId(null);
+      return;
+    }
     try {
       const { data } = await api.post(`/action-items/${item.id}/send`, { target });
       replace(data.item);
-      if (data.created_id) { flash(`Created a new ${TARGET_LABEL[target]} from this note.`); onNavigate?.(TARGET_PAGE[target]); return; }
+      if (!HANDOFF.includes(target)) { flash(`Created in ${TARGET_LABEL[target]}.`, TARGET_PAGE[target]); return; }
       let copied = false;
       try { await navigator.clipboard.writeText(item.original_text ?? item.title); copied = true; } catch { /* clipboard unavailable */ }
       flash(`Opened ${TARGET_LABEL[target]}.${copied ? ' Your note is copied, paste it into the new entry.' : ''}`);
       onNavigate?.(TARGET_PAGE[target]);
     } catch { setError('Could not send this note.'); }
+  };
+
+  const createTask = async (item: Item) => {
+    const proj = projects.find((p) => p.id === task.project);
+    if (!proj || !task.due) { setError('Choose a project and a due date for the task.'); return; }
+    setSaving(true); setError('');
+    try {
+      await pmApi.addProjectTask(proj.id, {
+        title: item.title, description: rest(item) || item.original_text || undefined,
+        priority: task.priority as 'Low' | 'Medium' | 'High' | 'Critical', dueDate: task.due,
+        ...(task.assignee ? { assignedToId: [task.assignee] } : {}),
+      });
+    } catch { setError('Taskmandu did not accept this task, so nothing was created. Check the project and date and try again.'); setSaving(false); return; }
+    try {
+      const { data } = await api.post(`/action-items/${item.id}/send`, { target: 'task', ref: `${proj.name}: ${item.title}` });
+      replace(data.item);
+    } catch { /* the task exists; only the note tag failed */ }
+    setSaving(false); setTaskFor(null);
+    flash(`Task created in Taskmandu (${proj.name}). Your note is kept and tagged.`, 'projects');
+  };
+
+  const onDragEnd = async (e: DragEndEvent) => {
+    if (!e.over || e.active.id === e.over.id) return;
+    const ids = shown.map((i) => i.id);
+    const from = ids.indexOf(Number(e.active.id)); const to = ids.indexOf(Number(e.over.id));
+    if (from < 0 || to < 0) return;
+    const reordered = arrayMove(ids, from, to);
+    const full = manualSort(items.filter(isActive)).map((i) => i.id);
+    const slots = full.map((id, k) => (ids.includes(id) ? k : -1)).filter((k) => k >= 0);
+    const next = [...full]; slots.forEach((slot, k) => { next[slot] = reordered[k]; });
+    setItems((old) => old.map((r) => { const pos = next.indexOf(r.id); return pos >= 0 ? { ...r, sort_order: pos + 1 } : r; }));
+    try { await api.post('/action-items/reorder', { ids: next }); } catch { setError('Could not save the new order.'); void load(); }
   };
 
   const remove = async (item: Item) => {
@@ -211,7 +271,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     return true;
   }), [base, needle, fKind, fPriority, fBusiness, fPerson, fFrom, fTo]);
   const hidden = base.length - visible.length;
-  const shown = useMemo(() => sortBy === 'smart' ? visible : [...visible].sort((a, b) => (sortBy === 'new' ? -1 : 1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime())), [visible, sortBy]);
+  const shown = useMemo(() => sortBy === 'smart' ? visible : sortBy === 'manual' ? manualSort(visible) : [...visible].sort((a, b) => (sortBy === 'new' ? -1 : 1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime())), [visible, sortBy]);
   const filtersOn = !!(needle || fKind || fPriority || fBusiness || fPerson || fFrom || fTo || special);
   const clearFilters = () => { setQ(''); setFKind(''); setFPriority(''); setFBusiness(''); setFPerson(''); setFFrom(''); setFTo(''); setSpecial(null); };
 
@@ -240,6 +300,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   ] : [];
 
   const showGroups = view === 'open' && !needle && sortBy === 'smart';
+  const manual = sortBy === 'manual';
   let lastRank = -1;
 
   return <div className="min-w-0 max-w-full space-y-4">
@@ -255,7 +316,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
       </div>
     </form>
 
-    {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+    {notice && <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"><span>{notice}</span>{noticePage && onNavigate && <button type="button" onClick={() => onNavigate(noticePage)} className="rounded-md bg-white px-2 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">Open it</button>}</p>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
     <section aria-label="Needs attention" className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
@@ -282,7 +343,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
           <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700">{more ? 'Fewer filters' : 'More filters'}</button>
         </div>
         {more && <div className="grid gap-2 sm:grid-cols-3">
-          <select aria-label="Sort by" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className={inField}><option value="smart">Sort: priority order (default)</option><option value="new">Sort: created, newest first</option><option value="old">Sort: created, oldest first</option></select>
+          <select aria-label="Sort by" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className={inField}><option value="smart">Sort: priority order (default)</option><option value="manual">Sort: my order (drag to arrange)</option><option value="new">Sort: created, newest first</option><option value="old">Sort: created, oldest first</option></select>
           <select aria-label="Type" value={fKind} onChange={(e) => setFKind(e.target.value)} className={inField}><option value="">Any type</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
           <select aria-label="Priority" value={fPriority} onChange={(e) => setFPriority(e.target.value)} className={inField}><option value="">Any priority</option><option>High</option><option>Medium</option><option>Low</option></select>
           <select aria-label="Business" value={fBusiness} onChange={(e) => setFBusiness(e.target.value)} className={inField}><option value="">Any business</option>{businesses.map((b) => <option key={b}>{b}</option>)}</select>
@@ -295,14 +356,15 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
       </div>
 
       {loading ? <p className="p-6 text-sm text-slate-500">Loading your items…</p> : shown.length === 0 ? <div className="p-8 text-center"><p className="font-medium text-slate-700">Nothing in this view.</p><p className="mt-1 text-sm text-slate-500">{filtersOn ? 'A filter may be hiding items. Clear filters to see everything.' : 'Write something down above whenever it comes to mind.'}</p></div> :
-        <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 lg:grid-cols-2">{shown.map((i) => {
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void onDragEnd(e)}><SortableContext items={shown.map((i) => i.id)} strategy={rectSortingStrategy}>{manual && <p className="px-4 pt-3 text-xs text-slate-500">My order: drag the ⠿ handle to arrange. Work from number 1 downwards. New notes join the end.</p>}<div className="grid grid-cols-1 gap-3 p-3 sm:p-4 lg:grid-cols-2">{shown.map((i, idx) => {
           const due = day(i.due_date); const fu = day(i.follow_up_date);
           const late = isActive(i) && !!due && due < today; const fuDue = isActive(i) && !!fu && fu <= today;
           const head = showGroups && i.rank !== lastRank ? GROUP[i.rank] : null; lastRank = i.rank;
-          return <div key={i.id} className={`min-w-0 ${editing === i.id || fuId === i.id ? 'lg:col-span-2' : ''}`}>
+          return <Sortable key={i.id} id={i.id} enabled={manual && isActive(i)} className={`min-w-0 ${editing === i.id || fuId === i.id || taskFor === i.id ? 'lg:col-span-2' : ''}`}>{(handle) => <>
             {head && <p className="mb-1 mt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{head}</p>}
             <article className={`rounded-xl border border-l-4 border-slate-200 bg-white p-4 shadow-sm ${i.priority === 'High' ? 'border-l-rose-500' : i.priority === 'Medium' ? 'border-l-amber-400' : 'border-l-slate-300'} ${!isActive(i) ? 'opacity-70' : ''}`}>
               <div className="flex items-start gap-2">
+                {handle(idx + 1)}
                 <button type="button" onClick={() => void patch(i, { starred: !i.starred })} aria-pressed={i.starred} aria-label={i.starred ? 'Remove star' : 'Star as must-not-forget'} title="Must not forget"
                   className={`shrink-0 rounded-md px-1 text-xl leading-none ${i.starred ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}`}>{i.starred ? '★' : '☆'}</button>
                 <div className="min-w-0 flex-1">
@@ -345,6 +407,17 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                 {events.map((e) => <li key={e.id}>{day(e.created_at)} · {e.type === 'sent' ? e.body : `Followed up${e.body ? `: ${e.body}` : ''}${e.follow_up_date ? ` (next ${day(e.follow_up_date)})` : ''}`}</li>)}
                 {i.original_text && i.original_text.trim() !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1 [overflow-wrap:anywhere]">Original text: {i.original_text}</li>}
               </ul>}
+              {taskFor === i.id && <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                <p className="text-sm font-semibold text-slate-800">Create this as a Taskmandu task</p>
+                <p className="mt-0.5 text-xs text-slate-500">Title and details come from your note. Choose where it goes, then create. It becomes a real ticket for the team.</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <select aria-label="Project" value={task.project} onChange={(e) => setTask({ ...task, project: e.target.value })} className={inField}><option value="">Choose project…</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                  <select aria-label="Assign to" value={task.assignee} onChange={(e) => setTask({ ...task, assignee: e.target.value })} className={inField}><option value="">Unassigned</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                  <label className="flex items-center gap-2 text-xs text-slate-500">Due<input type="date" value={task.due} onChange={(e) => setTask({ ...task, due: e.target.value })} className={`${inField} min-w-0 flex-1`} /></label>
+                  <select aria-label="Task priority" value={task.priority} onChange={(e) => setTask({ ...task, priority: e.target.value })} className={inField}><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+                </div>
+                <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setTaskFor(null)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">Cancel</button><button type="button" disabled={saving || !task.project || !task.due} onClick={() => void createTask(i)} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Creating…' : 'Create in Taskmandu'}</button></div>
+              </div>}
               {editing === i.id && <form onSubmit={saveEdit} className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
                 <div className="flex gap-1.5">{KINDS.map((k) => <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${form.kind === k ? 'bg-white text-indigo-700 ring-1 ring-indigo-300' : 'bg-white/60 text-slate-500'}`}>{k}</button>)}</div>
                 <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} aria-label="Title" className={`${inField} mt-2 w-full`} />
@@ -360,8 +433,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                 <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">Cancel</button><button disabled={saving || !form.title.trim()} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button></div>
               </form>}
             </article>
-          </div>;
-        })}</div>}
+          </>}</Sortable>;
+        })}</div></SortableContext></DndContext>}
     </section>
   </div>;
 }

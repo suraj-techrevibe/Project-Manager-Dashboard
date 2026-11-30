@@ -138,6 +138,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::patch('drafts/{draft}', [PmDraftController::class, 'update'])->name('drafts.update');
     Route::post('drafts/{draft}/verify', [PmDraftController::class, 'verify'])->name('drafts.verify');
     Route::delete('drafts/{draft}', [PmDraftController::class, 'destroy'])->name('drafts.destroy');
+    Route::post('action-items/reorder', [PmActionItemController::class, 'reorder'])->name('action-items.reorder');
     Route::get('action-items', [PmActionItemController::class, 'index'])->name('action-items.index');
     Route::post('action-items', [PmActionItemController::class, 'store'])->name('action-items.store');
     Route::patch('action-items/{item}', [PmActionItemController::class, 'update'])->name('action-items.update');

@@ -14,7 +14,7 @@ class PmActionItem extends Model
     public const KINDS = ['Action', 'Follow-up', 'Idea', 'Note', 'Rough note'];
 
     protected $fillable = [
-        'user_id', 'kind', 'title', 'notes', 'original_text', 'business', 'project_name', 'source', 'priority', 'starred', 'status',
+        'user_id', 'kind', 'title', 'notes', 'original_text', 'business', 'project_name', 'source', 'priority', 'starred', 'sort_order', 'status',
         'due_date', 'follow_up_date', 'waiting_for', 'last_followed_up_at', 'completed_at', 'organised_at', 'sent_to', 'sent_at',
     ];
 
