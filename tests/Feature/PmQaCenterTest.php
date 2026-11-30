@@ -524,46 +524,72 @@ class PmQaCenterTest extends TestCase
         $this->assertSame('In Review', $review->fresh()->task_status);
     }
 
-    public function test_requesting_retest_moves_taskmandu_task_to_pending_and_next_review_opens_new_cycle(): void
+    public function test_failing_task_sends_it_to_pending_and_next_review_opens_new_cycle(): void
     {
         $user = User::factory()->create();
         $projectId = 'cccccccccccccccccccccccc';
         $taskId = 'dddddddddddddddddddddddd';
         $review = $this->review(['project_id' => $projectId, 'task_id' => $taskId]);
+        $url = '/pm/api/qa-center/items/task/'.$review->id;
+
+        // Simulate a checklist item completed during this failed QA round.
+        $firstCheck = \App\Models\PmQaCheck::query()
+            ->where('item_type', 'task')
+            ->where('item_id', $review->id)
+            ->orderBy('sort')
+            ->firstOrFail();
+        $firstCheck->update(['is_done' => true]);
+
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
             ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Pending'])
             ->andReturn([]);
 
-        $url = '/pm/api/qa-center/items/task/'.$review->id;
-        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
-        $this->patchJson($url, ['stage' => 'Queue'])
-            ->assertOk()->assertJsonPath('item.stage', 'Queue');
+        // One action records the failure and sends the Taskmandu task back to Pending.
+        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])
+            ->assertOk()->assertJsonPath('item.stage', 'Failed');
 
-        $queued = $review->fresh();
-        $this->assertSame('Pending', $queued->task_status);
-        $this->assertFalse($queued->qa_in_trigger);
-        $this->assertTrue($queued->qa_keep, 'the retest request keeps the item visible while the developer works');
-        $this->assertSame(1, $queued->cycle, 'the next QA cycle starts when the developer returns the task to review');
+        $failed = $review->fresh();
+        $this->assertSame('Failed', $failed->qa_status);
+        $this->assertSame('Failed', $failed->qa_stage);
+        $this->assertSame('Pending', $failed->task_status);
+        $this->assertFalse($failed->qa_in_trigger);
+        $this->assertTrue($failed->qa_keep);
+        $this->assertSame(1, $failed->cycle, 'the current cycle remains recorded as failed until the task is resubmitted');
+        $this->assertTrue($failed->events()->where('cycle', 1)->where('result', 'Fail')->exists());
 
-        // Sync the task after it has left review, then when the developer submits it for QA again.
+        // Sync Pending and In Progress; neither should open a new QA cycle.
         $card = PmCard::create([
             'external_id' => $review->external_id, 'project_id' => $projectId,
             'project_name' => 'Salon', 'task_id' => $taskId,
             'title' => 'Fix booking calendar', 'status' => 'Pending',
+            'tags' => ['Awaiting Review'],
         ]);
         $inbox = app(\App\Services\Pm\TaskQaInboxService::class);
         $inbox->observe($card);
         $card->update(['status' => 'In Progress']);
         $inbox->observe($card);
+        $this->assertSame(1, $review->fresh()->cycle, 'a lingering Awaiting Review tag must not open QA while the task is being worked on');
+
+        // When the developer submits it to In Review again, QA cycle 2 opens automatically.
         $card->update(['status' => 'In Review']);
         $inbox->observe($card);
 
         $returned = $review->fresh();
         $this->assertSame(2, $returned->cycle);
         $this->assertSame('Awaiting QA', $returned->qa_status);
+        $this->assertSame('Queue', $returned->qa_stage);
         $this->assertTrue($returned->qa_in_trigger);
         $this->assertFalse($returned->qa_keep);
+        $this->assertTrue(
+            \App\Models\PmQaCheck::query()
+                ->where('item_type', 'task')
+                ->where('item_id', $review->id)
+                ->where('is_done', true)
+                ->doesntExist(),
+            'a new QA cycle starts with a fresh, unticked checklist'
+        );
+        $this->assertTrue($returned->events()->where('cycle', 2)->where('result', 'Queued')->exists());
     }
 
     public function test_failed_task_can_be_corrected_directly_to_passed_and_taskmandu_completed(): void
@@ -590,6 +616,9 @@ class PmQaCenterTest extends TestCase
 
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Pending'])
+            ->andReturn([]);
+        $client->shouldReceive('patch')->once()
             ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Completed'])
             ->andReturn([]);
 
@@ -605,7 +634,7 @@ class PmQaCenterTest extends TestCase
         $this->assertEqualsCanonicalizing(['Fail', 'Pass'], $passed->events()->pluck('result')->all());
     }
 
-    public function test_retest_request_keeps_qa_failed_if_taskmandu_rejects_pending_status(): void
+    public function test_failed_qa_is_not_saved_if_taskmandu_rejects_pending_status(): void
     {
         $user = User::factory()->create();
         $review = $this->review([
@@ -616,17 +645,19 @@ class PmQaCenterTest extends TestCase
         ]);
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
+            ->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd', ['status' => 'Pending'])
             ->andThrow(new \RuntimeException('Taskmandu said no (403).'));
 
         $url = '/pm/api/qa-center/items/task/'.$review->id;
-        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
-        $this->patchJson($url, ['stage' => 'Queue'])->assertStatus(422);
+        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertStatus(422);
 
         $unchanged = $review->fresh();
-        $this->assertSame('Failed', $unchanged->qa_stage);
-        $this->assertSame('Failed', $unchanged->qa_status);
+        $this->assertSame('Queue', $unchanged->qa_stage);
+        $this->assertSame('Awaiting QA', $unchanged->qa_status);
         $this->assertSame('In Review', $unchanged->task_status);
+        $this->assertTrue($unchanged->qa_in_trigger);
         $this->assertFalse($unchanged->qa_keep);
+        $this->assertSame(1, $unchanged->events()->count(), 'the original queue event remains; no failed event is written');
     }
 
     // ------------------------------------------------------------ the "Taskmandu no longer has this task" bug

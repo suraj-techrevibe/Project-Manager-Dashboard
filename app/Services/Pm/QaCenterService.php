@@ -525,6 +525,12 @@ class QaCenterService
             }
         }
 
+        // Failing a Taskmandu task sends it back to Pending immediately. Update Taskmandu first:
+        // if it refuses, leave the QA item untouched so the two systems do not disagree.
+        if ($stage === QaStage::FAILED && $kind === self::TASK) {
+            $this->taskmandu->setStatus($item, 'Pending');
+        }
+
         // Passing a Taskmandu task completes it in Taskmandu too. Do that first: if Taskmandu refuses, nothing
         // changes here, so the two systems never disagree about whether the task is done.
         if ($stage === QaStage::PASSED && $kind === self::TASK) {
@@ -582,6 +588,15 @@ class QaCenterService
                 'cycle' => $review->cycle, 'result' => $review->last_result, 'severity' => $review->last_severity,
                 'notes' => $text, 'evidence_url' => $review->last_evidence_url, 'tested_by' => $user->id,
             ]);
+        }
+
+        if ($stage === QaStage::FAILED) {
+            // The developer can now work on the task in Taskmandu. Keep the failed QA result
+            // visible, and mark it as having left the QA trigger so the next In Review opens
+            // the next QA cycle.
+            $review->task_status = 'Pending';
+            $review->qa_in_trigger = false;
+            $review->qa_keep = true;
         }
 
         if ($stage === QaStage::PASSED) {
