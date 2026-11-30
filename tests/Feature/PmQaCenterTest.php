@@ -577,7 +577,7 @@ class PmQaCenterTest extends TestCase
         ]);
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
-            ->andThrow(new \\RuntimeException('Taskmandu said no (403).'));
+            ->andThrow(new \RuntimeException('Taskmandu said no (403).'));
 
         $url = '/pm/api/qa-center/items/task/'.$review->id;
         $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
