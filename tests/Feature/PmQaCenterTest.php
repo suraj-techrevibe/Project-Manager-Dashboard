@@ -563,12 +563,13 @@ class PmQaCenterTest extends TestCase
             'external_id' => $review->external_id, 'project_id' => $projectId,
             'project_name' => 'Salon', 'task_id' => $taskId,
             'title' => 'Fix booking calendar', 'status' => 'Pending',
+            'tags' => ['Awaiting Review'],
         ]);
         $inbox = app(\App\Services\Pm\TaskQaInboxService::class);
         $inbox->observe($card);
         $card->update(['status' => 'In Progress']);
         $inbox->observe($card);
-        $this->assertSame(1, $review->fresh()->cycle);
+        $this->assertSame(1, $review->fresh()->cycle, 'a lingering Awaiting Review tag must not open QA while the task is being worked on');
 
         // When the developer submits it to In Review again, QA cycle 2 opens automatically.
         $card->update(['status' => 'In Review']);
