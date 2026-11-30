@@ -531,6 +531,13 @@ class QaCenterService
             $this->taskmandu->setStatus($item, (string) config('pm.qa.pass_status', 'Completed'));
         }
 
+        // A Taskmandu retest request returns the task to its real pre-work queue status.
+        // Update Taskmandu first so a rejected API write leaves the QA record untouched.
+        $restart = $stage === QaStage::QUEUE && in_array($from, [QaStage::FAILED, QaStage::PASSED], true);
+        if ($restart && $kind === self::TASK) {
+            $this->taskmandu->setStatus($item, 'Pending');
+        }
+
         DB::transaction(function () use ($item, $kind, $stage, $from, $note, $user) {
             $item->qa_stage = $stage;
             $item->qa_fail_note = $stage === QaStage::FAILED ? $note : null;
@@ -584,9 +591,11 @@ class QaCenterService
         }
 
         if ($restart) {
-            // The task is no longer awaiting review in Taskmandu, so keep it in the queue on purpose.
+            // Keep the item visible while the developer works on it in Taskmandu.
+            // The next QA cycle opens when the task re-enters the configured review status.
             $review->qa_keep = true;
-            $review->cycle = (int) $review->cycle + 1;
+            $review->qa_in_trigger = false;
+            $review->task_status = 'Pending';
             $review->triggered_at = now();
             $review->tested_at = null;
             $review->tested_by = null;
@@ -594,7 +603,11 @@ class QaCenterService
             $review->last_severity = null;
             $review->last_notes = null;
             $review->last_evidence_url = null;
-            $review->events()->create(['cycle' => $review->cycle, 'result' => 'Queued', 'notes' => 'Re-queued for QA from the QA Center.']);
+            $review->events()->create([
+                'cycle' => $review->cycle,
+                'result' => 'Queued',
+                'notes' => 'Retest requested; Taskmandu task moved to Pending.',
+            ]);
         }
     }
 

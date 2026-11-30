@@ -39,7 +39,7 @@ class PmQaCenterTest extends TestCase
     {
         return PmQaTaskReview::create($extra + [
             'external_id' => 'task:'.uniqid(), 'task_id' => uniqid('t'), 'task_title' => 'Fix booking calendar',
-            'task_status' => 'Awaiting Review', 'trigger_status' => 'Awaiting Review', 'qa_in_trigger' => true, 'triggered_at' => now(),
+            'task_status' => 'In Review', 'trigger_status' => 'In Review', 'qa_in_trigger' => true, 'triggered_at' => now(),
         ]);
     }
 
@@ -310,7 +310,7 @@ class PmQaCenterTest extends TestCase
     public function test_taskmandu_projects_import_as_businesses_and_subtasks_become_checks(): void
     {
         $user = User::factory()->create();
-        PmCard::create(['external_id' => 'p1', 'title' => 'Calendar', 'status' => 'Awaiting Review', 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'project_name' => 'Maison Eclat', 'task_id' => 't1']);
+        PmCard::create(['external_id' => 'p1', 'title' => 'Calendar', 'status' => 'In Review', 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'project_name' => 'Maison Eclat', 'task_id' => 't1']);
         $review = $this->review(['project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'project_name' => 'Maison Eclat', 'task_id' => 't1', 'assignee' => 'Ravi, Mia']);
         foreach (['Header fix', 'Footer fix'] as $i => $t) {
             PmSubtask::create(['external_id' => 'x'.$i, 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'project_name' => 'Maison Eclat', 'task_id' => 't1', 'subtask_id' => 's'.$i, 'parent_title' => 'Calendar', 'title' => $t]);
@@ -337,7 +337,7 @@ class PmQaCenterTest extends TestCase
     public function test_projects_and_subtasks_import_automatically_when_the_tab_loads(): void
     {
         $user = User::factory()->create();
-        PmCard::create(['external_id' => 'p9', 'title' => 'Cart', 'status' => 'Awaiting Review', 'project_id' => 'bbbbbbbbbbbbbbbbbbbbbbbb', 'project_name' => 'Tec.com', 'task_id' => 't9']);
+        PmCard::create(['external_id' => 'p9', 'title' => 'Cart', 'status' => 'In Review', 'project_id' => 'bbbbbbbbbbbbbbbbbbbbbbbb', 'project_name' => 'Tec.com', 'task_id' => 't9']);
         $review = $this->review(['project_id' => 'bbbbbbbbbbbbbbbbbbbbbbbb', 'project_name' => 'Tec.com', 'task_id' => 't9']);
         PmSubtask::create(['external_id' => 'y1', 'project_id' => 'bbbbbbbbbbbbbbbbbbbbbbbb', 'project_name' => 'Tec.com', 'task_id' => 't9', 'subtask_id' => 's1', 'parent_title' => 'Cart', 'title' => 'Coupon field']);
 
@@ -429,7 +429,7 @@ class PmQaCenterTest extends TestCase
         $this->assertEqualsCanonicalizing(['task:r1', 'task:r2'], PmQaTaskReview::pluck('external_id')->all());
     }
 
-    public function test_only_tasks_awaiting_review_join_the_queue(): void
+    public function test_only_tasks_in_review_join_the_queue(): void
     {
         $inbox = app(\App\Services\Pm\TaskQaInboxService::class);
         $card = fn (string $id, string $status, array $extra = []) => PmCard::create($extra + ['external_id' => 'task:'.$id, 'title' => 'T '.$id, 'status' => $status, 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'project_name' => 'Salon', 'task_id' => $id]);
@@ -439,13 +439,13 @@ class PmQaCenterTest extends TestCase
         }
         $this->assertSame(0, PmQaTaskReview::count(), 'Completed and in-progress tasks are not QA work');
 
-        $inbox->observe($card('a1', 'Awaiting Review'));
-        $inbox->observe($card('a2', 'awaiting_review')); // spelling and case do not matter
+        $inbox->observe($card('a1', 'In Review'));
+        $inbox->observe($card('a2', 'in_review')); // spelling and case do not matter
         $inbox->observe($card('a3', 'In Progress', ['tags' => ['urgent', 'Awaiting review']])); // trigger tag
         $this->assertSame(3, PmQaTaskReview::count());
         $this->assertSame(3, PmQaTaskReview::where('qa_in_trigger', true)->count());
 
-        // Moving back out of Awaiting review takes it off the queue (nothing has been tested yet).
+        // Moving back out of In Review takes it off the queue (nothing has been tested yet).
         $a1 = PmCard::where('external_id', 'task:a1')->first();
         $a1->update(['status' => 'In Progress']);
         $inbox->observe($a1->fresh());
@@ -453,7 +453,7 @@ class PmQaCenterTest extends TestCase
         $this->assertSame(2, PmQaTaskReview::query()->inQaCenter()->count());
 
         // Coming back opens a new round.
-        $a1->update(['status' => 'Awaiting Review']);
+        $a1->update(['status' => 'In Review']);
         $inbox->observe($a1->fresh());
         $review = PmQaTaskReview::where('external_id', 'task:a1')->first();
         $this->assertTrue($review->qa_in_trigger);
@@ -521,19 +521,73 @@ class PmQaCenterTest extends TestCase
         $res = $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])->assertStatus(422);
         $this->assertStringContainsString('nothing was changed', $res->json('message'));
         $this->assertSame('Queue', $review->fresh()->qa_stage ?: 'Queue');
-        $this->assertSame('Awaiting Review', $review->fresh()->task_status);
+        $this->assertSame('In Review', $review->fresh()->task_status);
     }
 
-    public function test_failing_or_requeueing_never_touches_the_taskmandu_status(): void
+    public function test_requesting_retest_moves_taskmandu_task_to_pending_and_next_review_opens_new_cycle(): void
     {
         $user = User::factory()->create();
-        $review = $this->review(['project_id' => 'cccccccccccccccccccccccc', 'task_id' => 'dddddddddddddddddddddddd']);
+        $projectId = 'cccccccccccccccccccccccc';
+        $taskId = 'dddddddddddddddddddddddd';
+        $review = $this->review(['project_id' => $projectId, 'task_id' => $taskId]);
         $client = $this->mockTaskmandu();
-        $client->shouldNotReceive('patch');
+        $client->shouldReceive('patch')->once()
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Pending'])
+            ->andReturn([]);
 
-        $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
-        $this->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Queue'])->assertOk();
-        $this->assertTrue($review->fresh()->qa_keep, 'a hand re-queue keeps the item on the screen');
+        $url = '/pm/api/qa-center/items/task/'.$review->id;
+        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
+        $this->patchJson($url, ['stage' => 'Queue'])
+            ->assertOk()->assertJsonPath('item.stage', 'Queue');
+
+        $queued = $review->fresh();
+        $this->assertSame('Pending', $queued->task_status);
+        $this->assertFalse($queued->qa_in_trigger);
+        $this->assertTrue($queued->qa_keep, 'the retest request keeps the item visible while the developer works');
+        $this->assertSame(1, $queued->cycle, 'the next QA cycle starts when the developer returns the task to review');
+
+        // Sync the task after it has left review, then when the developer submits it for QA again.
+        $card = PmCard::create([
+            'external_id' => $review->external_id, 'project_id' => $projectId,
+            'project_name' => 'Salon', 'task_id' => $taskId,
+            'title' => 'Fix booking calendar', 'status' => 'Pending',
+        ]);
+        $inbox = app(\App\Services\Pm\TaskQaInboxService::class);
+        $inbox->observe($card);
+        $card->update(['status' => 'In Progress']);
+        $inbox->observe($card);
+        $card->update(['status' => 'In Review']);
+        $inbox->observe($card);
+
+        $returned = $review->fresh();
+        $this->assertSame(2, $returned->cycle);
+        $this->assertSame('Awaiting QA', $returned->qa_status);
+        $this->assertTrue($returned->qa_in_trigger);
+        $this->assertFalse($returned->qa_keep);
+    }
+
+    public function test_retest_request_keeps_qa_failed_if_taskmandu_rejects_pending_status(): void
+    {
+        $user = User::factory()->create();
+        $review = $this->review([
+            'project_id' => 'cccccccccccccccccccccccc',
+            'task_id' => 'dddddddddddddddddddddddd',
+            'task_status' => 'In Review',
+            'trigger_status' => 'In Review',
+        ]);
+        $client = $this->mockTaskmandu();
+        $client->shouldReceive('patch')->once()
+            ->andThrow(new \RuntimeException('Taskmandu said no (403).'));
+
+        $url = '/pm/api/qa-center/items/task/'.$review->id;
+        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
+        $this->patchJson($url, ['stage' => 'Queue'])->assertStatus(422);
+
+        $unchanged = $review->fresh();
+        $this->assertSame('Failed', $unchanged->qa_stage);
+        $this->assertSame('Failed', $unchanged->qa_status);
+        $this->assertSame('In Review', $unchanged->task_status);
+        $this->assertFalse($unchanged->qa_keep);
     }
 
     // ------------------------------------------------------------ the "Taskmandu no longer has this task" bug
@@ -546,7 +600,7 @@ class PmQaCenterTest extends TestCase
         $client->shouldReceive('get')->with('/projects/cccccccccccccccccccccccc')->andReturn(['data' => ['_id' => 'cccccccccccccccccccccccc', 'tasks' => []]]);
         $client->shouldReceive('paginate')->with('/projects')->andReturn([
             ['_id' => 'ffffffffffffffffffffffff', 'tasks' => []],
-            ['_id' => 'cccccccccccccccccccccccc', 'tasks' => [['_id' => 'dddddddddddddddddddddddd', 'title' => 'Fix booking calendar', 'status' => 'Awaiting Review',
+            ['_id' => 'cccccccccccccccccccccccc', 'tasks' => [['_id' => 'dddddddddddddddddddddddd', 'title' => 'Fix booking calendar', 'status' => 'In Review',
                 'comments' => [['_id' => 'c1', 'text' => 'Ready for QA', 'authorName' => 'Ravi', 'createdAt' => '2026-11-24T01:00:00Z']], 'subTasks' => []]]],
         ]);
 
