@@ -78,16 +78,16 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-/** Full-width bottom bar: Search · Action list · Capture (raised, centre) · Checklist · Assistant. Sits beside the sidebar on desktop. */
-function Dock({ active, onOpen, onCapture, onSearch }: { active: DockSheet | null; onOpen: (k: DockSheet) => void; onCapture: () => void; onSearch: () => void }) {
+/** Full-width bottom bar: Guide · Action list · Capture (raised, centre) · Checklist · Assistant. Sits beside the sidebar on desktop. */
+function Dock({ active, onOpen, onCapture }: { active: DockSheet | null; onOpen: (k: DockSheet) => void; onCapture: () => void }) {
   const { open: aiOpen, unread, pending } = useAssistant();
   const badge = pending > 0 ? pending : unread;
   const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition ${on ? 'bg-white/20 text-white' : 'text-indigo-100 hover:bg-white/10 hover:text-white'}`;
   return (
     <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-indigo-500/60 bg-indigo-700 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-64">
       <div className="grid grid-cols-5 items-end">
-        <button type="button" onClick={onSearch} aria-label="Search" title="Search (Ctrl K)" className={slot(false)}>
-          <Icon name="search" className="h-5 w-5" />Search
+        <button type="button" onClick={() => onOpen('guide')} aria-pressed={active === 'guide'} aria-label="Guide" title="Operations Guide" className={slot(active === 'guide')}>
+          <Icon name="book" className="h-5 w-5" />Guide
         </button>
         <button type="button" onClick={() => onOpen('action-list')} aria-pressed={active === 'action-list'} className={slot(active === 'action-list')}>
           <Icon name="clipboard-list" className="h-5 w-5" />Action list
@@ -294,7 +294,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
           <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => setCaptureOpen(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600">Cancel</button><button disabled={captureSaving || !captureTitle.trim()} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{captureSaving ? 'Saving…' : 'Save capture'}</button></div>
         </form>
       </div>}
-      <Dock onSearch={onOpenSearch} active={sheet} onOpen={(k) => setSheet((cur) => (cur === k ? null : k))} onCapture={() => { setSheet(null); setCaptureOpen(true); }} />
+      <Dock active={sheet} onOpen={(k) => setSheet((cur) => (cur === k ? null : k))} onCapture={() => { setSheet(null); setCaptureOpen(true); }} />
       {sheet && renderSheet && <Sheet title={SHEET_TITLE[sheet]} onClose={closeSheet}>{renderSheet(sheet, closeSheet)}</Sheet>}
       <ScrollToTop raised />
       <AssistantBubble />
