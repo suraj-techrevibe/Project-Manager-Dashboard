@@ -342,6 +342,12 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
 
   return (
     <div className="space-y-6 rounded-[2rem] bg-slate-50/80 p-1 sm:p-2">
+      {p.incoming && (
+        <section id="grp-incoming" className="scroll-mt-24">
+          {p.incoming}
+        </section>
+      )}
+
       <section id="grp-today" className="scroll-mt-24 space-y-3">
       {/* ===== 1. Hero ===== */}
       <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-7 text-white shadow-xl shadow-slate-900/10 sm:p-9">
@@ -540,12 +546,6 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
       )}
 
       </section>
-
-      {p.incoming && (
-        <section id="grp-incoming" className="scroll-mt-24">
-          {p.incoming}
-        </section>
-      )}
 
       <section id="grp-delivery" className="scroll-mt-24 space-y-3">
       <GroupHeader title="Delivery" sub="How projects are tracking." />

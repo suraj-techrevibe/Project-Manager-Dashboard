@@ -6,7 +6,7 @@ import { ask } from '@/lib/assistantStore';
 import MeetingFollowUpCard from '@/Components/Pm/MeetingFollowUpCard';
 import { countQuick, liveFlagCounts, useTaskRows, type AllTask } from '@/Components/Pm/AllTasksPanel';
 import CompletedSubtasksGrid, { useCompletedSubtasks } from '@/Components/Pm/CompletedSubtasks';
-import IncomingStrip from '@/Components/Pm/IncomingStrip';
+import NeedsYouList from '@/Components/Pm/NeedsYouList';
 import TeamWorkloadPage from '@/Components/Pm/TeamWorkloadPage';
 import TodayCommandCenter, { type CcCard, type CcAnswer, type RiskProject } from '@/Components/Pm/TodayCommandCenter';
 import BriefDrafter from '@/Components/Pm/BriefDrafter';
@@ -374,7 +374,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
                   onPickPerson={() => visitPm('team')}
                   onNavigate={(tab) => visitPm(tab as PmPage)}
                   onOpenProject={(id) => visitPm('projects', { project: id })}
-                  incoming={<IncomingStrip summary={today.operations_summary} followupOpen={today.meeting_followup ? 1 : 0} onNavigate={(tab) => visitPm(tab as PmPage)} />}
+                  incoming={<NeedsYouList summary={today.operations_summary} workload={today.workload} followupOpen={today.meeting_followup ? 1 : 0} onNavigate={(tab) => visitPm(tab as PmPage)} />}
                 />
               </div>
             ) : (
