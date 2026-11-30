@@ -67,7 +67,7 @@ class FlagService
                 $flags->push($this->flag($c, 'blocked', 'warning', 'Blocked'));
             }
 
-            if (in_array($c->status, ['In Progress', 'Pending'], true)
+            if (in_array($c->status, ['In Progress', 'In Review', 'Pending'], true)
                 && $c->last_activity_at?->lte(now()->subDays(3))) {
                 $d = (int) $c->last_activity_at->diffInDays(now(), true);
                 $flags->push($this->flag($c, 'stuck', 'warning', "No movement {$d} days"));

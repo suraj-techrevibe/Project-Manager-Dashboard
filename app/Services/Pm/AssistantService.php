@@ -664,7 +664,7 @@ TXT;
         $int = fn (string $d) => ['type' => 'integer', 'description' => $d];
         $ids = ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Employee `id` values from list_employees'];
         $summary = $str('One plain-English line shown to the user on the Confirm button, e.g. "Mark \'Fix login\' as Completed in Acme Website".');
-        $status = ['type' => 'string', 'enum' => ['Assigned', 'Pending', 'In Progress', 'Blocked', 'Completed', 'Cancelled']];
+        $status = ['type' => 'string', 'enum' => ['Assigned', 'Pending', 'In Progress', 'In Review', 'Blocked', 'Completed', 'Cancelled']];
         $tool = fn (string $name, string $desc, array $props = [], array $req = []) => [
             'name' => $name,
             'description' => $desc,

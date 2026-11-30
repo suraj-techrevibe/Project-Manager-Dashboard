@@ -150,8 +150,8 @@ const startOfToday = () => {
 };
 const dueTime = (t: TaskRow) => (t.due ? new Date(`${t.due}T00:00:00`).getTime() : null);
 
-export type QuickKey = 'all' | 'open' | 'overdue' | 'week' | 'unassigned' | 'blocked' | 'done';
-export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassigned', 'blocked', 'done'];
+export type QuickKey = 'all' | 'open' | 'overdue' | 'week' | 'unassigned' | 'blocked' | 'review' | 'done';
+export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassigned', 'blocked', 'review', 'done'];
 const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) => boolean }[] = [
   { key: 'all', label: 'All', test: () => true },
   { key: 'open', label: 'Open', test: (t) => isOpen(t) },
@@ -159,6 +159,7 @@ const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) =
   { key: 'week', label: 'Due this week', test: (t, today) => isOpen(t) && dueTime(t) !== null && dueTime(t)! >= today && dueTime(t)! < today + 7 * 86_400_000 },
   { key: 'unassigned', label: 'No owner', test: (t) => isOpen(t) && t.assignees.length === 0 },
   { key: 'blocked', label: 'Blocked', test: (t) => isOpen(t) && t.status.toLowerCase().includes('block') },
+  { key: 'review', label: 'In review', test: (t) => t.status === 'In Review' },
   { key: 'done', label: 'Completed', test: (t) => t.status === 'Completed' },
 ];
 

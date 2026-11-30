@@ -158,7 +158,7 @@ class BoardChecks
     {
         $cutoff = now()->subDays(self::STUCK_DAYS);
         $cards = $this->open()
-            ->filter(fn ($c) => in_array($c->status, ['In Progress', 'Pending'], true)
+            ->filter(fn ($c) => in_array($c->status, ['In Progress', 'In Review', 'Pending'], true)
                 && $c->last_activity_at && $c->last_activity_at->lte($cutoff))
             ->sortBy(fn ($c) => $c->last_activity_at->timestamp);
 

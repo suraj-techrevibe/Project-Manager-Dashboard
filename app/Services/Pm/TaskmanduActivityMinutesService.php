@@ -83,7 +83,7 @@ class TaskmanduActivityMinutesService
                 $sections['blocked'][] = $item + ['note' => 'Blocked'];
                 continue;
             }
-            if ($card && $card->last_activity_at && $card->last_activity_at->lte(now()->subDays(3)) && in_array($card->status, ['In Progress', 'Pending'], true)) {
+            if ($card && $card->last_activity_at && $card->last_activity_at->lte(now()->subDays(3)) && in_array($card->status, ['In Progress', 'In Review', 'Pending'], true)) {
                 $days = (int) $card->last_activity_at->diffInDays(now(), true);
                 $sections['blocked'][] = $item + ['note' => "No movement {$days} ".($days === 1 ? 'day' : 'days').' — at risk'];
                 continue;

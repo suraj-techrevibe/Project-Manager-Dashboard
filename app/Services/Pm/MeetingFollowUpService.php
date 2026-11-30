@@ -270,7 +270,7 @@ class MeetingFollowUpService
             $c->status === 'Cancelled' => ['cancelled', 'Cancelled'],
             $c->status === 'Blocked' => ['blocked', 'Blocked'.($late ? ' · '.$late : '')],
             $late !== null => ['overdue', $late],
-            in_array($c->status, ['In Progress', 'Pending'], true) && $c->last_activity_at?->lte(now()->subDays(3)) => [
+            in_array($c->status, ['In Progress', 'In Review', 'Pending'], true) && $c->last_activity_at?->lte(now()->subDays(3)) => [
                 'stuck', 'No movement '.(int) $c->last_activity_at->diffInDays(now(), true).' days',
             ],
             $c->status === 'In Progress' => ['in_progress', 'In progress'],

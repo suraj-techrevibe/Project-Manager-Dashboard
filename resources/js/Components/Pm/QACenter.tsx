@@ -131,7 +131,7 @@ export default function QACenter() {
       : <div className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div className="space-y-2">
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
-        {!loading && visible.length === 0 && <div className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-slate-500">{data.items.length === 0 ? 'No QA items yet. Tasks set to Awaiting review in Taskmandu arrive on their own. You can also add a site or app, then a QA item.' : 'Nothing matches these filters.'}</div>}
+        {!loading && visible.length === 0 && <div className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-slate-500">{data.items.length === 0 ? 'No QA items yet. Tasks set to In Review in Taskmandu arrive on their own. You can also add a site or app, then a QA item.' : 'Nothing matches these filters.'}</div>}
         {visible.map(i => {
           const done = i.checks.filter(c => c.is_done).length;
           return <button key={i.key} onClick={() => { setSelectedKey(i.key); if (panel === 'project' || panel === 'site' || panel === 'item') setPanel('none'); }}

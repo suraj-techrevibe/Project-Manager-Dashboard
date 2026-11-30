@@ -34,7 +34,7 @@ class QaCenterService
     public const MAX_CHECKS = 40;
     public const DEFAULT_SITE_CHECKS = ['Works on desktop', 'Works on mobile'];
 
-    public function __construct(private QaCodeService $codes, private QaTaskmanduService $taskmandu) {}
+    public function __construct(private QaCodeService $codes, private QaTaskmanduService $taskmandu, private TaskQaInboxService $inbox) {}
 
     // ---------------------------------------------------------------- reading
 
@@ -43,6 +43,7 @@ class QaCenterService
         // Projects and subtasks follow Taskmandu on their own; both are no-ops once everything is imported.
         // Imports must never stop the tab from loading.
         try {
+            $this->inbox->backfill();
             $this->importProjects();
             $this->importPendingSubtasks();
         } catch (\Throwable $e) {
@@ -52,7 +53,7 @@ class QaCenterService
         $websites = $this->websitesFor($user->id);
         $projectBusinesses = $this->projectBusinesses();
         $issues = PmQaIssue::query()->where('created_by', $user->id)->latest()->limit(300)->get();
-        // Only tasks that are awaiting review (or already in QA's hands) show up here.
+        // Only tasks that are In Review in Taskmandu (or already in QA's hands) show up here.
         $reviews = PmQaTaskReview::query()->inQaCenter()->orderByDesc('triggered_at')->orderByDesc('id')->limit(500)->get();
         $checks = $this->checksFor($issues->pluck('id'), $reviews->pluck('id'));
         $siteByProject = $websites->filter(fn (PmQaWebsite $w) => filled($w->project_id))->unique('project_id')->keyBy('project_id');

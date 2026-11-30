@@ -14,7 +14,7 @@ class TaskQaInboxService
 
     /**
      * Mirror a Taskmandu task into the QA inbox when it reaches the QA trigger status
-     * ("Awaiting review" by default, or a task carrying the trigger tag; see config/pm.php).
+     * ("In Review" by default, or a task carrying the trigger tag; see config/pm.php).
      * The external Taskmandu id is the deduplication key, so repeated syncs never create
      * duplicate inbox records. Leaving the trigger status and entering it again opens a
      * new QA cycle while preserving the previous cycle's event history.
@@ -108,6 +108,29 @@ class TaskQaInboxService
                 'notes' => "QA cycle {$review->cycle} opened automatically because the Taskmandu task re-entered {$triggerLabel}.",
             ]);
         }
+    }
+
+    /**
+     * Put every synced task that is already in a trigger status into the QA inbox. Cheap and idempotent
+     * (observe() deduplicates on the Taskmandu id), so the QA Center can run it on load and show tasks
+     * that were synced before the trigger list changed.
+     */
+    public function backfill(): int
+    {
+        $known = PmQaTaskReview::query()->pluck('external_id')->all();
+        $n = 0;
+        // Same matching rules as observe(): case, spacing and punctuation are ignored, and trigger tags count.
+        PmCard::query()
+            ->whereNotIn('external_id', $known)
+            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            ->each(function (PmCard $card) use (&$n) {
+                if ($this->triggerLabel($card) !== null) {
+                    $this->observe($card);
+                    $n++;
+                }
+            });
+
+        return $n;
     }
 
     /** The status or tag that put this card into QA, or null when the card is not awaiting review. */

@@ -103,7 +103,7 @@ export function ItemPanel({ businesses, members, staff, projects, sites, onCreat
       <Field label="Assignee (optional)"><Combo id="qa-item-assignee" value={draft.assignee} groups={splitNames(members, staff, 'Taskmandu staff', 'Other names')} placeholder="Choose a person" customLabel="Someone else…" onChange={v => set({ assignee: v })}/></Field>
       <Field label="Checklist" hint={'One check per line. Blank adds "Works on desktop" and "Works on mobile".'}><textarea className={input} rows={3} value={draft.checks} onChange={e => set({ checks: e.target.value })}/></Field>
     </div>
-    <p className="mt-3 text-xs text-slate-500">A registered site makes this a site check; any other site is saved as a client report. Taskmandu tasks join the queue on their own once they are set to Awaiting review.</p>
+    <p className="mt-3 text-xs text-slate-500">A registered site makes this a site check; any other site is saved as a client report. Taskmandu tasks join the queue on their own once they are set to In Review.</p>
     {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
     <div className="mt-4 flex gap-2"><button className={primary} disabled={saving} onClick={() => void save()}>{saving ? 'Adding…' : 'Add to queue'}</button><button className={button} onClick={onClose}>Cancel</button></div>
   </section>;

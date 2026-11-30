@@ -68,12 +68,12 @@ export interface ScopeItem { request:string; verdict:'in_scope'|'out_of_scope'|'
 export interface GitFile { status:string; file:string; }
 export interface GitStatus { branch:string; has_upstream:boolean; ahead:number; behind:number; dirty:GitFile[]; last_commit:{hash:string|null;author:string|null;when:string|null;subject:string|null}; branches:string[]; }
 export type ProjectStatus='Planning'|'Active'|'Blocked'|'On Hold'|'Completed';
-export type TaskStatus='Assigned'|'Pending'|'In Progress'|'Blocked'|'Completed'|'Cancelled';
+export type TaskStatus='Assigned'|'Pending'|'In Progress'|'In Review'|'Blocked'|'Completed'|'Cancelled';
 export type TaskPriority='Low'|'Medium'|'High'|'Critical';
 export type VariableType='Environment'|'Server Creds'|'Database'|'Other';
 export type MemberRole='owner'|'admin'|'member'|'viewer';
 export const PROJECT_STATUSES:ProjectStatus[]=['Planning','Active','Blocked','On Hold','Completed'];
-export const TASK_STATUSES:TaskStatus[]=['Assigned','Pending','In Progress','Blocked','Completed','Cancelled'];
+export const TASK_STATUSES:TaskStatus[]=['Assigned','Pending','In Progress','In Review','Blocked','Completed','Cancelled'];
 export const TASK_PRIORITIES:TaskPriority[]=['Low','Medium','High','Critical'];
 export const VARIABLE_TYPES:VariableType[]=['Environment','Server Creds','Database','Other'];
 export const MEMBER_ROLES:MemberRole[]=['owner','admin','member','viewer'];

@@ -30,6 +30,7 @@ export const taskStatusColors: Record<TaskStatus, string> = {
   Assigned: 'bg-slate-100 text-slate-600',
   Pending: 'bg-amber-50 text-amber-700',
   'In Progress': 'bg-blue-50 text-blue-700',
+  'In Review': 'bg-violet-50 text-violet-700',
   Blocked: 'bg-red-50 text-red-700',
   Completed: 'bg-green-50 text-green-700',
   Cancelled: 'bg-slate-100 text-slate-400',

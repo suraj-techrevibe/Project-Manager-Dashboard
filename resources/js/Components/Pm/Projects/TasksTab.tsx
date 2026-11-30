@@ -24,10 +24,11 @@ import {
   err,
 } from './ui';
 
-// Same four columns Taskmandu's board uses.
+// Same columns as Taskmandu's board.
 const COLUMNS: { title: string; statuses: TaskStatus[]; accent: string }[] = [
   { title: 'Backlog', statuses: ['Assigned', 'Pending'], accent: 'border-t-slate-400' },
   { title: 'In Progress', statuses: ['In Progress'], accent: 'border-t-blue-500' },
+  { title: 'In Review', statuses: ['In Review'], accent: 'border-t-violet-500' },
   { title: 'Blocked', statuses: ['Blocked'], accent: 'border-t-red-500' },
   { title: 'Done', statuses: ['Completed', 'Cancelled'], accent: 'border-t-green-500' },
 ];

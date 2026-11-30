@@ -412,6 +412,23 @@ class PmQaCenterTest extends TestCase
         return $client;
     }
 
+    public function test_in_review_tasks_join_the_queue_and_appear_without_waiting_for_a_sync(): void
+    {
+        $this->mockTaskmandu(false);
+        $inbox = app(\App\Services\Pm\TaskQaInboxService::class);
+        $card = fn (string $id, string $status) => PmCard::create(['external_id' => 'task:'.$id, 'title' => 'T '.$id, 'status' => $status, 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'project_name' => 'Salon', 'task_id' => $id]);
+
+        // Synced before anyone observed it, as with tasks that were already In Review when this shipped.
+        $card('r1', 'In Review');
+        $card('r2', 'in review');
+        $card('r3', 'In Progress');
+        $this->assertSame(0, PmQaTaskReview::count());
+
+        $this->assertSame(2, $inbox->backfill());
+        $this->assertSame(0, $inbox->backfill(), 'running it again changes nothing');
+        $this->assertEqualsCanonicalizing(['task:r1', 'task:r2'], PmQaTaskReview::pluck('external_id')->all());
+    }
+
     public function test_only_tasks_awaiting_review_join_the_queue(): void
     {
         $inbox = app(\App\Services\Pm\TaskQaInboxService::class);

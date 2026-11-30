@@ -12,7 +12,7 @@ const ids = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : v ? [S
 
 const taskStatus = (value: unknown, completedAt?: unknown): string => {
   const raw = String(value ?? '').trim();
-  const canonical = ['Assigned', 'Pending', 'In Progress', 'Blocked', 'Completed', 'Cancelled']
+  const canonical = ['Assigned', 'Pending', 'In Progress', 'In Review', 'Blocked', 'Completed', 'Cancelled']
     .find((status) => status.toLowerCase() === raw.toLowerCase());
   // A completion timestamp is a safe fallback for older/malformed payloads
   // that omit status, but never overrides an explicit non-completed status.
