@@ -1,3 +1,4 @@
+import PageGuide from './PageGuide';
 import { Link, usePage } from '@inertiajs/react';
 import axios from 'axios';
 import { useCallback, useEffect, useState, type ReactNode, type FormEvent } from 'react';
@@ -258,6 +259,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
             <h1 className="truncate text-base font-semibold tracking-tight text-slate-900">{current.label}</h1>
             <p className="hidden truncate text-xs text-slate-500 sm:block">{PM_LOOK[page].blurb}</p>
           </div>
+          <PageGuide page={page} title={current.label} />
           {onBusinessChange && businesses.length > 0 && (
             <label className="flex shrink-0 items-center gap-2">
               <span className="sr-only">Project</span>
