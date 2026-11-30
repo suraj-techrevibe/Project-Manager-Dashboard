@@ -212,6 +212,21 @@ export default function WeeklyAssignmentPlanner() {
     setTickets((current) => [...current, blankTicket(weekEnd)]);
   }
 
+  const previousPlan = !selected ? [...plans].filter((plan) => plan.week_start < weekStart).sort((a, b) => b.week_start.localeCompare(a.week_start))[0] ?? null : null;
+
+  async function carryOver() {
+    if (!previousPlan) return;
+    setError(null);
+    try {
+      const { data } = await pmApi.weeklyPlanUnfinished(previousPlan.id);
+      const existing = new Set(tickets.map((t) => t.title.trim().toLowerCase()).filter(Boolean));
+      const fresh = data.tickets.filter((t) => !existing.has(t.title.trim().toLowerCase())).map((t) => ({ ...blankTicket(weekEnd), ...t, release_now: true }));
+      if (!fresh.length) { setNotice('Nothing to carry over. Last week\'s assignments are all finished or already here.'); return; }
+      setTickets((current) => [...current.filter((t) => t.title.trim() || t.description.trim()), ...fresh]);
+      setNotice(`Carried over ${fresh.length} unfinished assignment${fresh.length === 1 ? '' : 's'} from ${previousPlan.week_start}. Check the due dates, then save the draft.`);
+    } catch (e) { setError(errorText(e, 'Could not load last week\'s assignments.')); }
+  }
+
   function removeTicket(index: number) {
     setTickets((current) => current.filter((_, i) => i !== index));
   }
@@ -435,7 +450,10 @@ export default function WeeklyAssignmentPlanner() {
             <h2 className="text-sm font-semibold text-slate-900">Assignments ({tickets.length})</h2>
             <p className="text-xs text-slate-500">Each row becomes one Taskmandu ticket after approval.</p>
           </div>
-          {editable && <button type="button" className={btnSecondary} onClick={addTicket}>+ Add assignment</button>}
+          <div className="flex flex-wrap gap-2">
+            {editable && previousPlan && <button type="button" className={btnSecondary} onClick={() => void carryOver()} title={`From the plan starting ${previousPlan.week_start}`}>Carry over unfinished from last week</button>}
+            {editable && <button type="button" className={btnSecondary} onClick={addTicket}>+ Add assignment</button>}
+          </div>
         </div>
 
         <details className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">

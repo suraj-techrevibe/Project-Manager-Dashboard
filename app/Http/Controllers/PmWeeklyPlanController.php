@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PmCard;
 use App\Models\PmWeeklyPlan;
 use App\Services\Pm\TaskmanduSync;
 use Illuminate\Database\QueryException;
@@ -29,6 +30,33 @@ class PmWeeklyPlanController extends Controller
     public function show(PmWeeklyPlan $plan): JsonResponse
     {
         return response()->json(['plan' => $this->present($plan)]);
+    }
+
+    /**
+     * Assignments from this plan that are still open: tasks never released, plus released tasks that
+     * Taskmandu has not marked Completed or Cancelled. Read-only; used to seed next week's draft.
+     */
+    public function unfinished(PmWeeklyPlan $plan): JsonResponse
+    {
+        $tickets = collect($plan->tickets ?? []);
+        $cardIds = $tickets->pluck('card_id')->filter()->all();
+        $closed = PmCard::query()->whereIn('id', $cardIds)->whereIn('status', ['Completed', 'Cancelled'])->pluck('id')->all();
+
+        $open = $tickets
+            ->reject(fn ($t) => ! empty($t['card_id']) && in_array($t['card_id'], $closed, true))
+            ->map(fn ($t) => [
+                'title' => $t['title'] ?? '',
+                'description' => $t['description'] ?? '',
+                'project_id' => $t['project_id'] ?? null,
+                'project_name' => $t['project_name'] ?? null,
+                'project_confirmed' => (bool) ($t['project_confirmed'] ?? false),
+                'assignee_employee_id' => $t['assignee_employee_id'] ?? '',
+                'priority' => $t['priority'] ?? 'Medium',
+                'estimate_hours' => $t['estimate_hours'] ?? null,
+            ])
+            ->values();
+
+        return response()->json(['tickets' => $open, 'week_start' => $plan->week_start?->toDateString()]);
     }
 
     public function store(Request $request): JsonResponse

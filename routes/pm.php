@@ -47,6 +47,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::get('weekly-plans', [PmWeeklyPlanController::class, 'index'])->name('weekly-plans.index');
     Route::post('weekly-plans', [PmWeeklyPlanController::class, 'store'])->name('weekly-plans.store');
     Route::get('weekly-plans/{plan}', [PmWeeklyPlanController::class, 'show'])->name('weekly-plans.show');
+    Route::get('weekly-plans/{plan}/unfinished', [PmWeeklyPlanController::class, 'unfinished'])->name('weekly-plans.unfinished');
     Route::patch('weekly-plans/{plan}', [PmWeeklyPlanController::class, 'update'])->name('weekly-plans.update');
     Route::post('weekly-plans/{plan}/submit', [PmWeeklyPlanController::class, 'submit'])->name('weekly-plans.submit');
     Route::post('weekly-plans/{plan}/request-changes', [PmWeeklyPlanController::class, 'requestChanges'])->name('weekly-plans.request-changes');

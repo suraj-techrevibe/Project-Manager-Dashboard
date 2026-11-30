@@ -1,3 +1,4 @@
+import type { WeeklyPlanTicketInput } from '../types/pm';
 import type { InvAction, InvAssignInput, InvByDeveloper, InvCoverage, InvFilters, InvFindingsInput, InvListResponse, InvOptions, InvestigationFull } from '../types/pmInvestigation';
 import axios from 'axios';
 import type {
@@ -135,6 +136,7 @@ export const pmApi = {
 
   // ---- Weekly assignment plans (local PM records; approved tickets publish through the shared Taskmandu ticket publisher) ----
   weeklyPlans: () => api.get<{ plans: WeeklyPlan[] }>('/weekly-plans'),
+  weeklyPlanUnfinished: (id: number) => api.get<{ tickets: Omit<WeeklyPlanTicketInput, 'uid' | 'due_date' | 'release_now'>[]; week_start: string }>(`/weekly-plans/${id}/unfinished`),
   weeklyPlan: (id: number) => api.get<{ plan: WeeklyPlan }>(`/weekly-plans/${id}`),
   createWeeklyPlan: (data: WeeklyPlanInput) => api.post<{ plan: WeeklyPlan }>('/weekly-plans', data),
   updateWeeklyPlan: (id: number, data: WeeklyPlanInput) => api.patch<{ plan: WeeklyPlan }>(`/weekly-plans/${id}`, data),
