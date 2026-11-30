@@ -198,10 +198,10 @@ export default function TaskQAInbox() {
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Completed task verification</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Task QA verification</h2>
             <p className="mt-1 max-w-3xl text-sm text-slate-500">
-              Tasks enter this inbox automatically when Taskmandu changes their status to Completed or Review.
-              QA Pass/Fail is recorded separately and never changes the Taskmandu Kanban status.
+              Tasks enter this inbox automatically when Taskmandu changes their status to In Review (the default trigger).
+              QA Pass/Fail is recorded separately; re-queueing for retest in the QA Center moves the task to Pending.
             </p>
             <p className="mt-2 text-xs text-slate-400">
               Taskmandu sync runs every five minutes. Last sync: {dateText(lastSyncedAt)}
@@ -242,7 +242,7 @@ export default function TaskQAInbox() {
           <select className={input} value={task} onChange={(e) => setTask(e.target.value)}><option>All</option>{tasks.map((v) => <option key={v}>{v}</option>)}</select>
           <select className={input} value={subtask} onChange={(e) => setSubtask(e.target.value)}><option>All subtasks</option>{subtasks.map((v) => <option key={v}>{v}</option>)}</select>
           <select className={input} value={developer} onChange={(e) => setDeveloper(e.target.value)}><option>All developers</option>{developers.map((v) => <option key={v}>{v}</option>)}</select>
-          <select className={input} value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)}><option>All Taskmandu statuses</option><option>Completed</option><option>In Review</option>{Array.from(new Set(reviews.map((r) => r.task_status))).filter((v) => !['Completed', 'Review'].includes(v)).sort().map((v) => <option key={v}>{v}</option>)}</select>
+          <select className={input} value={taskStatus} onChange={(e) => setTaskStatus(e.target.value)}><option>All Taskmandu statuses</option><option>Completed</option><option>In Review</option>{Array.from(new Set(reviews.map((r) => r.task_status))).filter((v) => !['Completed', 'In Review'].includes(v)).sort().map((v) => <option key={v}>{v}</option>)}</select>
           <select className={input} value={qaStatus} onChange={(e) => setQaStatus(e.target.value)}><option value="All">All QA results</option><option>Awaiting QA</option><option>Passed</option><option>Failed</option></select>
           <select className={input} value={period} onChange={(e) => setPeriod(e.target.value)}><option>All dates</option><option>This week</option><option>This month</option></select>
           <SortSelect className={input} value={dateSort} onChange={setDateSort} options={[
