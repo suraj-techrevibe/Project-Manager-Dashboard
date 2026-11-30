@@ -566,6 +566,30 @@ class PmQaCenterTest extends TestCase
         $this->assertFalse($returned->qa_keep);
     }
 
+    public function test_retest_request_keeps_qa_failed_if_taskmandu_rejects_pending_status(): void
+    {
+        $user = User::factory()->create();
+        $review = $this->review([
+            'project_id' => 'cccccccccccccccccccccccc',
+            'task_id' => 'dddddddddddddddddddddddd',
+            'task_status' => 'In Review',
+            'trigger_status' => 'In Review',
+        ]);
+        $client = $this->mockTaskmandu();
+        $client->shouldReceive('patch')->once()
+            ->andThrow(new \\RuntimeException('Taskmandu said no (403).'));
+
+        $url = '/pm/api/qa-center/items/task/'.$review->id;
+        $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])->assertOk();
+        $this->patchJson($url, ['stage' => 'Queue'])->assertStatus(422);
+
+        $unchanged = $review->fresh();
+        $this->assertSame('Failed', $unchanged->qa_stage);
+        $this->assertSame('Failed', $unchanged->qa_status);
+        $this->assertSame('In Review', $unchanged->task_status);
+        $this->assertFalse($unchanged->qa_keep);
+    }
+
     // ------------------------------------------------------------ the "Taskmandu no longer has this task" bug
 
     public function test_task_is_found_in_the_project_list_when_the_single_project_call_omits_its_tasks(): void
