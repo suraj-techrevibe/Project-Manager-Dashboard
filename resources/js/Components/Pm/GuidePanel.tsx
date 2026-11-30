@@ -1,0 +1,21 @@
+import { Icon } from '@/Components/Pm/ui/kit';
+
+const scenarios = [
+  { title: 'Boss gives ideas, goals or direction', steps: ['Capture immediately: use Capture → Rough note for an idea or Action for something you need to do.', 'For an actual business request or initiative, organise it in Operations → Requests & Ideas.', 'Review existing tasks, priorities and Team Workload to understand impact.', 'Clarify the business, objective, urgency and expected result. If vague, do not create a development task yet.', 'Decide the next step: research, investigation, technical discussion, proposal or task.', 'Seek approval where required, prepare the task and release it only when approved.', 'Track the request in Operations and delivery in Taskmandu.'], tabs: 'Capture · Action List · Operations → Requests & Ideas · Team Workload → Investigation · All Tasks / Task drafts', example: 'Example: Boss suggests AI integration in CRM. Capture it → organise the request → clarify use cases → propose investigation → discuss feasibility → seek approval → prepare and assign work.' },
+  { title: 'Prepare meeting minutes before a meeting', steps: ['Review previous minutes and unfinished actions.', 'Check All Tasks for overdue, blocked, ongoing and recently completed relevant work.', 'Review QA Center for failed tests and items awaiting QA.', 'Check Team Workload for assignments, capacity and upcoming work.', 'Review Operations for new requests, decisions and priorities.', 'Review Action List for personal follow-ups requiring discussion.', 'Prepare agenda topics, updates, blockers and decisions needed.', 'During the meeting record decisions, owners and due dates. Afterwards finalise minutes and update Actions, Operations or Taskmandu.'], tabs: 'Meeting Minutes · All Tasks · QA Center · Team Workload · Operations · Action List', example: 'Example agenda: previous actions; priority-business status; QA issues; workload/blockers; new ideas; decisions needed; next-week plan.' },
+  { title: 'Developer receives work outside Taskmandu', steps: ['The developer who receives the request is responsible for creating the Taskmandu task.', 'Record the title, business, requester/source, scope, priority and deadline if applicable.', 'The developer adds it to their workload and tracks progress there.', 'You verify the task exists in All Tasks or Team Workload—do not recreate it yourself.', 'Assess whether it affects approved work or deadlines; raise changes with Senior Dev or Boss if needed.', 'If it is missing, follow up and ask the developer to record it. Urgent work can begin immediately, but must be logged as soon as practical.'], tabs: 'All Tasks · Team Workload · Action List (only for your follow-up) · Operations (management requests/decisions)', example: 'Example: Boss directly asks a developer to fix payment. Developer records it in Taskmandu → you verify it is visible → assess workload impact → follow up if it is not logged.' },
+];
+
+export default function GuidePanel() {
+  return <div className="space-y-3">
+    <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900"><div className="flex items-center gap-2 font-semibold"><Icon name="book" className="h-4 w-4" />Scenario-based operating instructions</div><p className="mt-1 text-indigo-800">Choose a situation and follow the steps using your existing PM Dashboard tabs. This guide does not create another tracking system.</p></div>
+    {scenarios.map((s, i) => <details key={s.title} open={i===0} className="rounded-xl border border-slate-200 bg-white">
+      <summary className="cursor-pointer px-4 py-3 font-semibold text-sm text-slate-900">{i+1}. {s.title}</summary>
+      <div className="space-y-3 border-t border-slate-100 p-4">
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">{s.steps.map((step,j)=><li key={j}>{step}</li>)}</ol>
+        <div className="rounded-lg bg-slate-50 p-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tabs to use</div><p className="mt-1 text-sm">{s.tabs}</p></div>
+        <div className="text-sm"><span className="font-semibold">Example: </span>{s.example.replace(/^Example: /,'')}</div>
+      </div>
+    </details>)}
+  </div>;
+}
