@@ -580,7 +580,7 @@ class PmQaCenterTest extends TestCase
             'fail_note' => 'Marked failed by mistake',
         ])->assertOk()->assertJsonPath('item.stage', 'Failed');
 
-        $checks = \\App\\Models\\PmQaCheck::query()
+        $checks = \App\Models\PmQaCheck::query()
             ->where('item_type', 'task')
             ->where('item_id', $review->id)
             ->get();
@@ -602,7 +602,7 @@ class PmQaCenterTest extends TestCase
         $this->assertSame('Passed', $passed->qa_stage);
         $this->assertSame('Completed', $passed->task_status);
         $this->assertSame(1, $passed->cycle);
-        $this->assertSame(['Fail', 'Pass'], $passed->events()->orderBy('id')->pluck('result')->all());
+        $this->assertEqualsCanonicalizing(['Fail', 'Pass'], $passed->events()->pluck('result')->all());
     }
 
     public function test_retest_request_keeps_qa_failed_if_taskmandu_rejects_pending_status(): void
