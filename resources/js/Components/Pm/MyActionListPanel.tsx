@@ -39,6 +39,12 @@ type Special = null | 'starred' | 'followups' | 'waiting_nodate' | 'inbox_old' |
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const day = (v: string | null) => (v ? v.slice(0, 10) : null);
 const ageDays = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+/** The part of the note that is not already shown as the title. */
+const rest = (i: Item): string => {
+  const body = (i.notes ?? i.original_text ?? '').trim();
+  if (!body || body === i.title) return '';
+  return body.startsWith(i.title) ? body.slice(i.title.length).replace(/^[\s…\.]+/, '').trim() : body;
+};
 const isActive = (i: Item) => i.status === 'Open' || i.status === 'Waiting';
 const inField = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
 
@@ -57,6 +63,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const [fKind, setFKind] = useState(''); const [fPriority, setFPriority] = useState(''); const [fBusiness, setFBusiness] = useState('');
   const [fPerson, setFPerson] = useState(''); const [fFrom, setFFrom] = useState(''); const [fTo, setFTo] = useState('');
   const [review, setReview] = useState(false);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const toggleOpen = (id: number) => setExpanded((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [sortBy, setSortBy] = useState<'smart' | 'new' | 'old'>('smart');
   const [editing, setEditing] = useState<number | null>(null);
   const [form, setForm] = useState({ kind: 'Action' as Kind, title: '', notes: '', business: '', project: '', priority: 'Medium' as Item['priority'], due: '', follow: '', waiting: '' });
@@ -110,7 +118,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
 
   const beginEdit = (i: Item) => {
     setEditing(i.id);
-    setForm({ kind: KINDS.includes(i.kind) && i.kind !== 'Note' ? i.kind : (i.organised_at ? 'Note' : 'Action'), title: i.title, notes: i.notes ?? '', business: i.business ?? '', project: i.project_name ?? '', priority: i.priority, due: day(i.due_date) ?? '', follow: day(i.follow_up_date) ?? '', waiting: i.waiting_for ?? '' });
+    setForm({ kind: KINDS.includes(i.kind) && i.kind !== 'Note' ? i.kind : (i.organised_at ? 'Note' : 'Action'), title: i.title, notes: rest(i), business: i.business ?? '', project: i.project_name ?? '', priority: i.priority, due: day(i.due_date) ?? '', follow: day(i.follow_up_date) ?? '', waiting: i.waiting_for ?? '' });
   };
   const saveEdit = async (e: FormEvent) => {
     e.preventDefault();
@@ -234,8 +242,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const showGroups = view === 'open' && !needle && sortBy === 'smart';
   let lastRank = -1;
 
-  return <div className="space-y-4">
-    <form onSubmit={capture} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+  return <div className="min-w-0 max-w-full space-y-4">
+    <form onSubmit={capture} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <label htmlFor="al-capture" className="mb-1 block text-sm font-semibold text-slate-900">Write anything down</label>
       <textarea id="al-capture" ref={captureRef} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void capture(); } }}
@@ -250,7 +258,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
-    <section aria-label="Needs attention" className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+    <section aria-label="Needs attention" className="min-w-0 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold text-slate-900">Needs attention</h2>
         <button type="button" onClick={() => setReview((v) => !v)} aria-expanded={review} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">{review ? 'Hide daily review' : 'Daily review'}</button></div>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -263,8 +271,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
       </li>)}</ol>}
     </section>
 
-    <section className="rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm">
-      <div className="space-y-3 border-b border-slate-200 p-3">
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 shadow-sm">
+      <div className="min-w-0 space-y-3 border-b border-slate-200 p-3">
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Views">
           {VIEWS.map(([k, label]) => { const n = count(k); return <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => { setView(k); setSpecial(null); }}
             className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${view === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>{label}{(k === 'inbox' || k === 'overdue' || k === 'waiting' || k === 'today') && n > 0 ? ` (${n})` : ''}</button>; })}
@@ -287,7 +295,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
       </div>
 
       {loading ? <p className="p-6 text-sm text-slate-500">Loading your items…</p> : shown.length === 0 ? <div className="p-8 text-center"><p className="font-medium text-slate-700">Nothing in this view.</p><p className="mt-1 text-sm text-slate-500">{filtersOn ? 'A filter may be hiding items. Clear filters to see everything.' : 'Write something down above whenever it comes to mind.'}</p></div> :
-        <div className="grid gap-3 p-3 sm:p-4 lg:grid-cols-2">{shown.map((i) => {
+        <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 lg:grid-cols-2">{shown.map((i) => {
           const due = day(i.due_date); const fu = day(i.follow_up_date);
           const late = isActive(i) && !!due && due < today; const fuDue = isActive(i) && !!fu && fu <= today;
           const head = showGroups && i.rank !== lastRank ? GROUP[i.rank] : null; lastRank = i.rank;
@@ -306,8 +314,12 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                     {fuDue && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">Follow up now</span>}
                     {i.sent_to && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">Sent to {TARGET_LABEL[i.sent_to]}</span>}
                   </div>
-                  <h3 className={`break-words font-semibold ${i.status === 'Done' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{i.title}</h3>
-                  {(i.original_text ?? i.notes) && (i.original_text ?? i.notes) !== i.title && <p className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-sm text-slate-600">{i.original_text ?? i.notes}</p>}
+                  {(() => { const more = rest(i); const open = expanded.has(i.id); const long = i.title.length > 90 || more.length > 0;
+                    return <>
+                      <h3 className={`break-words font-semibold [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'} ${i.status === 'Done' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{i.title}</h3>
+                      {more && <p className={`mt-1 whitespace-pre-wrap break-words text-sm text-slate-600 [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'}`}>{more}</p>}
+                      {long && <button type="button" onClick={() => toggleOpen(i.id)} className="mt-1 text-xs font-semibold text-indigo-700">{open ? 'Show less' : 'Show more'}</button>}
+                    </>; })()}
                   <p className="mt-2 text-xs text-slate-500">{[i.business, i.project_name, due ? `Due ${due}` : null, fu ? `Follow up ${fu}` : null, i.last_followed_up_at ? `Last followed up ${day(i.last_followed_up_at)}` : null, i.priority !== 'Medium' ? `${i.priority} priority` : null].filter(Boolean).join(' · ') || 'No dates or details yet'}</p>
                 </div>
               </div>
@@ -331,7 +343,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
               {histId === i.id && <ul className="mt-3 space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                 <li>Written {day(i.created_at)}</li>
                 {events.map((e) => <li key={e.id}>{day(e.created_at)} · {e.type === 'sent' ? e.body : `Followed up${e.body ? `: ${e.body}` : ''}${e.follow_up_date ? ` (next ${day(e.follow_up_date)})` : ''}`}</li>)}
-                {i.original_text && i.original_text !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1">Original text: {i.original_text}</li>}
+                {i.original_text && i.original_text.trim() !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1 [overflow-wrap:anywhere]">Original text: {i.original_text}</li>}
               </ul>}
               {editing === i.id && <form onSubmit={saveEdit} className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
                 <div className="flex gap-1.5">{KINDS.map((k) => <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${form.kind === k ? 'bg-white text-indigo-700 ring-1 ring-indigo-300' : 'bg-white/60 text-slate-500'}`}>{k}</button>)}</div>
