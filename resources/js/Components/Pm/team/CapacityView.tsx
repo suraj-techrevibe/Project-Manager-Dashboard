@@ -7,18 +7,29 @@ import { CategoryBar } from '../CategoryBadge';
 import { HIDDEN_KEY, LEVELS, hoursOf, levelOf, loadHidden, overloadThreshold } from '../TeamWorkload';
 import { StatTile } from '../ui/kit';
 
+type UnestimatedTask = { card_id: number; title: string; assignee: string | null; url: string | null; project_name: string | null; status: string | null; due_at: string | null };
+
 /** "Who can take more work?" One row per person, one bar: this week's estimated hours against capacity. */
 export default function CapacityView({ workload, onOpenInvestigations }: { workload: WorkloadRow[]; onOpenInvestigations: () => void }) {
   const [hidden, setHidden] = useState<string[]>(loadHidden);
   const [showHidden, setShowHidden] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [inv, setInv] = useState<InvByDeveloper[]>([]);
+  const [showMissing, setShowMissing] = useState(false);
+  const [missing, setMissing] = useState<UnestimatedTask[] | null>(null);
 
   useEffect(() => {
     let live = true;
     pmApi.invByDeveloper().then((r) => live && setInv(r.data.developers)).catch(() => undefined);
     return () => { live = false; };
   }, [workload]);
+
+  useEffect(() => {
+    if (!showMissing) return;
+    let live = true;
+    pmApi.unestimated().then((r) => live && setMissing(r.data.tasks)).catch(() => live && setMissing([]));
+    return () => { live = false; };
+  }, [showMissing, workload]);
 
   const overloadAt = useMemo(() => overloadThreshold(workload), [workload]);
   const rows = useMemo(() => {
@@ -64,8 +75,34 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
         <StatTile label="Over capacity" value={over.length} tone={over.length ? 'danger' : 'neutral'} hint={over.length ? over.map((w) => w.name).join(', ') : 'Nobody'} />
         <StatTile label="Nearly full" value={nearly.length} tone={nearly.length ? 'warn' : 'neutral'} hint={nearly.length ? nearly.map((w) => w.name).join(', ') : 'Nobody'} />
         <StatTile label="Can take more work" value={hasRoom.length} tone={hasRoom.length ? 'ok' : 'neutral'} hint={hasRoom.length ? `About ${spare}h spare this week` : 'Nobody has room'} />
-        <StatTile label="Tasks with no estimate" value={noEstimate} tone={noEstimate ? 'warn' : 'neutral'} hint={noEstimate ? 'Loads below may be understated' : 'All tasks estimated'} />
+        <StatTile label="Tasks with no estimate" value={noEstimate} tone={noEstimate ? 'warn' : 'neutral'} active={showMissing} onClick={noEstimate ? () => setShowMissing((v) => !v) : undefined} hint={noEstimate ? (showMissing ? 'Click to hide the list' : 'Click to see which. Loads may be understated') : 'All tasks estimated'} />
       </div>
+
+      {showMissing && (
+        <section className="rounded-xl border border-amber-200 bg-white p-4">
+          <h2 className="text-sm font-semibold text-slate-900">Tasks that need an hour estimate</h2>
+          <p className="mb-3 text-xs text-slate-500">Add an estimate in Taskmandu, then sync. Until then these count as 0 hours in everyone's load.</p>
+          {missing === null ? <p className="text-sm text-slate-500">Loading…</p> : missing.length === 0 ? <p className="text-sm text-slate-500">Every task has an estimate.</p> : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {Object.entries(missing.reduce<Record<string, UnestimatedTask[]>>((g, t) => { (t.assignee ?? 'Unassigned').split(',').map((n) => n.trim()).filter(Boolean).forEach((n) => { (g[n] ??= []).push(t); }); return g; }, {}))
+                .sort((a, b) => b[1].length - a[1].length)
+                .map(([name, tasks]) => (
+                  <div key={name}>
+                    <div className="mb-1 text-xs font-semibold text-slate-700">{name} <span className="font-normal text-slate-500">({tasks.length})</span></div>
+                    <ul className="space-y-1">
+                      {tasks.map((t) => (
+                        <li key={t.card_id} className="text-sm">
+                          {t.url ? <a href={t.url} target="_blank" rel="noreferrer" className="text-indigo-700 hover:underline">{t.title}</a> : t.title}
+                          <span className="text-xs text-slate-500">{[t.project_name, t.due_at ? `due ${t.due_at}` : null].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {suggestion && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">

@@ -89,6 +89,7 @@ export const pmApi = {
   today: () => api.get<TodayData>('/today'),
 
   /** Team workload narrowed to a business (Taskmandu project) and/or a task category. */
+  unestimated: () => api.get<{ tasks: { card_id: number; title: string; assignee: string | null; url: string | null; project_name: string | null; status: string | null; due_at: string | null }[] }>('/workload/unestimated'),
   workload: (filters: { project_id?: string; category?: string } = {}) => api.get<WorkloadResponse>('/workload', { params: filters }),
 
   /** Private keyword dictionary that sorts tasks into categories. */

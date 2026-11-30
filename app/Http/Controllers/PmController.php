@@ -186,6 +186,11 @@ class PmController extends Controller
         ]);
     }
 
+    public function unestimated(): JsonResponse
+    {
+        return response()->json(['tasks' => $this->flags->unestimated()]);
+    }
+
     private function todayPayload(): array
     {
         $flags = $this->flags->all();

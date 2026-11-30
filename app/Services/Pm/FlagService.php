@@ -460,4 +460,26 @@ class FlagService
             ->values()
             ->all();
     }
+
+    /**
+     * Open tasks that have an assignee but no hour estimate, newest due date first.
+     * These are the tasks that make Team workload loads look lighter than they are.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function unestimated(): array
+    {
+        $this->nudged = $this->nudged ?: $this->lastNudges();
+
+        return PmCard::query()
+            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            ->whereNotNull('assignee')
+            ->where(fn ($q) => $q->whereNull('estimated_hours')->orWhere('estimated_hours', 0))
+            ->orderByRaw('due_at is null')
+            ->orderBy('due_at')
+            ->get()
+            ->map(fn ($c) => $this->taskFields($c))
+            ->values()
+            ->all();
+    }
 }

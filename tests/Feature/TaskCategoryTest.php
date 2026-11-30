@@ -262,6 +262,20 @@ class TaskCategoryTest extends TestCase
 
     // ------------------------------------------------------------------ workload
 
+    public function test_unestimated_endpoint_lists_only_open_assigned_tasks_without_hours(): void
+    {
+        $this->card('Has hours', ['estimated_hours' => 3]);
+        $this->card('No hours', ['estimated_hours' => null]);
+        $this->card('Zero hours', ['estimated_hours' => 0]);
+        $this->card('Finished, no hours', ['estimated_hours' => null, 'status' => 'Completed']);
+        $this->card('Nobody owns it', ['estimated_hours' => null, 'assignee' => null]);
+
+        $titles = collect($this->actingAs(User::factory()->create())->getJson('/pm/api/workload/unestimated')->assertOk()->json('tasks'))->pluck('title')->all();
+
+        $this->assertEqualsCanonicalizing(['No hours', 'Zero hours'], $titles);
+    }
+
+
     public function test_category_hours_reconcile_with_existing_workload_totals(): void
     {
         $this->card('Implement payment gateway', ['estimated_hours' => 6]);          // Development

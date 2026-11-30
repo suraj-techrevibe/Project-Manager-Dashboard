@@ -63,6 +63,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::post('assistant/actions/{action}/cancel', [PmAssistantController::class, 'cancel'])->whereUuid('action')->name('assistant.cancel');
     Route::get('today', [PmController::class, 'today'])->name('today');
     Route::get('workload', [PmController::class, 'workload'])->name('workload');
+    Route::get('workload/unestimated', [PmController::class, 'unestimated'])->name('workload.unestimated');
     // Private dictionary of keywords that sort tasks into categories (and can serve other features later).
     Route::prefix('dictionary')->name('dictionary.')->group(function () {
         Route::get('/', [PmDictionaryController::class, 'index'])->name('index');
