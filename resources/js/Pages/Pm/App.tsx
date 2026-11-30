@@ -19,6 +19,7 @@ import ScopeCheck from '@/Components/Pm/ScopeCheck';
 import BossOperationsWorkspace from '@/Components/Pm/BossOperationsWorkspace';
 import DailyChecklistPanel from '@/Components/Pm/DailyChecklistPanel';
 import MyActionListPanel from '@/Components/Pm/MyActionListPanel';
+import GuidePanel from '@/Components/Pm/GuidePanel';
 import DictionaryPanel from '@/Components/Pm/DictionaryPanel';
 import QACenter from '@/Components/Pm/QACenter';
 import QAReportsPanel from '@/Components/Pm/QAReportsPanel';
@@ -293,7 +294,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
       onBusinessChange={business.setSelectedId}
       renderSheet={(key, close) => key === 'checklist'
         ? <DailyChecklistPanel today={today} taskCounts={{ overdue: counts.overdue, blocked: counts.blocked, no_owner: counts.unassigned }} scopeLabel={business.selected?.name ?? null} loading={todayLoading} error={todayError} onRetry={() => void loadToday()} onNavigate={(target, params) => { close(); visitPm(target, params); }} />
-        : <MyActionListPanel />}
+         : key === 'guide' ? <GuidePanel /> : <MyActionListPanel />}
     >
       <Head title={`${current.label} · Company Operations`} />
       <QuickSearch
