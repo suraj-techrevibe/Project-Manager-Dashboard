@@ -57,6 +57,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const [fKind, setFKind] = useState(''); const [fPriority, setFPriority] = useState(''); const [fBusiness, setFBusiness] = useState('');
   const [fPerson, setFPerson] = useState(''); const [fFrom, setFFrom] = useState(''); const [fTo, setFTo] = useState('');
   const [review, setReview] = useState(false);
+  const [sortBy, setSortBy] = useState<'smart' | 'new' | 'old'>('smart');
   const [editing, setEditing] = useState<number | null>(null);
   const [form, setForm] = useState({ kind: 'Action' as Kind, title: '', notes: '', business: '', project: '', priority: 'Medium' as Item['priority'], due: '', follow: '', waiting: '' });
   const [fuId, setFuId] = useState<number | null>(null);
@@ -202,6 +203,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     return true;
   }), [base, needle, fKind, fPriority, fBusiness, fPerson, fFrom, fTo]);
   const hidden = base.length - visible.length;
+  const shown = useMemo(() => sortBy === 'smart' ? visible : [...visible].sort((a, b) => (sortBy === 'new' ? -1 : 1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime())), [visible, sortBy]);
   const filtersOn = !!(needle || fKind || fPriority || fBusiness || fPerson || fFrom || fTo || special);
   const clearFilters = () => { setQ(''); setFKind(''); setFPriority(''); setFBusiness(''); setFPerson(''); setFFrom(''); setFTo(''); setSpecial(null); };
 
@@ -229,7 +231,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     { q: '6. What have I forgotten to review?', n: att.stale, go: () => goSpecial('stale'), names: items.filter((i) => isActive(i) && ageDays(i.updated_at) >= att.stale_days).slice(0, 3).map((i) => i.title) },
   ] : [];
 
-  const showGroups = view === 'open' && !needle;
+  const showGroups = view === 'open' && !needle && sortBy === 'smart';
   let lastRank = -1;
 
   return <div className="space-y-4">
@@ -272,6 +274,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
           <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700">{more ? 'Fewer filters' : 'More filters'}</button>
         </div>
         {more && <div className="grid gap-2 sm:grid-cols-3">
+          <select aria-label="Sort by" value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className={inField}><option value="smart">Sort: priority order (default)</option><option value="new">Sort: created, newest first</option><option value="old">Sort: created, oldest first</option></select>
           <select aria-label="Type" value={fKind} onChange={(e) => setFKind(e.target.value)} className={inField}><option value="">Any type</option>{KINDS.map((k) => <option key={k}>{k}</option>)}</select>
           <select aria-label="Priority" value={fPriority} onChange={(e) => setFPriority(e.target.value)} className={inField}><option value="">Any priority</option><option>High</option><option>Medium</option><option>Low</option></select>
           <select aria-label="Business" value={fBusiness} onChange={(e) => setFBusiness(e.target.value)} className={inField}><option value="">Any business</option>{businesses.map((b) => <option key={b}>{b}</option>)}</select>
@@ -283,8 +286,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
           {filtersOn && hidden >= 0 && <> Filters are on. <button type="button" onClick={clearFilters} className="font-semibold text-indigo-700 underline">Clear filters</button></>}</p>
       </div>
 
-      {loading ? <p className="p-6 text-sm text-slate-500">Loading your items…</p> : visible.length === 0 ? <div className="p-8 text-center"><p className="font-medium text-slate-700">Nothing in this view.</p><p className="mt-1 text-sm text-slate-500">{filtersOn ? 'A filter may be hiding items. Clear filters to see everything.' : 'Write something down above whenever it comes to mind.'}</p></div> :
-        <div className="grid gap-3 p-3 sm:p-4 lg:grid-cols-2">{visible.map((i) => {
+      {loading ? <p className="p-6 text-sm text-slate-500">Loading your items…</p> : shown.length === 0 ? <div className="p-8 text-center"><p className="font-medium text-slate-700">Nothing in this view.</p><p className="mt-1 text-sm text-slate-500">{filtersOn ? 'A filter may be hiding items. Clear filters to see everything.' : 'Write something down above whenever it comes to mind.'}</p></div> :
+        <div className="grid gap-3 p-3 sm:p-4 lg:grid-cols-2">{shown.map((i) => {
           const due = day(i.due_date); const fu = day(i.follow_up_date);
           const late = isActive(i) && !!due && due < today; const fuDue = isActive(i) && !!fu && fu <= today;
           const head = showGroups && i.rank !== lastRank ? GROUP[i.rank] : null; lastRank = i.rank;
