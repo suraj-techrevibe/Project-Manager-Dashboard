@@ -470,19 +470,19 @@ export default function WeeklyAssignmentPlanner() {
             const saved = selected?.tickets[index];
             const state = saved?.push_state;
             return <article key={ticket.uid} className="rounded-lg border border-slate-200 p-3">
-              <div className="flex items-start gap-2">
-                <span className="mt-2 w-5 shrink-0 text-xs font-semibold text-slate-400">{index + 1}</span>
-                <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex flex-wrap items-start gap-x-2 gap-y-2 sm:flex-nowrap">
+                <span className="order-1 mt-0 w-5 shrink-0 text-xs font-semibold text-slate-400 sm:mt-2">{index + 1}</span>
+                <div className="order-3 min-w-0 basis-full space-y-2 sm:order-2 sm:basis-auto sm:flex-1">
                   <input aria-label="Task title" className={inputCls + ' font-medium'} value={ticket.title} disabled={!editable} onChange={(e) => updateTicket(index, { title: e.target.value })} placeholder="Task title, e.g. [QA] AdEvents: full pre-event website QA" />
                   <textarea aria-label="Objective, scope and acceptance criteria" className={inputCls} rows={2} value={ticket.description} disabled={!editable} onChange={(e) => updateTicket(index, { description: e.target.value })} placeholder="What to do, the expected deliverable, and how completion will be checked" />
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-                    <label className={lbl + ' xl:col-span-2'}>Assignee
+                    <label className={lbl + ' col-span-2 sm:col-span-1 xl:col-span-2'}>Assignee
                       <select className={inputCls} value={ticket.assignee_employee_id} disabled={!editable} onChange={(e) => updateTicket(index, { assignee_employee_id: e.target.value })}>
                         <option value="">Choose…</option>
                         {employees.map((employee) => <option key={employee.employeeId} value={employee.employeeId}>{employee.name}</option>)}
                       </select>
                     </label>
-                    <label className={lbl + ' xl:col-span-2'}>Project
+                    <label className={lbl + ' col-span-2 sm:col-span-1 xl:col-span-2'}>Project
                       <select className={inputCls} value={ticket.project_id ?? ''} disabled={!editable} onChange={(e) => changeProject(index, e.target.value)}>
                         <option value="">Standalone task</option>
                         {projects.map((project) => <option key={project._id} value={project._id}>{project.name}</option>)}
@@ -496,10 +496,10 @@ export default function WeeklyAssignmentPlanner() {
                     <label className={lbl}>Hours
                       <input type="number" min="0" max="1000" step="0.5" className={inputCls} value={ticket.estimate_hours ?? ''} disabled={!editable} onChange={(e) => updateTicket(index, { estimate_hours: e.target.value === '' ? null : Number(e.target.value) })} placeholder="6" />
                     </label>
-                    <label className={lbl + ' sm:col-span-1 xl:col-span-2'}>Due
+                    <label className={lbl + ' col-span-2 sm:col-span-1 xl:col-span-2'}>Due
                       <input type="date" className={inputCls} value={ticket.due_date} min={weekStart} max={weekEnd} disabled={!editable} onChange={(e) => updateTicket(index, { due_date: e.target.value })} />
                     </label>
-                    <label className="flex items-center gap-2 self-end rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 xl:col-span-4">
+                    <label className="col-span-2 flex items-center gap-2 self-end rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 sm:col-span-3 xl:col-span-4">
                       <input type="checkbox" checked={ticket.release_now} disabled={!editable} onChange={(e) => updateTicket(index, { release_now: e.target.checked })} />
                       Release with this batch (untick to keep in the next-task queue)
                     </label>
@@ -507,7 +507,7 @@ export default function WeeklyAssignmentPlanner() {
                   {saved?.push_error && <p className="text-xs text-red-700">{saved.push_error}</p>}
                   {saved?.task_id && <p className="text-xs text-green-700">Taskmandu ID: {saved.task_id}{saved.task_url ? <> · <a className="underline" href={saved.task_url} target="_blank" rel="noreferrer">Open task</a></> : ''}</p>}
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                <div className="order-2 ml-auto flex shrink-0 items-center gap-2 sm:order-3 sm:ml-0 sm:flex-col sm:items-end sm:gap-1.5">
                   {state && <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${state === 'released' ? 'bg-green-100 text-green-800' : state === 'failed' ? 'bg-red-100 text-red-800' : state === 'queued' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{state === 'released' ? 'Created' : state}</span>}
                   {editable && <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => removeTicket(index)}>Remove</button>}
                 </div>
@@ -519,7 +519,7 @@ export default function WeeklyAssignmentPlanner() {
         <label className="mt-3 block text-xs font-medium text-slate-600">Planning notes and dependencies
           <textarea className={inputCls} rows={2} value={notes} disabled={!editable} onChange={(e) => setNotes(e.target.value)} placeholder="Key priorities, dependencies, boss decisions or risks for this week" />
         </label>
-        {editable && <div className="sticky bottom-0 -mx-4 -mb-4 mt-3 flex flex-wrap items-center gap-2 rounded-b-xl border-t border-slate-100 bg-white/95 px-4 py-3 backdrop-blur">
+        {editable && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
           <button type="button" className={btnPrimary} disabled={saving || acting || loading} onClick={() => void persist()}>{saving ? 'Saving…' : 'Save draft'}</button>
           <button type="button" className={btnSecondary} disabled={saving || acting || loading} onClick={() => void submitForApproval()}>{acting ? 'Submitting…' : 'Save and submit for approval'}</button>
           {selected && <button type="button" className="ml-auto rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50" disabled={acting || saving} onClick={() => void deleteDraft()}>Delete draft</button>}

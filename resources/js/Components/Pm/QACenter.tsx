@@ -111,17 +111,17 @@ export default function QACenter() {
     {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {data.warnings.map(w => <div key={w} role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{w}</div>)}
 
-    <div className="flex flex-wrap items-center gap-2">
-      <input className={input + ' min-w-[12rem] flex-1'} type="search" placeholder="Search code, title, URL" value={search} onChange={e => setSearch(e.target.value)}/>
-      <select className={input + ' w-auto'} aria-label="Business" value={business} onChange={e => { setBusiness(e.target.value); setSite(''); }}><option value="">All businesses</option>{data.businesses.map(b => <option key={b}>{b}</option>)}</select>
-      <select className={input + ' w-auto'} aria-label="Site or app" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites / apps</option>{siteNames.map(s => <option key={s}>{s}</option>)}</select>
-      <select className={input + ' w-auto'} aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Everyone</option>{assignees.map(a => <option key={a}>{a}</option>)}</select>
-      <select className={input + ' w-auto'} aria-label="Where the item came from" value={source} onChange={e => setSource(e.target.value as '' | Source)}><option value="">Any origin</option>{SOURCES.map(s => <option key={s}>{s}</option>)}</select>
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <input className={input + ' col-span-2 sm:min-w-[12rem] sm:flex-1'} type="search" placeholder="Search code, title, URL" value={search} onChange={e => setSearch(e.target.value)}/>
+      <select className={input + ' sm:w-auto'} aria-label="Business" value={business} onChange={e => { setBusiness(e.target.value); setSite(''); }}><option value="">All businesses</option>{data.businesses.map(b => <option key={b}>{b}</option>)}</select>
+      <select className={input + ' sm:w-auto'} aria-label="Site or app" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites / apps</option>{siteNames.map(s => <option key={s}>{s}</option>)}</select>
+      <select className={input + ' sm:w-auto'} aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Everyone</option>{assignees.map(a => <option key={a}>{a}</option>)}</select>
+      <select className={input + ' sm:w-auto'} aria-label="Where the item came from" value={source} onChange={e => setSource(e.target.value as '' | Source)}><option value="">Any origin</option>{SOURCES.map(s => <option key={s}>{s}</option>)}</select>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
       <span>Showing {visible.length} of {data.items.length} items{filtered ? ` · ${scope}` : ''}</span>
       <div className="flex items-center gap-2">
-        <select className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm" aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as Sort)}><option value="newest">Recently updated</option><option value="oldest">Oldest updated</option><option value="code">QA code</option></select>
+        <select className="rounded-lg border border-slate-300 bg-white py-1 pl-2 pr-8 text-sm" aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as Sort)}><option value="newest">Recently updated</option><option value="oldest">Oldest updated</option><option value="code">QA code</option></select>
         {filtered && <button className="font-medium text-indigo-700 hover:underline" onClick={clear}>Clear filters</button>}
       </div>
     </div>
