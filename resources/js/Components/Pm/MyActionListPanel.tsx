@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import type { PmPage } from '@/lib/pmNav';
+import { pmApi } from '@/lib/pmApi';
 
 type Kind = 'Action' | 'Follow-up' | 'Idea' | 'Note' | 'Rough note';
 type Status = 'Open' | 'Waiting' | 'Done' | 'Archived';
@@ -62,6 +63,12 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const [fuNote, setFuNote] = useState(''); const [fuDate, setFuDate] = useState('');
   const [histId, setHistId] = useState<number | null>(null);
   const [events, setEvents] = useState<Ev[]>([]);
+  const [bizList, setBizList] = useState<{ name: string; projects: string[] }[]>([]);
+  const [projList, setProjList] = useState<string[]>([]);
+  useEffect(() => {
+    pmApi.businesses().then((r) => setBizList(r.data.businesses.map((b) => ({ name: b.name, projects: b.project_links.map((l) => l.project_name ?? '').filter(Boolean) })))).catch(() => undefined);
+    pmApi.projects().then((r) => setProjList(r.data.projects.map((p) => p.name).filter(Boolean))).catch(() => undefined);
+  }, []);
   const today = localToday();
   const captureRef = useRef<HTMLTextAreaElement>(null);
 
@@ -180,7 +187,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   }, [special, att, today]);
 
   const needle = q.trim().toLowerCase();
-  const businesses = useMemo(() => Array.from(new Set(items.map((i) => i.business).filter(Boolean) as string[])).sort(), [items]);
+  const businesses = useMemo(() => Array.from(new Set([...bizList.map((b) => b.name), ...(items.map((i) => i.business).filter(Boolean) as string[])])).sort(), [items, bizList]);
   const base = useMemo(() => items.filter((i) => matchView(i) && matchSpecial(i)), [items, matchView, matchSpecial]);
   const visible = useMemo(() => base.filter((i) => {
     if (needle && ![i.title, i.notes, i.original_text, i.business, i.project_name, i.waiting_for, i.sent_to ? TARGET_LABEL[i.sent_to] : ''].some((s) => (s ?? '').toLowerCase().includes(needle))) return false;
@@ -328,8 +335,8 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                 <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} aria-label="Title" className={`${inField} mt-2 w-full`} />
                 <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3} aria-label="Details" placeholder="Details" className={`${inField} mt-2 w-full`} />
                 <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  <input value={form.business} onChange={(e) => setForm({ ...form, business: e.target.value })} placeholder="Business" className={inField} />
-                  <input value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })} placeholder="Project / website" className={inField} />
+                  <select aria-label="Business" value={form.business} onChange={(e) => setForm({ ...form, business: e.target.value, project: '' })} className={inField}><option value="">No business</option>{[...new Set([...bizList.map((b) => b.name), form.business].filter(Boolean))].map((b) => <option key={b}>{b}</option>)}</select>
+                  <select aria-label="Project" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })} className={inField}><option value="">No project</option>{[...new Set([...(bizList.find((b) => b.name === form.business)?.projects.length ? bizList.find((b) => b.name === form.business)!.projects : projList), form.project].filter(Boolean))].map((p) => <option key={p}>{p}</option>)}</select>
                   <select aria-label="Priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as Item['priority'] })} className={inField}><option>High</option><option>Medium</option><option>Low</option></select>
                   <label className="flex items-center gap-2 text-xs text-slate-500">Due<input type="date" value={form.due} onChange={(e) => setForm({ ...form, due: e.target.value })} className={`${inField} min-w-0 flex-1`} /></label>
                   <label className="flex items-center gap-2 text-xs text-slate-500">Follow up<input type="date" value={form.follow} onChange={(e) => setForm({ ...form, follow: e.target.value })} className={`${inField} min-w-0 flex-1`} /></label>
