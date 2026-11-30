@@ -78,7 +78,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 /** Full-width bottom bar: Search · Action list · Capture (raised, centre) · Checklist · Assistant. Sits beside the sidebar on desktop. */
-function Dock({ active, onOpen, onCapture, onSearch }: { active: DockSheet | null; onOpen: (k: DockSheet) => void; onCapture: () => void; onSearch: () => void }) {
+function Dock({ active, onOpen, onCapture, onSearch }: { active: DockSheet | null; onOpen: (k: DockSheet) => void; onCapture: () => void }) {
   const { open: aiOpen, unread, pending } = useAssistant();
   const badge = pending > 0 ? pending : unread;
   const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition ${on ? 'bg-white/20 text-white' : 'text-indigo-100 hover:bg-white/10 hover:text-white'}`;
