@@ -6,7 +6,10 @@ import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Project, WeeklyPlan, WeeklyPlanInput, WeeklyPlanTicket, WeeklyPlanTicketInput, WorkloadRow } from '../../types/pm';
 import { EmptyState, btnPrimary, btnSecondary } from './ui/kit';
 import { visitPm } from '../../lib/pmNav';
-import ProjectPlanningWorkspace from './ProjectPlanningWorkspace';
+import BudgetManager from './Budget/BudgetManager';
+import WeekBudget, { weekBudgetRows } from './Budget/WeekBudget';
+import { useBudgets } from './Budget/useBudgets';
+import { hourlyFor, money } from '../../lib/pmBudget';
 
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
@@ -44,8 +47,6 @@ function blankTicket(dueDate: string): WeeklyPlanTicketInput {
     estimate_hours: null,
     due_date: dueDate,
     release_now: true,
-    project_plan_id: null,
-    project_work_item_uid: null,
   };
 }
 
@@ -62,8 +63,7 @@ function editableTickets(tickets: WeeklyPlanTicket[]): WeeklyPlanTicketInput[] {
     estimate_hours: ticket.estimate_hours,
     due_date: ticket.due_date,
     release_now: ticket.release_now,
-    project_plan_id: ticket.project_plan_id ?? null,
-    project_work_item_uid: ticket.project_work_item_uid ?? null,
+    carried_from: ticket.carried_from ?? null,
   }));
 }
 
@@ -118,10 +118,20 @@ export default function WeeklyAssignmentPlanner() {
     if (name) proposedHoursByMember.set(name, (proposedHoursByMember.get(name) ?? 0) + (Number(ticket.estimate_hours) || 0));
   });
   const plannedHours = tickets.reduce((sum, ticket) => sum + (Number(ticket.estimate_hours) || 0), 0);
+  const budgets = useBudgets();
+  const week = { tickets, planId: selected?.id ?? null, editable, weekStart, weekEnd };
+  const overBudget = budgets.data ? weekBudgetRows(budgets.data, week).filter((row) => row.over) : [];
+  // Draft weeks are priced at today's rate; submitted weeks keep the rate saved with them.
+  const ticketCost = (ticket: WeeklyPlanTicketInput, savedRate?: number | null) => {
+    if (!budgets.data || !ticket.assignee_employee_id || !ticket.estimate_hours) return null;
+    const hourly = (!editable ? savedRate : null) ?? hourlyFor(budgets.data.rates, ticket.assignee_employee_id);
+    return hourly === null ? 'No cost rate for this person. Add it under Project budgets and cost rates.' : `Cost: ${money(Number(ticket.estimate_hours) * hourly)} (${money(hourly)}/h)`;
+  };
 
   async function loadPlans(selectId?: number) {
     const { data } = await pmApi.weeklyPlans();
     setPlans(data.plans);
+    void budgets.reload();
     const id = selectId ?? selected?.id;
     if (id) {
       const { data: detail } = await pmApi.weeklyPlan(id);
@@ -439,6 +449,7 @@ export default function WeeklyAssignmentPlanner() {
     try {
       await pmApi.deleteWeeklyPlan(selected.id);
       setPlans((current) => current.filter((plan) => plan.id !== selected.id));
+      void budgets.reload();
       startNewPlan();
       setNotice('Weekly draft deleted.');
     } catch (e) { setError(errorText(e, 'Could not delete the weekly draft.')); }
@@ -476,22 +487,12 @@ export default function WeeklyAssignmentPlanner() {
       <p className="mt-2 text-xs text-slate-500">One plan per week, Sunday to Friday (Nepal time). Nothing is created in Taskmandu until the plan is approved. {selected && <b className="text-slate-700">Status: {statusLabel(selected.status)}.</b>}</p>
     </section>
 
-    {ctx && <ProjectPlanningWorkspace
-      projects={projects}
-      employees={employees}
-      editableWeek={editable}
-      onAddToWeek={(item, planId, businessProjectId, businessProjectName, assigneeEmployeeId) => {
-        if (!editable || !assigneeEmployeeId) return;
-        const uid = `weekly-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        setTickets(current => [...current, {
-          ...blankTicket(weekEnd), uid, title: item.title, description: item.notes ?? '',
-          project_id: businessProjectId, project_name: businessProjectName, project_confirmed: true,
-          assignee_employee_id: assigneeEmployeeId, priority: 'Medium', estimate_hours: item.estimate_hours,
-          project_plan_id: planId, project_work_item_uid: item.uid,
-        }]);
-        setNotice(`Added "${item.title}" to this week's assignments. Save the weekly plan to keep it.`);
-      }}
-    />}
+    <BudgetManager budgets={budgets} projects={projects} />
+
+    {overBudget.length > 0 && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+      <b>Over budget:</b> {overBudget.map((r) => r.name).join(', ')}. You can still save and submit, or revise the budget first.
+    </div>}
+
     {selected && !['draft'].includes(selected.status) && <section id="weekly-plan-approval" className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">{selected.status === 'submitted_for_approval' ? 'Waiting for your approval' : selected.status === 'changes_requested' ? 'Changes requested' : 'Release status'}</h2>
@@ -584,6 +585,7 @@ export default function WeeklyAssignmentPlanner() {
                       Release with this batch (untick to keep in the next-task queue)
                     </label>
                   </div>
+                  {ticketCost(ticket, saved?.hourly_rate) && <p className="text-xs text-slate-500">{ticketCost(ticket, saved?.hourly_rate)}</p>}
                   {saved?.push_error && <p className="text-xs text-red-700">{saved.push_error}</p>}
                   {saved?.task_id && <p className="text-xs text-green-700">Taskmandu ID: {saved.task_id}{saved.task_url ? <> · <a className="underline" href={saved.task_url} target="_blank" rel="noreferrer">Open task</a></> : ''}</p>}
                 </div>
@@ -606,7 +608,9 @@ export default function WeeklyAssignmentPlanner() {
         </div>}
       </section>
 
-      <aside className="space-y-4 lg:sticky lg:top-16 lg:self-start">
+      <aside className="space-y-4 lg:self-start">
+        {budgets.data && <WeekBudget data={budgets.data} week={week} />}
+
         <section id="weekly-plan-summary" className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           <h2 className="mb-2 text-sm font-semibold text-slate-900">This batch</h2>
           <dl className="grid grid-cols-3 gap-2 text-center">

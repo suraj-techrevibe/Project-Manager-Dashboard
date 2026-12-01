@@ -1,4 +1,5 @@
 import type { WeeklyPlanTicketInput } from '../types/pm';
+import type { BudgetData, BudgetInput, CostRate, CostSettings, ProjectBudget } from './pmBudget';
 import type { InvAction, InvAssignInput, InvByDeveloper, InvCoverage, InvFilters, InvFindingsInput, InvListResponse, InvOptions, InvestigationFull } from '../types/pmInvestigation';
 import axios from 'axios';
 import type {
@@ -51,8 +52,6 @@ import type {
   TaskCategory,
   WeeklyPlan,
   WeeklyPlanInput,
-  ProjectPlan,
-  ProjectPlanInput,
 } from '../types/pm';
 import { normalizeProject } from './normalizeProject';
 
@@ -136,14 +135,13 @@ export const pmApi = {
 
   undoPush: (activityId: number) => api.post(`/brief/pushes/${activityId}/undo`),
 
-  // ---- Project planning and budget approval (local PM records) ----
-  projectPlans: () => api.get<{ plans: ProjectPlan[] }>('/project-plans'),
-  createProjectPlan: (data: ProjectPlanInput) => api.post<{ plan: ProjectPlan }>('/project-plans', data),
-  updateProjectPlan: (id: number, data: ProjectPlanInput) => api.patch<{ plan: ProjectPlan }>('/project-plans/' + id, data),
-  submitProjectPlan: (id: number) => api.post<{ plan: ProjectPlan }>('/project-plans/' + id + '/submit'),
-  approveProjectPlan: (id: number, boss_feedback?: string) => api.post<{ plan: ProjectPlan }>('/project-plans/' + id + '/approve', { boss_feedback }),
-  requestProjectPlanChanges: (id: number, boss_feedback: string) => api.post<{ plan: ProjectPlan }>('/project-plans/' + id + '/request-changes', { boss_feedback }),
-  deleteProjectPlan: (id: number) => api.delete<{ deleted: boolean }>('/project-plans/' + id),
+  // ---- Cost rates and one budget per business (local PM records) ----
+  budgets: () => api.get<BudgetData>('/budgets'),
+  saveCostRates: (data: CostSettings & { rates: CostRate[] }) => api.put<BudgetData>('/budgets/rates', data),
+  createBudget: (data: BudgetInput & { project_id: string; project_name: string }) => api.post<{ budget: ProjectBudget }>('/budgets', data),
+  updateBudget: (id: number, data: BudgetInput) => api.patch<{ budget: ProjectBudget }>('/budgets/' + id, data),
+  approveBudget: (id: number, data: { approved_by: string; approved_on: string; approval_note: string | null }) => api.post<{ budget: ProjectBudget }>(`/budgets/${id}/approve`, data),
+  deleteBudget: (id: number) => api.delete<{ deleted: boolean }>('/budgets/' + id),
 
   // ---- Weekly assignment plans (local PM records; approved tickets publish through the shared Taskmandu ticket publisher) ----
   weeklyPlans: () => api.get<{ plans: WeeklyPlan[] }>('/weekly-plans'),

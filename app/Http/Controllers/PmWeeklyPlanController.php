@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PmCard;
 use App\Models\PmWeeklyPlan;
-use App\Models\PmProjectPlan;
+use App\Services\Pm\BudgetService;
 use App\Services\Pm\TaskmanduSync;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -54,8 +54,8 @@ class PmWeeklyPlanController extends Controller
                 'assignee_employee_id' => $t['assignee_employee_id'] ?? '',
                 'priority' => $t['priority'] ?? 'Medium',
                 'estimate_hours' => $t['estimate_hours'] ?? null,
-                'project_plan_id' => $t['project_plan_id'] ?? null,
-                'project_work_item_uid' => $t['project_work_item_uid'] ?? null,
+                // Lets the budget count a carried-over assignment once, not once per week.
+                'carried_from' => $t['uid'] ?? null,
             ])
             ->values();
 
@@ -120,11 +120,6 @@ class PmWeeklyPlanController extends Controller
         $tickets = $plan->tickets ?? [];
         abort_if(count($tickets) === 0, 422, 'Add at least one assignment before submitting the plan.');
         $this->assertNoDuplicateTitles($tickets);
-        $projectPlanIds = collect($tickets)->pluck('project_plan_id')->filter()->unique()->values();
-        if ($projectPlanIds->isNotEmpty()) {
-            $approvedIds = PmProjectPlan::query()->whereIn('id', $projectPlanIds)->where('status', 'approved')->pluck('id');
-            abort_if($approvedIds->count() !== $projectPlanIds->count(), 422, 'Approve every linked project budget before submitting weekly assignments.');
-        }
 
         $plan->update([
             'status' => 'submitted_for_approval',
@@ -263,8 +258,7 @@ class PmWeeklyPlanController extends Controller
             'tickets.*.estimate_hours' => 'nullable|numeric|min:0|max:1000',
             'tickets.*.due_date' => 'required|date_format:Y-m-d',
             'tickets.*.release_now' => 'required|boolean',
-            'tickets.*.project_plan_id' => 'nullable|integer|exists:pm_project_plans,id',
-            'tickets.*.project_work_item_uid' => 'nullable|string|max:80',
+            'tickets.*.carried_from' => 'nullable|string|max:60',
         ]);
 
         $weekStart = Carbon::createFromFormat('Y-m-d', $data['week_start'], 'Asia/Kathmandu')->startOfDay();
@@ -302,6 +296,8 @@ class PmWeeklyPlanController extends Controller
 
     private function normaliseTickets(array $tickets): array
     {
+        $budgets = app(BudgetService::class);
+
         return collect($tickets)->values()->map(fn ($ticket) => [
             'uid' => (string) ($ticket['uid'] ?? Str::uuid()),
             'title' => trim((string) $ticket['title']),
@@ -312,8 +308,8 @@ class PmWeeklyPlanController extends Controller
             'assignee_employee_id' => (string) $ticket['assignee_employee_id'],
             'priority' => $ticket['priority'],
             'estimate_hours' => isset($ticket['estimate_hours']) ? (float) $ticket['estimate_hours'] : null,
-            'project_plan_id' => isset($ticket['project_plan_id']) ? (int) $ticket['project_plan_id'] : null,
-            'project_work_item_uid' => $ticket['project_work_item_uid'] ?? null,
+            'carried_from' => $ticket['carried_from'] ?? null,
+            'hourly_rate' => $budgets->hourlyFor((string) $ticket['assignee_employee_id']),
             'due_date' => $ticket['due_date'],
             'release_now' => (bool) $ticket['release_now'],
             'push_state' => ! empty($ticket['release_now']) ? 'ready' : 'queued',

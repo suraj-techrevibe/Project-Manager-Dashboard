@@ -245,8 +245,8 @@ export interface WeeklyPlanTicket {
   estimate_hours: number | null;
   due_date: string;
   release_now: boolean;
-  project_plan_id: number | null;
-  project_work_item_uid: string | null;
+  carried_from?: string | null;
+  hourly_rate?: number | null;
   push_state: WeeklyTicketPushState;
   task_id: string | null;
   card_id: number | null;
@@ -286,8 +286,8 @@ export interface WeeklyPlanTicketInput {
   estimate_hours: number | null;
   due_date: string;
   release_now: boolean;
-  project_plan_id: number | null;
-  project_work_item_uid: string | null;
+  /** uid of the earlier week's assignment this one continues. */
+  carried_from?: string | null;
 }
 export interface WeeklyPlanInput {
   title: string;
@@ -295,49 +295,4 @@ export interface WeeklyPlanInput {
   week_end: string;
   notes: string;
   tickets: WeeklyPlanTicketInput[];
-}
-
-
-export type ProjectPlanStatus = 'draft' | 'submitted_for_approval' | 'changes_requested' | 'approved';
-export type ProjectPlanWorkCategory = 'Requirements' | 'Planning' | 'Meetings' | 'Design' | 'Development' | 'Coordination' | 'QA' | 'Testing' | 'Revisions' | 'Deployment' | 'Follow-up' | 'Other';
-export type ProjectPlanAssignee = 'member1' | 'member2' | 'self';
-export interface ProjectPlanWorkItem {
-  uid: string;
-  title: string;
-  category: ProjectPlanWorkCategory;
-  assignee: ProjectPlanAssignee;
-  estimate_hours: number;
-  notes?: string;
-  weekly_ticket_uid?: string | null;
-}
-export interface ProjectPlanRates {
-  member1_id: string;
-  member2_id: string;
-  member1_monthly: number;
-  member2_monthly: number;
-  self_monthly: number;
-  working_days: number;
-  hours_per_day: number;
-}
-export interface ProjectPlanInput {
-  title: string;
-  business_project_id: string;
-  business_project_name: string;
-  brief: string;
-  start_date: string;
-  target_date: string;
-  work_items: ProjectPlanWorkItem[];
-  rates: ProjectPlanRates;
-  contingency_percent: number;
-}
-export interface ProjectPlan extends ProjectPlanInput {
-  id: number;
-  status: ProjectPlanStatus;
-  boss_feedback: string | null;
-  created_by: string | null;
-  submitted_by: string | null;
-  submitted_at: string | null;
-  approved_by: string | null;
-  approved_at: string | null;
-  updated_at: string | null;
 }

@@ -45,6 +45,7 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
       'Pick the week, or press "+ New week". Use "Carry over unfinished" to pull last week\'s open work.',
       'Add one assignment per task: title, what done looks like, assignee, project, hours, due date.',
       'Check "Who has room" on the right so nobody goes red.',
+      'Budgets: open "Project budgets and cost rates", set each person\'s monthly cost once, then add one budget per business. Print the estimate, send it, and press "Mark approved". "Budget by business" shows approved, used and remaining as you plan.',
       'Save the draft, then submit for approval. Approve and release creates the tasks in Taskmandu.',
     ],
     lookFor: ['Anyone over 36h', 'Assignments with no hours or no due date', 'Status chips after release: Created, Queued, Failed'],

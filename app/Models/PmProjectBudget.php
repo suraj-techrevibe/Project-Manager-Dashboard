@@ -4,17 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class PmProjectPlan extends Model
+class PmProjectBudget extends Model
 {
     protected $guarded = [];
 
     protected $casts = [
+        'revision' => 'integer',
         'start_date' => 'date:Y-m-d',
         'target_date' => 'date:Y-m-d',
-        'work_items' => 'array',
-        'rates' => 'array',
+        'approved_on' => 'date:Y-m-d',
         'contingency_percent' => 'float',
-        'submitted_at' => 'datetime',
-        'approved_at' => 'datetime',
+        'approved_hours' => 'float',
+        'approved_amount' => 'float',
+        'lines' => 'array',
     ];
 }

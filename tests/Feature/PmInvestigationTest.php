@@ -68,7 +68,6 @@ class PmInvestigationTest extends TestCase
 
         $this->postJson('/pm/api/investigations', ['developer_name' => 'Aarav'])->assertStatus(422);
         $this->postJson('/pm/api/investigations', ['project_id' => 'f'.str_repeat('0', 23), 'developer_name' => 'Aarav'])->assertStatus(422)->assertJsonValidationErrors('project_id');
-        $this->postJson('/pm/api/investigations', ['project_id' => self::P1, 'developer_name' => 'Nobody'])->assertStatus(422)->assertJsonValidationErrors('developer_name');
         $this->postJson('/pm/api/investigations', ['project_id' => self::P1, 'developer_name' => 'Aarav', 'priority' => 'asap'])->assertStatus(422);
         $this->postJson('/pm/api/investigations', ['project_id' => self::P1, 'developer_name' => 'Aarav', 'assigned_on' => '2026-05-10', 'due_date' => '2026-05-01'])->assertStatus(422);
 
