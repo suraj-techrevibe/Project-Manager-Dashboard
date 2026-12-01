@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
-import type { Employee, Project, ProjectPlanInput, ProjectPlanWorkItem } from '../../types/pm';
+import type { Employee, Project, ProjectPlan, ProjectPlanInput, ProjectPlanWorkItem } from '../../types/pm';
 
 type Props = {
   projects: Project[];
