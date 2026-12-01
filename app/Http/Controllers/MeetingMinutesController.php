@@ -132,6 +132,7 @@ class MeetingMinutesController extends Controller
             'action_items.*.task' => 'required|string|max:300',
             'action_items.*.owner' => 'nullable|string|max:100',
             'action_items.*.due_date' => 'nullable|date_format:Y-m-d',
+            'action_items.*.due_text' => 'nullable|string|max:120',
             'action_items.*.done' => 'nullable|boolean',
             'action_items.*.from' => 'nullable|string|max:200',
             'raw_notes' => 'nullable|string|max:8000',
@@ -142,6 +143,7 @@ class MeetingMinutesController extends Controller
                 'task' => (string) $a['task'],
                 'owner' => (string) ($a['owner'] ?? ''),
                 'due_date' => $a['due_date'] ?? null,
+                'due_text' => $a['due_text'] ?? null,
                 'done' => (bool) ($a['done'] ?? false),
                 'from' => $a['from'] ?? null,
             ])->values()->all();

@@ -151,7 +151,7 @@ export function minutesWarnings(m: TextInput): string[] {
   if (m.attendees.length === 0) w.push('No attendees added.');
   if (f.topics.length === 0) w.push('No topics added.');
   if (f.action_items.some((a) => !a.owner?.trim())) w.push('Some action items have no owner.');
-  if (f.action_items.some((a) => !a.due_date)) w.push('Some action items have no due date.');
+  if (f.action_items.some((a) => !a.due_date && !a.due_text?.trim())) w.push('Some action items have no due date or timing note.');
   return w;
 }
 
@@ -169,7 +169,7 @@ interface StandardTextInput {
 }
 
 const followUpLine = (a: ActionItem) =>
-  `${a.task.trim()}${a.owner?.trim() ? ` — ${a.owner.trim()}` : ''}${a.due_date ? ` (due ${shortDate(a.due_date)})` : ''}${a.done ? ' [done]' : ''}`;
+  `${a.task.trim()}${a.owner?.trim() ? ` — ${a.owner.trim()}` : ''}${a.due_date ? ` (due ${shortDate(a.due_date)})` : a.due_text?.trim() ? ` (due ${a.due_text.trim()})` : ''}${a.done ? ' [done]' : ''}`;
 
 /** The standard layout the boss reads: header, AGENDA, DISCUSSION, FOLLOW-UPS. Tasks only appear when there are some. */
 export function meetingToText(m: StandardTextInput): string {
@@ -217,7 +217,7 @@ export function meetingWarnings(m: { attendees: string[]; topics: MinutesTopic[]
   if (f.topics.length === 0) w.push('No agenda items added.');
   const open = f.action_items.filter((a) => !a.done);
   if (open.some((a) => !a.owner?.trim())) w.push(`${open.filter((a) => !a.owner?.trim()).length} follow-up(s) have no owner.`);
-  if (open.some((a) => !a.due_date)) w.push(`${open.filter((a) => !a.due_date).length} follow-up(s) have no due date.`);
+  if (open.some((a) => !a.due_date && !a.due_text?.trim())) w.push(`${open.filter((a) => !a.due_date && !a.due_text?.trim()).length} follow-up(s) have no due date or timing note.`);
   if (m.work_items.some(workItemHasContent)) w.push(...workItemWarnings(m.work_items, m.attendees, now).filter((x) => x !== 'No attendees added.'));
   return w;
 }

@@ -21,8 +21,8 @@ const matchProject = (name: string, list: Project[]): Project | null => {
   return k ? list.find((p) => normName(p.name) === k) ?? null : null;
 };
 const STEPS = ['Basics', 'Agenda & Discussion', 'Follow-ups', 'Tasks (optional)', 'Review'] as const;
-const blankFollowUp = (): ActionItem => ({ task: '', owner: '', due_date: null, done: false, from: null });
-const normalizeFollowUp = (a: Partial<ActionItem>): ActionItem => ({ task: a.task ?? '', owner: a.owner ?? '', due_date: a.due_date ?? null, done: !!a.done, from: a.from ?? null });
+const blankFollowUp = (): ActionItem => ({ task: '', owner: '', due_date: null, due_text: null, done: false, from: null });
+const normalizeFollowUp = (a: Partial<ActionItem>): ActionItem => ({ task: a.task ?? '', owner: a.owner ?? '', due_date: a.due_date ?? null, due_text: a.due_text ?? null, done: !!a.done, from: a.from ?? null });
 const blankAction = (): MeetingWorkItemAction => ({ task: '', due_date: null });
 const blankWork = (): MeetingWorkItem => ({ owner: '', project: '', project_id: null, requirement: '', discussion: '', action_items: [blankAction()], due_date: null });
 const normalizeWork = (w: MeetingWorkItem): MeetingWorkItem => ({ owner: w.owner ?? '', project: w.project ?? '', project_id: w.project_id ?? null, requirement: w.requirement ?? '', discussion: w.discussion ?? '', due_date: w.due_date ?? null, action_items: (w.action_items ?? []).map(a => ({ task: a.task ?? '', due_date: a.due_date ?? null })) });
@@ -311,7 +311,7 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
     <button onClick={onCancel} className="self-start text-sm text-slate-500 hover:text-slate-700">← Back to list</button>
     <div><h3 className="text-base font-semibold text-slate-800">Meeting Minutes</h3><p className="text-xs text-slate-500">Agenda → discussion → follow-ups. Only Tasks are turned into Taskmandu tickets, and most meetings don’t need any.</p></div>
     {pasting && <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
-      <div><h4 className="text-sm font-semibold text-slate-800">Paste meeting notes</h4><p className="text-xs text-slate-500">Paste notes laid out as MEETING / Title / Date / Attendees, then AGENDA, DISCUSSION and FOLLOW-UPS. Every section is optional. Add WORK ITEM 1, 2 … (Owner, Project, Requirement, Discussion, Action Items, Due Date) only for things that should become Taskmandu tasks. Text under no heading becomes the Discussion. Nothing is saved until you review it.</p></div>
+      <div><h4 className="text-sm font-semibold text-slate-800">Paste meeting notes</h4><p className="text-xs text-slate-500">Paste notes laid out as MEETING / Title / Date / Attendees, then AGENDA, DISCUSSION and FOLLOW-UPS. Every section is optional. Follow-ups may use separate Action:, Owner: and Due date: lines; timing notes such as “After submission” are kept even when they are not calendar dates. Add WORK ITEM 1 – [task title], WORK ITEM 2 – [task title], etc. (Owner, Project, Requirement, Discussion, Action Items, Due Date) only for things that should become Taskmandu tasks. Text under no heading becomes the Discussion. Nothing is saved until you review it.</p></div>
       <textarea value={pasteText} onChange={e => { setPasteText(e.target.value); setPasteError(null); }} rows={18} placeholder={'MEETING\n\nTitle: Weekly sync — Operations\nDate: 6 Oct 2026\nAttendees: Suraj, Ashim\n\nAGENDA\n1. Website launch status\n2. Client feedback\n\nDISCUSSION\n1. Website launch status\n   Staging is ready, waiting on content.\n   Decision: launch on 14 Oct\n2. Client feedback\n   They want the logo larger.\n\nFOLLOW-UPS\n- Ashim — send staging link to client (due 8 Oct 2026)\n- Chase client for final copy — Suraj\n\n(optional, only for real tickets)\nWORK ITEM 1\nOwner: Ashim\nProject: adxps\nRequirement: …'} className={`${inputCls} font-mono text-xs`} />
       {employees.length === 0 && <p className="text-xs text-amber-700">The team list is still loading — owners can only be matched once it is.</p>}
       <ErrorNote message={pasteError} />
@@ -347,7 +347,8 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
           <input type="checkbox" checked={!!a.done} onChange={e => updateFollowUp(i, { done: e.target.checked })} title="Done" />
           <input value={a.task} onChange={e => updateFollowUp(i, { task: e.target.value })} placeholder="Send staging link to client" className={`min-w-0 flex-1 basis-56 rounded-md border border-slate-300 px-2 py-1 text-sm ${a.done ? 'text-slate-400 line-through' : ''}`} />
           <input list="mm-fu-owners" value={a.owner} onChange={e => updateFollowUp(i, { owner: e.target.value })} placeholder="Owner" className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm" />
-          <input type="date" value={a.due_date ?? ''} onChange={e => updateFollowUp(i, { due_date: e.target.value || null })} className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+          <input type="date" value={a.due_date ?? ''} onChange={e => updateFollowUp(i, { due_date: e.target.value || null, due_text: null })} className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+           <input value={a.due_text ?? ''} onChange={e => updateFollowUp(i, { due_text: e.target.value || null, due_date: null })} placeholder="Timing note (e.g. after submission)" aria-label="Follow-up timing note" className="w-52 rounded-md border border-slate-300 px-2 py-1 text-sm" />
           <button onClick={() => setFollowUps(fs => fs.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600" title="Remove">✕</button>
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-3 pl-6 text-[11px] text-slate-500">
