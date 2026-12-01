@@ -37,7 +37,8 @@ class FlagService
                 continue; // dead task, nothing to flag
             }
 
-            if ($c->status === 'Completed') {
+            $awaitingReview = strtoupper((string) $c->review_status) === 'PENDING';
+            if ($c->status === 'Completed' && ! $awaitingReview) {
                 $remainingSubtasks = max(0, (int) ($c->subtasks_count ?? 0) - (int) ($c->subtasks_completed_count ?? 0));
                 if ($remainingSubtasks > 0) {
                     $flags->push($this->flag($c, 'subtasks_incomplete', 'warning', "Marked completed with {$remainingSubtasks} sub-task".($remainingSubtasks === 1 ? '' : 's').' remaining'));
@@ -67,7 +68,7 @@ class FlagService
                 $flags->push($this->flag($c, 'blocked', 'warning', 'Blocked'));
             }
 
-            if (in_array($c->status, ['In Progress', 'In Review', 'Pending'], true)
+            if ((in_array($c->status, ['In Progress', 'In Review', 'Pending'], true) || $awaitingReview)
                 && $c->last_activity_at?->lte(now()->subDays(3))) {
                 $d = (int) $c->last_activity_at->diffInDays(now(), true);
                 $flags->push($this->flag($c, 'stuck', 'warning', "No movement {$d} days"));
@@ -223,7 +224,7 @@ class FlagService
         ];
 
         $cards = PmCard::query()
-            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            ->where(fn ($q) => $q->whereNotIn('status', ['Completed', 'Cancelled'])->orWhere('review_status', 'PENDING'))
             ->whereNotNull('assignee')
             ->when($projectFilter, fn ($q) => $q->where('project_id', $projectFilter))
             ->get();
@@ -425,6 +426,7 @@ class FlagService
             'project_name' => $c->project_name,
             'task_id' => $c->task_id,
             'status' => $c->status,
+            'review_status' => $c->review_status,
             'priority' => $c->priority,
             'due_at' => $c->due_at?->toDateString(),
             'estimated_hours' => $c->estimated_hours,
@@ -472,7 +474,7 @@ class FlagService
         $this->nudged = $this->nudged ?: $this->lastNudges();
 
         return PmCard::query()
-            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            ->where(fn ($q) => $q->whereNotIn('status', ['Completed', 'Cancelled'])->orWhere('review_status', 'PENDING'))
             ->whereNotNull('assignee')
             ->where(fn ($q) => $q->whereNull('estimated_hours')->orWhere('estimated_hours', 0))
             ->orderByRaw('due_at is null')

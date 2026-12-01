@@ -35,8 +35,7 @@ class TaskQaInboxService
         // immediately reopen QA while the developer is working. The next configured review status
         // (normally In Review) is what starts the next cycle.
         if ($review && $review->qa_keep) {
-            $triggerStatuses = array_map([$this, 'normalise'], (array) config('pm.qa.trigger_statuses', []));
-            $isStatusTrigger = $status !== '' && in_array($this->normalise($status), $triggerStatuses, true);
+            $isStatusTrigger = $this->isStatusTrigger($card);
             if (! $isStatusTrigger) {
                 $triggerLabel = null;
                 $isTrigger = false;
@@ -134,7 +133,11 @@ class TaskQaInboxService
         // Same matching rules as observe(): case, spacing and punctuation are ignored, and trigger tags count.
         PmCard::query()
             ->whereNotIn('external_id', $known)
-            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            ->where(function ($query) {
+                $query->whereNotIn('status', ['Completed', 'Cancelled'])
+                    // Taskmandu stores submitted-for-review tasks as Completed + reviewStatus=PENDING.
+                    ->orWhere(fn ($pending) => $pending->where('status', 'Completed')->where('review_status', 'PENDING'));
+            })
             ->each(function (PmCard $card) use (&$n) {
                 if ($this->triggerLabel($card) !== null) {
                     $this->observe($card);
@@ -149,6 +152,13 @@ class TaskQaInboxService
     public function triggerLabel(PmCard $card): ?string
     {
         $status = trim((string) $card->status);
+
+        // Current Taskmandu project tasks keep status=Completed while awaiting approval.
+        // Their actual board column is determined by the separate reviewStatus field.
+        if ($this->isTaskmanduPendingReview($card)) {
+            return 'In Review';
+        }
+
         $statuses = array_map([$this, 'normalise'], (array) config('pm.qa.trigger_statuses', []));
         if ($status !== '' && in_array($this->normalise($status), $statuses, true)) {
             return $status;
@@ -162,6 +172,26 @@ class TaskQaInboxService
         }
 
         return null;
+    }
+
+    /** Current Taskmandu review workflow: a submitted task is Completed + reviewStatus=PENDING. */
+    private function isTaskmanduPendingReview(PmCard $card): bool
+    {
+        return $this->normalise((string) $card->status) === 'completed'
+            && $this->normalise((string) $card->review_status) === 'pending';
+    }
+
+    /** A current pending review or the legacy direct In Review status counts as a status trigger. */
+    private function isStatusTrigger(PmCard $card): bool
+    {
+        if ($this->isTaskmanduPendingReview($card)) {
+            return true;
+        }
+
+        $status = trim((string) $card->status);
+        $statuses = array_map([$this, 'normalise'], (array) config('pm.qa.trigger_statuses', []));
+
+        return $status !== '' && in_array($this->normalise($status), $statuses, true);
     }
 
     /** "Awaiting review", "awaiting_review" and "AWAITING-REVIEW" all compare equal. */

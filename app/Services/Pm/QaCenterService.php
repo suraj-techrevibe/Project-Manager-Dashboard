@@ -855,6 +855,7 @@ class QaCenterService
             'in_project' => filled($review->project_id),
             'details' => $this->details([
                 ['Taskmandu status', $review->task_status],
+                ['Taskmandu review', $review->trigger_status],
                 ['Taskmandu project', $review->project_name],
                 ['QA round', 'Round '.(int) $review->cycle],
                 ['Task description', $review->task_description],
