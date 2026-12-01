@@ -51,6 +51,8 @@ import type {
   TaskCategory,
   WeeklyPlan,
   WeeklyPlanInput,
+  ProjectPlan,
+  ProjectPlanInput,
 } from '../types/pm';
 import { normalizeProject } from './normalizeProject';
 
@@ -133,6 +135,15 @@ export const pmApi = {
     api.get<{ pushes: Array<{ id: number; title: string; task_id: string; project_id: string | null; project_name: string | null; occurred_at: string }> }>('/brief/pushes'),
 
   undoPush: (activityId: number) => api.post(`/brief/pushes/${activityId}/undo`),
+
+  // ---- Project planning and budget approval (local PM records) ----
+  projectPlans: () => api.get<{ plans: ProjectPlan[] }>('/project-plans'),
+  createProjectPlan: (data: ProjectPlanInput) => api.post<{ plan: ProjectPlan }>('/project-plans', data),
+  updateProjectPlan: (id: number, data: ProjectPlanInput) => api.patch<{ plan: ProjectPlan }>('/project-plans/' + id, data),
+  submitProjectPlan: (id: number) => api.post<{ plan: ProjectPlan }>('/project-plans/' + id + '/submit'),
+  approveProjectPlan: (id: number, boss_feedback?: string) => api.post<{ plan: ProjectPlan }>('/project-plans/' + id + '/approve', { boss_feedback }),
+  requestProjectPlanChanges: (id: number, boss_feedback: string) => api.post<{ plan: ProjectPlan }>('/project-plans/' + id + '/request-changes', { boss_feedback }),
+  deleteProjectPlan: (id: number) => api.delete<{ deleted: boolean }>('/project-plans/' + id),
 
   // ---- Weekly assignment plans (local PM records; approved tickets publish through the shared Taskmandu ticket publisher) ----
   weeklyPlans: () => api.get<{ plans: WeeklyPlan[] }>('/weekly-plans'),
