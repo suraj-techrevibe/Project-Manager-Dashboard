@@ -448,13 +448,11 @@ class InvestigationService
         return $this->projects($w)->firstWhere('id', $id)['name'] ?? null;
     }
 
-    /** Names must come from Taskmandu staff or task assignees. If neither could be loaded a typed name is accepted. */
+    /** Any non-empty developer name is accepted; custom names are local to this PM dashboard. */
     private function assertDeveloper(string $name): void
     {
-        $w = [];
-        $known = collect($this->developers($w))->pluck('name')->map(fn ($n) => mb_strtolower($n));
-        if ($known->isNotEmpty() && ! $known->contains(mb_strtolower(trim($name)))) {
-            throw ValidationException::withMessages(['developer_name' => 'Choose a developer from the list.']);
+        if (trim($name) === '') {
+            throw ValidationException::withMessages(['developer_name' => 'Enter a developer name.']);
         }
     }
 

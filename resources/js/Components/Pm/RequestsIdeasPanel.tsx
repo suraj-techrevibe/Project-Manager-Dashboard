@@ -272,6 +272,7 @@ export default function RequestsIdeasPanel() {
     const project = projects.find((item) => item._id === projectId);
     setProjectMatchMode('manual');
     setForm((current) => ({ ...current, linked_project_id: project?._id ?? null, linked_project_name: project?.name ?? null }));
+    setBusinessId(project ? businesses.find((business) => sameName(business.name, project.name))?.id ?? null : null);
   }
 
   function autoDetectProject() {
@@ -465,13 +466,6 @@ export default function RequestsIdeasPanel() {
           {formOpen && (
             <form id="intake-form" onSubmit={saveIntake} className="mt-4 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
               {fromNote && <PrefillBanner action="Create record" />}
-              {fromNote && <label className="block text-sm font-medium text-slate-700">
-                Business
-                <select value={businessId ?? ''} onChange={(e) => setBusinessId(e.target.value ? Number(e.target.value) : null)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                  <option value="">No business selected</option>
-                  {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              </label>}
               <div className="grid gap-3 md:grid-cols-2">
                 <label className="block text-sm font-medium text-slate-700">
                   Title *

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { InvAssignInput, InvChecklistItem, InvOptions, InvPriority, InvestigationFull } from '@/types/pmInvestigation';
 import { Notice, btnPrimary, btnSecondary } from '../ui/kit';
 import { Field, PRIORITIES, cap, inputCls } from './invShared';
+import PersonSelect from '../ui/PersonSelect';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
 
@@ -56,10 +57,7 @@ export default function InvAssignForm({ options, editing, preset, saving, error,
         </Field>
         <Field label="Developer *" hint={editing ? 'Use Reassign to change the developer.' : undefined}>
           {editing ? <div className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{editing.developer_name}</div> : (
-            <select className={inputCls} value={f.developer_name} onChange={(e) => set('developer_name', e.target.value)} required>
-              <option value="">Choose a developer…</option>
-              {options?.developers.map((d) => <option key={d.name} value={d.name}>{d.name}{d.designation ? ` · ${d.designation}` : ''}</option>)}
-            </select>
+            <PersonSelect value={f.developer_name} onChange={(name) => set('developer_name', name)} extra={options?.developers.map((developer) => developer.name) ?? []} placeholder="Choose a developer…" className={inputCls} required />
           )}
         </Field>
         <Field label="Priority"><select className={inputCls} value={f.priority} onChange={(e) => set('priority', e.target.value as InvPriority)}>{PRIORITIES.map((p) => <option key={p} value={p}>{cap(p)}</option>)}</select></Field>

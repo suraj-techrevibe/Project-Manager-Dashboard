@@ -10,8 +10,9 @@ const Field = ({ label, hint, children }: { label: string; hint?: string; childr
   <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>{children}{hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}</label>;
 
 /** Business picker: Taskmandu projects first, then businesses added here, or a custom name. */
-const businessGroups = (businesses: string[], projects: Project[]) =>
-  splitNames(businesses, projects.map(p => p.name), 'Taskmandu projects', 'Added here');
+const businessGroups = (_businesses: string[], projects: Project[]) => [
+  { label: 'Taskmandu projects', options: [...new Set(projects.map((project) => project.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)) },
+];
 
 /** Register a website or app. Linking its Taskmandu project is what files that project's tasks under this site. */
 export function SitePanel({ businesses, projects, sites, onSaved, onClose }: {
