@@ -21,8 +21,8 @@ const matchProject = (name: string, list: Project[]): Project | null => {
   return k ? list.find((p) => normName(p.name) === k) ?? null : null;
 };
 const STEPS = ['Basics', 'Agenda & Discussion', 'Follow-ups', 'Tasks (optional)', 'Review'] as const;
-const blankFollowUp = (): ActionItem => ({ task: '', owner: '', due_date: null, done: false, from: null });
-const normalizeFollowUp = (a: Partial<ActionItem>): ActionItem => ({ task: a.task ?? '', owner: a.owner ?? '', due_date: a.due_date ?? null, done: !!a.done, from: a.from ?? null });
+const blankFollowUp = (): ActionItem => ({ task: '', owner: '', due_date: null, due_text: null, done: false, from: null });
+const normalizeFollowUp = (a: Partial<ActionItem>): ActionItem => ({ task: a.task ?? '', owner: a.owner ?? '', due_date: a.due_date ?? null, due_text: a.due_text ?? null, done: !!a.done, from: a.from ?? null });
 const blankAction = (): MeetingWorkItemAction => ({ task: '', due_date: null });
 const blankWork = (): MeetingWorkItem => ({ owner: '', project: '', project_id: null, requirement: '', discussion: '', action_items: [blankAction()], due_date: null });
 const normalizeWork = (w: MeetingWorkItem): MeetingWorkItem => ({ owner: w.owner ?? '', project: w.project ?? '', project_id: w.project_id ?? null, requirement: w.requirement ?? '', discussion: w.discussion ?? '', due_date: w.due_date ?? null, action_items: (w.action_items ?? []).map(a => ({ task: a.task ?? '', due_date: a.due_date ?? null })) });
@@ -347,7 +347,8 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
           <input type="checkbox" checked={!!a.done} onChange={e => updateFollowUp(i, { done: e.target.checked })} title="Done" />
           <input value={a.task} onChange={e => updateFollowUp(i, { task: e.target.value })} placeholder="Send staging link to client" className={`min-w-0 flex-1 basis-56 rounded-md border border-slate-300 px-2 py-1 text-sm ${a.done ? 'text-slate-400 line-through' : ''}`} />
           <input list="mm-fu-owners" value={a.owner} onChange={e => updateFollowUp(i, { owner: e.target.value })} placeholder="Owner" className="w-36 rounded-md border border-slate-300 px-2 py-1 text-sm" />
-          <input type="date" value={a.due_date ?? ''} onChange={e => updateFollowUp(i, { due_date: e.target.value || null })} className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+          <input type="date" value={a.due_date ?? ''} onChange={e => updateFollowUp(i, { due_date: e.target.value || null, due_text: null })} className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+           <input value={a.due_text ?? ''} onChange={e => updateFollowUp(i, { due_text: e.target.value || null, due_date: null })} placeholder="Timing note (e.g. after submission)" aria-label="Follow-up timing note" className="w-52 rounded-md border border-slate-300 px-2 py-1 text-sm" />
           <button onClick={() => setFollowUps(fs => fs.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600" title="Remove">✕</button>
         </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-3 pl-6 text-[11px] text-slate-500">
