@@ -1,6 +1,6 @@
 /** Types and sums for cost rates, project budgets and the weekly hours counted against them. */
 
-export type CostSettings = { working_days: number; hours_per_day: number };
+export type CostSettings = { weekly_hours: number; monthly_hours: number };
 export type CostRate = { name: string; employee_id: string | null; monthly_cost: number; hourly_rate?: number };
 export type BudgetLine = { person: string; employee_id: string | null; description: string; hours: number; hourly_rate?: number | null };
 export type BudgetInput = {

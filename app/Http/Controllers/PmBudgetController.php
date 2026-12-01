@@ -33,8 +33,7 @@ class PmBudgetController extends Controller
     public function saveRates(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'working_days' => 'required|integer|min:1|max:31',
-            'hours_per_day' => 'required|numeric|min:1|max:24',
+            'weekly_hours' => 'required|numeric|min:1|max:168',
             'rates' => 'present|array|max:200',
             'rates.*.name' => 'required|string|max:160',
             'rates.*.employee_id' => 'nullable|string|max:100',
@@ -48,7 +47,7 @@ class PmBudgetController extends Controller
 
         DB::transaction(function () use ($data) {
             $settings = PmCostSetting::query()->first() ?? new PmCostSetting;
-            $settings->fill(['working_days' => $data['working_days'], 'hours_per_day' => $data['hours_per_day']])->save();
+            $settings->fill(['weekly_hours' => $data['weekly_hours']])->save();
 
             PmCostRate::query()->delete();
             foreach ($data['rates'] as $rate) {

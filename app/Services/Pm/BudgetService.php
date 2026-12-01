@@ -15,12 +15,12 @@ class BudgetService
 
     private ?array $settings = null;
 
-    /** @return array{working_days:int,hours_per_day:float} */
+    /** @return array{weekly_hours:float,monthly_hours:float} Monthly hours = weekly hours x 52 / 12 (40 h a week is about 173.33). */
     public function settings(): array
     {
         if ($this->settings === null) {
-            $row = PmCostSetting::query()->first();
-            $this->settings = ['working_days' => $row->working_days ?? 26, 'hours_per_day' => $row->hours_per_day ?? 6.0];
+            $weekly = (float) (PmCostSetting::query()->value('weekly_hours') ?? 40);
+            $this->settings = ['weekly_hours' => $weekly, 'monthly_hours' => round($weekly * 52 / 12, 2)];
         }
 
         return $this->settings;
@@ -38,9 +38,7 @@ class BudgetService
 
     public function hourly(float $monthlyCost): float
     {
-        $s = $this->settings();
-
-        return round($monthlyCost / max(1, $s['working_days'] * $s['hours_per_day']), 2);
+        return round($monthlyCost / max(1, $this->settings()['weekly_hours'] * 52 / 12), 2);
     }
 
     /** Hourly cost for a person, found by Taskmandu employee id first, then by name. Null when no rate is set. */

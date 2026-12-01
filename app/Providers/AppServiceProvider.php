@@ -13,7 +13,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One shared instance, so saving rates or hours clears the cache every controller sees.
+        $this->app->singleton(\App\Services\Pm\BudgetService::class);
     }
 
     /**

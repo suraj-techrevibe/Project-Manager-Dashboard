@@ -24,9 +24,9 @@ class PmBudgetTest extends TestCase
 
     private function rates(array $rates = null): void
     {
-        $this->putJson('/pm/api/budgets/rates', ['working_days' => 20, 'hours_per_day' => 5, 'rates' => $rates ?? [
-            ['name' => 'Aarav', 'employee_id' => 'E1', 'monthly_cost' => 20000],
-            ['name' => 'Outside Helper', 'employee_id' => null, 'monthly_cost' => 30000],
+        $this->putJson('/pm/api/budgets/rates', ['weekly_hours' => 40, 'rates' => $rates ?? [
+            ['name' => 'Aarav', 'employee_id' => 'E1', 'monthly_cost' => 20800],
+            ['name' => 'Outside Helper', 'employee_id' => null, 'monthly_cost' => 31200],
         ]])->assertOk();
     }
 
@@ -58,14 +58,14 @@ class PmBudgetTest extends TestCase
         $this->rates();
         $id = $this->postJson('/pm/api/budgets', $this->budget())->assertCreated()->assertJsonPath('budget.revision', 1)->json('budget.id');
 
-        // 20000 / 100h = 200 per hour, 30000 / 100h = 300 per hour. (10*200 + 2*300) * 1.1 = 2860; 12h * 1.1 = 13.2h.
+        // 40 h a week = 173.33 h a month. 20800 / 173.33 = 120 per hour, 31200 / 173.33 = 180 per hour. (10*120 + 2*180) * 1.1 = 1716; 12h * 1.1 = 13.2h.
         $this->postJson("/pm/api/budgets/{$id}/approve", ['approved_by' => 'The Boss', 'approved_on' => '2026-12-01'])
-            ->assertOk()->assertJsonPath('budget.approved_amount', 2860)->assertJsonPath('budget.approved_hours', 13.2)
+            ->assertOk()->assertJsonPath('budget.approved_amount', 1716)->assertJsonPath('budget.approved_hours', 13.2)
             ->assertJsonPath('budget.approved_by', 'The Boss');
 
         // A later salary change does not rewrite what was approved.
         $this->rates([['name' => 'Aarav', 'employee_id' => 'E1', 'monthly_cost' => 90000]]);
-        $this->assertEquals(2860, $this->getJson('/pm/api/budgets')->json('budgets.0.approved_amount'));
+        $this->assertEquals(1716, $this->getJson('/pm/api/budgets')->json('budgets.0.approved_amount'));
         Http::assertNothingSent();
     }
 
@@ -93,9 +93,21 @@ class PmBudgetTest extends TestCase
         $this->deleteJson("/pm/api/budgets/{$second}")->assertOk();
     }
 
+    public function test_hourly_rate_comes_from_weekly_hours(): void
+    {
+        $this->rates();
+        $settings = $this->getJson('/pm/api/budgets')->assertJsonPath('settings.weekly_hours', 40)->json('settings');
+        $this->assertEquals(173.33, $settings['monthly_hours']);
+        $this->assertEquals(120, collect($this->getJson('/pm/api/budgets')->json('rates'))->firstWhere('name', 'Aarav')['hourly_rate']);
+
+        $this->putJson('/pm/api/budgets/rates', ['weekly_hours' => 20, 'rates' => [['name' => 'Aarav', 'employee_id' => 'E1', 'monthly_cost' => 20800]]])->assertOk();
+        $this->assertEquals(240, $this->getJson('/pm/api/budgets')->json('rates.0.hourly_rate'));
+        $this->putJson('/pm/api/budgets/rates', ['weekly_hours' => 0, 'rates' => []])->assertStatus(422)->assertJsonValidationErrors('weekly_hours');
+    }
+
     public function test_one_rate_per_person(): void
     {
-        $this->putJson('/pm/api/budgets/rates', ['working_days' => 26, 'hours_per_day' => 6, 'rates' => [
+        $this->putJson('/pm/api/budgets/rates', ['weekly_hours' => 40, 'rates' => [
             ['name' => 'Aarav', 'monthly_cost' => 1], ['name' => ' aarav ', 'monthly_cost' => 2],
         ]])->assertStatus(422)->assertJsonValidationErrors('rates');
     }
@@ -104,7 +116,7 @@ class PmBudgetTest extends TestCase
     {
         $this->rates();
         $first = $this->week('2026-12-06', []);
-        $this->assertEquals(200, PmWeeklyPlan::find($first)->tickets[0]['hourly_rate']);
+        $this->assertEquals(120, PmWeeklyPlan::find($first)->tickets[0]['hourly_rate']);
 
         $carried = $this->getJson("/pm/api/weekly-plans/{$first}/unfinished")->json('tickets.0.carried_from');
         $this->assertSame('u-2026-12-06', $carried);
@@ -113,11 +125,11 @@ class PmBudgetTest extends TestCase
 
         // Submitted weeks keep their saved rate; draft weeks follow the current one.
         $this->postJson("/pm/api/weekly-plans/{$first}/submit")->assertOk();
-        $this->rates([['name' => 'Aarav', 'employee_id' => 'E1', 'monthly_cost' => 40000]]);
+        $this->rates([['name' => 'Aarav', 'employee_id' => 'E1', 'monthly_cost' => 41600]]);
 
         $usage = collect($this->getJson('/pm/api/budgets')->json('usage'));
         $this->assertCount(2, $usage);
-        $this->assertEquals([200, 400], $usage->pluck('hourly_rate')->all());
+        $this->assertEquals([120, 240], $usage->pluck('hourly_rate')->all());
         $this->assertSame([null, 'u-2026-12-06'], $usage->pluck('carried_from')->all());
     }
 

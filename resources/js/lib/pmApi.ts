@@ -137,7 +137,7 @@ export const pmApi = {
 
   // ---- Cost rates and one budget per business (local PM records) ----
   budgets: () => api.get<BudgetData>('/budgets'),
-  saveCostRates: (data: CostSettings & { rates: CostRate[] }) => api.put<BudgetData>('/budgets/rates', data),
+  saveCostRates: (data: Pick<CostSettings, 'weekly_hours'> & { rates: Pick<CostRate, 'name' | 'employee_id' | 'monthly_cost'>[] }) => api.put<BudgetData>('/budgets/rates', data),
   createBudget: (data: BudgetInput & { project_id: string; project_name: string }) => api.post<{ budget: ProjectBudget }>('/budgets', data),
   updateBudget: (id: number, data: BudgetInput) => api.patch<{ budget: ProjectBudget }>('/budgets/' + id, data),
   approveBudget: (id: number, data: { approved_by: string; approved_on: string; approval_note: string | null }) => api.post<{ budget: ProjectBudget }>(`/budgets/${id}/approve`, data),

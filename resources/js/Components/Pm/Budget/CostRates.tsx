@@ -14,11 +14,10 @@ const newKey = () => Math.random().toString(36).slice(2);
 export default function CostRates({ data, onSaved }: { data: BudgetData; onSaved: (next: BudgetData) => void }) {
   const { employees } = useEmployees();
   const [rows, setRows] = useState<Row[]>(() => data.rates.map((r) => ({ key: newKey(), name: r.name, monthly: String(r.monthly_cost) })));
-  const [days, setDays] = useState(String(data.settings.working_days));
-  const [hours, setHours] = useState(String(data.settings.hours_per_day));
+  const [weekly, setWeekly] = useState(String(data.settings.weekly_hours));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const perMonth = Math.max(1, Number(days) * Number(hours));
+  const perMonth = Math.max(1, Number(weekly) * 52 / 12);
   const update = (key: string, patch: Partial<Row>) => { setMessage(null); setRows((all) => all.map((r) => r.key === key ? { ...r, ...patch } : r)); };
 
   async function save() {
@@ -27,7 +26,7 @@ export default function CostRates({ data, onSaved }: { data: BudgetData; onSaved
     setBusy(true); setMessage(null);
     try {
       const res = await pmApi.saveCostRates({
-        working_days: Number(days), hours_per_day: Number(hours),
+        weekly_hours: Number(weekly),
         rates: filled.map((r) => ({
           name: r.name.trim(), monthly_cost: Number(r.monthly),
           employee_id: employees.find((e) => e.name.trim() === r.name.trim())?.employeeId
@@ -42,10 +41,8 @@ export default function CostRates({ data, onSaved }: { data: BudgetData; onSaved
 
   return <div className="space-y-3">
     <p className="text-xs text-slate-500">Set each person once. A typed name is kept here only and is never added to Taskmandu.</p>
-    <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
-      <label className="text-xs text-slate-600">Working days per month<input type="number" min="1" max="31" className={box + ' mt-1'} value={days} onChange={(e) => setDays(e.target.value)} /></label>
-      <label className="text-xs text-slate-600">Hours per day<input type="number" min="1" max="24" step="0.5" className={box + ' mt-1'} value={hours} onChange={(e) => setHours(e.target.value)} /></label>
-    </div>
+    <label className="block text-xs text-slate-600 sm:max-w-[12rem]">Hours per week<input type="number" min="1" max="168" step="0.5" className={box + ' mt-1'} value={weekly} onChange={(e) => setWeekly(e.target.value)} /></label>
+    <p className="text-xs text-slate-500">That is about {Math.round(perMonth * 100) / 100} hours a month (hours per week × 52 ÷ 12). Hourly cost = monthly cost ÷ monthly hours.</p>
     {rows.map((row) => <div key={row.key} className="grid items-center gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_120px_auto]">
       <PersonSelect value={row.name} onChange={(name) => update(row.key, { name })} className={box} ariaLabel="Person" />
       <input type="number" min="0" aria-label="Monthly cost" placeholder="Monthly cost (NPR)" className={box} value={row.monthly} onChange={(e) => update(row.key, { monthly: e.target.value })} />
