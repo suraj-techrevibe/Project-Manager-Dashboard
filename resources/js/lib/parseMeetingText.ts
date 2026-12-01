@@ -52,16 +52,16 @@ const LABELS: { re: RegExp; key: FieldKey }[] = [
   { re: /^due(?:\s*date)?$/i, key: 'due' },
 ];
 
-const BULLET = /^\s*(?:[-*•–—]|\d+[.)])\s+/;
+const BULLET = /^\s*(?:[-*•·‣▪◦–—]|\d+[.)])\s+/;
 const RULE = /^[\s\u2500-\u257f\-_=*~]{3,}$/;
-const WORK_ITEM = /^\s*(?:#+\s*)?(?:\*\*)?WORK\s*ITEM\b\s*#?\s*\d*\s*[:.\-–]?\s*(?:\*\*)?\s*$/i;
+const WORK_ITEM = /^\s*(?:#+\s*)?(?:\*\*)?WORK\s*ITEM\b\s*#?\s*\d*\s*(?:[:.\-–—]\s*.*)?\s*(?:\*\*)?\s*$/i;
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** "6 Oct 2026", "Oct 6, 2026", "2026-10-06", "06/10/2026" (day first) → "2026-10-06". */
 export function parseDate(text: string, now: Date = new Date()): string | null {
-  const t = text.trim().replace(/\s+/g, ' ');
+  const t = text.trim().replace(/^[\s:：]+/, '').replace(/\s+/g, ' ');
   if (!t) return null;
   const valid = (y: number, m: number, d: number) => {
     const dt = new Date(y, m, d);
@@ -70,6 +70,13 @@ export function parseDate(text: string, now: Date = new Date()): string | null {
 
   let m = t.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
   if (m) return valid(+m[1], +m[2] - 1, +m[3]);
+
+  // Day-month-year written with hyphens, e.g. 1-Dec-2026.
+  m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?[-/]([A-Za-z]{3,9})[-/](\d{4})\b/i);
+  if (m) {
+    const mi = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+    if (mi >= 0) return valid(+m[3], mi, +m[1]);
+  }
 
   m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b/);
   if (m) {
@@ -246,6 +253,7 @@ const bulletText = (lines: string[]) => lines.map((l) => l.trim()).filter(Boolea
  *  or an unindented "3. Something" line. Text before any heading becomes a "Discussion" topic. */
 function buildTopics(agenda: string[], discussion: string[], decisions: string[]): MinutesTopic[] {
   const topics: MinutesTopic[] = bulletText(agenda).map((title) => ({ title: title.slice(0, 200), notes: '', decision: '' }));
+  const hasAgenda = topics.length > 0;
   const find = (t: string) => topics.find((x) => normKey(x.title) === normKey(t));
   const loose: string[] = [];
   let cur: MinutesTopic | null = null;
@@ -269,9 +277,17 @@ function buildTopics(agenda: string[], discussion: string[], decisions: string[]
       const m = plain.match(/^(.{2,120}?)\s*[:：]\s+(.+)$/);
       if (m && find(m[1])) { hit = find(m[1]); rest = m[2].trim(); }
     }
-    if (!hit && /^\d+[.)]\s+/.test(raw.trim()) && !/^\s/.test(raw) && plain.length <= 120) {
-      hit = { title: plain, notes: '', decision: '' };
-      topics.push(hit);
+    // Discussion headings are often shorter than their agenda wording (for example,
+    // “Review AdEvents QA progress” vs “AdEvents QA”). Pair numbered headings by
+    // position instead of promoting them into duplicate agenda items.
+    const numbered = raw.trim().match(/^(\d+)[.)]\s+(.+)$/);
+    if (!hit && numbered && plain.length <= 120) {
+      if (hasAgenda) {
+        hit = topics[Number(numbered[1]) - 1] ?? null;
+      } else {
+        hit = { title: numbered[2].trim().slice(0, 200), notes: '', decision: '' };
+        topics.push(hit);
+      }
     }
     if (hit) { cur = hit; add(cur, rest); continue; }
     add(cur, BULLET.test(line) ? `- ${stripBullet(line)}` : line);
@@ -320,14 +336,36 @@ function followUpFrom(text: string, employees: Employee[], now: Date): ActionIte
 }
 
 function followUps(lines: string[], employees: Employee[], now: Date): ActionItem[] {
-  const rows = lines.map((l) => l.trim()).filter((l) => l && !RULE.test(l));
-  const hasBullets = rows.some((l) => BULLET.test(l));
-  const joined: string[] = [];
-  rows.forEach((l) => {
-    if (!hasBullets || BULLET.test(l) || !joined.length) joined.push(stripBullet(l));
-    else joined[joined.length - 1] += ` ${l}`;
-  });
-  return joined.map(real).filter(Boolean).map((t) => followUpFrom(t, employees, now)).filter((x): x is ActionItem => !!x);
+  // Support both compact bullets ("Ashim — send the report") and the labelled
+  // template form ("Action: ... / Owner: ... / Due date: ...").
+  const groups: string[][] = [];
+  for (const raw of lines) {
+    const line = clean(raw).trim();
+    if (!line || RULE.test(line)) continue;
+    if (BULLET.test(line) || !groups.length) groups.push([stripBullet(line)]);
+    else groups[groups.length - 1].push(line);
+  }
+
+  return groups
+    .map((group) => {
+      const s = sections(group, ['actions', 'owner', 'due']);
+      const action = (s.fields.actions ?? []).map(stripBullet).filter(Boolean).join(' ').trim();
+      if (action) {
+        const ownerText = firstLine(s.fields.owner);
+        const owner = resolveOwner(ownerText, employees).owner;
+        const dueText = firstLine(s.fields.due);
+        const dueDate = dueText ? parseDate(dueText, now) : null;
+        return {
+          task: real(action).slice(0, 300),
+          owner,
+          due_date: dueDate,
+          due_text: dueText && !dueDate ? real(dueText) : null,
+          done: false,
+        };
+      }
+      return followUpFrom(group.join(' '), employees, now);
+    })
+    .filter((x): x is ActionItem => !!x);
 }
 
 /* ------------------------------------------------------------------ */
