@@ -192,6 +192,12 @@ export default function RequestsIdeasPanel() {
   const [fromNote, setFromNote] = useState<Prefill | null>(null);
   const [businesses, setBusinesses] = useState<PmBusiness[]>([]);
   const [businessId, setBusinessId] = useState<number | null>(null);
+  useEffect(() => {
+    pmApi.businesses().then(({ data }) => setBusinesses(data.businesses)).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (fromNote) setBusinessId(businesses.find((business) => sameName(business.name, fromNote.business))?.id ?? null);
+  }, [businesses, fromNote?.key]);
   const applied = useRef('');
   useEffect(() => {
     if (!incoming || loading || applied.current === incoming.key) return;
@@ -207,10 +213,6 @@ export default function RequestsIdeasPanel() {
     });
     setProjectMatchMode(match ? 'manual' : 'auto');
     setBusinessId(null);
-    pmApi.businesses().then(({ data }) => {
-      setBusinesses(data.businesses);
-      setBusinessId(data.businesses.find((b) => sameName(b.name, incoming.business))?.id ?? null);
-    }).catch(() => undefined);
     setFromNote(incoming); setFormOpen(true);
     revealPrefill('intake-form');
   }, [incoming?.key, loading]);

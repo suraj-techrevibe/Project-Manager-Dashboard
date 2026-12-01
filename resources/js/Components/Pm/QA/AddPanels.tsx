@@ -9,7 +9,7 @@ const FREQUENCIES = ['Daily', 'Weekly', 'Manual'];
 const Field = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) =>
   <label className="block"><span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>{children}{hint && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}</label>;
 
-/** Business picker: Taskmandu projects first, then businesses added here, or a custom name. */
+/** Business picker: Taskmandu projects only; Other business… remains for legacy values. */
 const businessGroups = (_businesses: string[], projects: Project[]) => [
   { label: 'Taskmandu projects', options: [...new Set(projects.map((project) => project.name).filter(Boolean))].sort((a, b) => a.localeCompare(b)) },
 ];
