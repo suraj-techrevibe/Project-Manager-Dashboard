@@ -6,6 +6,7 @@ import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Project, WeeklyPlan, WeeklyPlanInput, WeeklyPlanTicket, WeeklyPlanTicketInput, WorkloadRow } from '../../types/pm';
 import { EmptyState, btnPrimary, btnSecondary } from './ui/kit';
 import { visitPm } from '../../lib/pmNav';
+import ProjectPlanningWorkspace from './ProjectPlanningWorkspace';
 
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
@@ -43,6 +44,8 @@ function blankTicket(dueDate: string): WeeklyPlanTicketInput {
     estimate_hours: null,
     due_date: dueDate,
     release_now: true,
+    project_plan_id: null,
+    project_work_item_uid: null,
   };
 }
 
@@ -59,6 +62,8 @@ function editableTickets(tickets: WeeklyPlanTicket[]): WeeklyPlanTicketInput[] {
     estimate_hours: ticket.estimate_hours,
     due_date: ticket.due_date,
     release_now: ticket.release_now,
+    project_plan_id: ticket.project_plan_id ?? null,
+    project_work_item_uid: ticket.project_work_item_uid ?? null,
   }));
 }
 
@@ -471,6 +476,22 @@ export default function WeeklyAssignmentPlanner() {
       <p className="mt-2 text-xs text-slate-500">One plan per week, Sunday to Friday (Nepal time). Nothing is created in Taskmandu until the plan is approved. {selected && <b className="text-slate-700">Status: {statusLabel(selected.status)}.</b>}</p>
     </section>
 
+    {ctx && <ProjectPlanningWorkspace
+      projects={projects}
+      employees={employees}
+      editableWeek={editable}
+      onAddToWeek={(item, planId, businessProjectId, businessProjectName, assigneeEmployeeId) => {
+        if (!editable || !assigneeEmployeeId) return;
+        const uid = `weekly-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        setTickets(current => [...current, {
+          ...blankTicket(weekEnd), uid, title: item.title, description: item.notes ?? '',
+          project_id: businessProjectId, project_name: businessProjectName, project_confirmed: true,
+          assignee_employee_id: assigneeEmployeeId, priority: 'Medium', estimate_hours: item.estimate_hours,
+          project_plan_id: planId, project_work_item_uid: item.uid,
+        }]);
+        setNotice(`Added "${item.title}" to this week's assignments. Save the weekly plan to keep it.`);
+      }}
+    />}
     {selected && !['draft'].includes(selected.status) && <section id="weekly-plan-approval" className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">{selected.status === 'submitted_for_approval' ? 'Waiting for your approval' : selected.status === 'changes_requested' ? 'Changes requested' : 'Release status'}</h2>

@@ -13,6 +13,7 @@ use App\Http\Controllers\PmAutomationController;
 use App\Http\Controllers\PmDraftController;
 use App\Http\Controllers\PmMeetingTicketController;
 use App\Http\Controllers\PmWeeklyPlanController;
+use App\Http\Controllers\PmProjectPlanController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\PmQaController;
@@ -44,6 +45,13 @@ Route::middleware('auth')->prefix('pm')->name('pm.')->group(function () {
 
 // JSON API used by those pages.
 Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->group(function () {
+    Route::get('project-plans', [PmProjectPlanController::class, 'index'])->name('project-plans.index');
+    Route::post('project-plans', [PmProjectPlanController::class, 'store'])->name('project-plans.store');
+    Route::patch('project-plans/{plan}', [PmProjectPlanController::class, 'update'])->name('project-plans.update');
+    Route::post('project-plans/{plan}/submit', [PmProjectPlanController::class, 'submit'])->name('project-plans.submit');
+    Route::post('project-plans/{plan}/approve', [PmProjectPlanController::class, 'approve'])->name('project-plans.approve');
+    Route::post('project-plans/{plan}/request-changes', [PmProjectPlanController::class, 'requestChanges'])->name('project-plans.request-changes');
+    Route::delete('project-plans/{plan}', [PmProjectPlanController::class, 'destroy'])->name('project-plans.destroy');
     Route::get('weekly-plans', [PmWeeklyPlanController::class, 'index'])->name('weekly-plans.index');
     Route::post('weekly-plans', [PmWeeklyPlanController::class, 'store'])->name('weekly-plans.store');
     Route::get('weekly-plans/{plan}', [PmWeeklyPlanController::class, 'show'])->name('weekly-plans.show');
