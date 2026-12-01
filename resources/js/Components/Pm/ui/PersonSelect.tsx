@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useEmployees } from '../Projects/ui';
 
 type PersonSelectProps = {
@@ -42,6 +42,9 @@ export default function PersonSelect({
   }, [extra, staff]);
   const known = [...staff, ...otherNames].some((name) => name === value);
   const [typing, setTyping] = useState(Boolean(value && !known));
+  useEffect(() => {
+    if (value && known) setTyping(false);
+  }, [value, known]);
 
   if (typing) {
     return (
@@ -75,7 +78,7 @@ export default function PersonSelect({
       value={known ? value : ''}
       required={required}
       onChange={(event) => {
-        if (event.target.value === '__someone_else__') setTyping(true);
+        if (event.target.value === '__someone_else__') { onChange(''); setTyping(true); }
         else onChange(event.target.value);
       }}
     >

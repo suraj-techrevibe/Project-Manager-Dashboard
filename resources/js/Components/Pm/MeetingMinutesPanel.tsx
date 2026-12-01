@@ -374,7 +374,6 @@ function MinutesDetail({
   const [copied, setCopied] = useState(false);
   const [newTask, setNewTask] = useState('');
   const [newOwner, setNewOwner] = useState('');
-  const { employees } = useEmployees();
   const topics = topicsFor(minute);
   const carried = previous ? previous.action_items.filter((a) => !a.done) : [];
   const ownerOptions = Array.from(new Set([...minute.attendees, ...minute.action_items.map((a) => a.owner).filter(Boolean)])) as string[];
@@ -460,7 +459,7 @@ function MinutesDetail({
             className="flex flex-wrap gap-2 bg-slate-50 p-2.5"
           >
             <input value={newTask} onChange={(e) => setNewTask(e.target.value)} maxLength={300} aria-label="New action item" placeholder="Add an action item…" className="min-h-[44px] min-w-0 flex-1 basis-56 rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-            <PersonSelect value={newOwner} onChange={setNewOwner} extra={[...ownerOptions, ...employees.map((employee) => employee.name)]} placeholder="Unassigned" ariaLabel="Owner" className="min-h-[44px] min-w-40 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-700" />
+            <PersonSelect value={newOwner} onChange={setNewOwner} extra={ownerOptions} placeholder="Unassigned" ariaLabel="Owner" className="min-h-[44px] min-w-40 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-700" />
             <button type="submit" disabled={!newTask.trim()} className="min-h-[44px] rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Add</button>
           </form>
         </div>
