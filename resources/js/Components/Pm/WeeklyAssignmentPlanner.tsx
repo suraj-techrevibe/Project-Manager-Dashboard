@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import PrefillBanner from './PrefillBanner';
+import { cancelPrefill, completePrefill, revealPrefill, sameName, usePrefill, type Prefill } from '../../lib/pmPrefill';
 import { pmApi } from '../../lib/pmApi';
 import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Project, WeeklyPlan, WeeklyPlanInput, WeeklyPlanTicket, WeeklyPlanTicketInput, WorkloadRow } from '../../types/pm';
@@ -143,7 +145,7 @@ export default function WeeklyAssignmentPlanner() {
         setProjects(projectResponse.data.projects);
         const current = planResponse.data.plans.find((plan) => plan.week_start === initialWeek.start);
         if (current) {
-          pmApi.weeklyPlan(current.id).then(({ data }) => { if (alive) applyPlan(data.plan); }).catch((e) => { if (alive) setError(errorText(e, 'Could not load the weekly plan.')); });
+          return pmApi.weeklyPlan(current.id).then(({ data }) => { if (alive) applyPlan(data.plan); }).catch((e) => { if (alive) setError(errorText(e, 'Could not load the weekly plan.')); });
         } else {
           setSelected(null);
           setTitle(`Weekly assignments · ${initialWeek.start}`);
@@ -268,6 +270,58 @@ export default function WeeklyAssignmentPlanner() {
     return null;
   }
 
+  // "Send to…" from My Action List: add the note as an assignment in an editable week. Saved only when you press Save.
+  const incoming = usePrefill(['weekly']);
+  const [fromNote, setFromNote] = useState<{ note: Prefill; uid: string; hint: string } | null>(null);
+  const applied = useRef('');
+
+  async function addFromNote(note: Prefill) {
+    let base = tickets;
+    let start = weekStart;
+    let end = weekEnd;
+    if (!editable) {
+      // The open week is locked: use the first week that is still a draft or has no plan yet.
+      const cursor = new Date(`${defaultWeek().start}T00:00:00Z`);
+      let existing: WeeklyPlan | undefined;
+      for (;;) {
+        start = dateValue(cursor);
+        existing = plans.find((plan) => plan.week_start === start);
+        if (!existing || ['draft', 'changes_requested'].includes(existing.status)) break;
+        cursor.setUTCDate(cursor.getUTCDate() + 7);
+      }
+      if (existing) {
+        const { data } = await pmApi.weeklyPlan(existing.id);
+        applyPlan(data.plan);
+        base = editableTickets(data.plan.tickets); end = data.plan.week_end;
+      } else {
+        cursor.setUTCDate(cursor.getUTCDate() + 5);
+        end = dateValue(cursor);
+        setSelected(null); setTitle(`Weekly assignments · ${start}`); setWeekStart(start); setWeekEnd(end); setNotes(''); setApprovalNotes('');
+        base = [];
+      }
+    }
+    const inWeek = note.due >= start && note.due <= end;
+    const project = projects.find((p) => sameName(p.name, note.project)) ?? projects.find((p) => sameName(p.name, note.business));
+    const ticket: WeeklyPlanTicketInput = {
+      ...blankTicket(inWeek ? note.due : end), title: note.title, description: note.details === note.title ? '' : note.details,
+      priority: note.priority, project_id: project?._id ?? null, project_name: project?.name ?? null, project_confirmed: Boolean(project),
+    };
+    setTickets([...base.filter((t) => t.title.trim() || t.description.trim()), ticket]);
+    setError(null); setNotice(null);
+    setFromNote({ note, uid: ticket.uid, hint: `Choose an assignee.${note.due && !inWeek ? ` Your due date ${note.due} is outside this week, so it is set to ${end}.` : ''}` });
+    revealPrefill(`weekly-ticket-${ticket.uid}`);
+  }
+
+  useEffect(() => {
+    if (!incoming || loading || applied.current === incoming.key) return;
+    applied.current = incoming.key;
+    addFromNote(incoming).catch((e) => setError(errorText(e, 'Could not open a weekly plan for this note.')));
+  }, [incoming?.key, loading]);
+  // Assignment removed, or another plan opened, before saving: drop the hand-over.
+  useEffect(() => {
+    if (fromNote && !tickets.some((t) => t.uid === fromNote.uid)) { cancelPrefill(fromNote.note); setFromNote(null); }
+  }, [tickets, fromNote]);
+
   async function persist(): Promise<WeeklyPlan | null> {
     const validation = validateDraft();
     if (validation) { setError(validation); return null; }
@@ -279,6 +333,9 @@ export default function WeeklyAssignmentPlanner() {
       const response = selected
         ? await pmApi.updateWeeklyPlan(selected.id, data)
         : await pmApi.createWeeklyPlan(data);
+      if (fromNote && data.tickets.some((t) => t.uid === fromNote.uid)) {
+        void completePrefill(fromNote.note, data.tickets.find((t) => t.uid === fromNote.uid)!.title); setFromNote(null);
+      }
       applyPlan(response.data.plan);
       await loadPlans(response.data.plan.id);
       setNotice('Weekly assignment draft saved.');
@@ -465,11 +522,13 @@ export default function WeeklyAssignmentPlanner() {
           </div>
         </details>
 
+        {fromNote && <div className="mt-3"><PrefillBanner action="Save draft" extra={fromNote.hint} /></div>}
+
         <div className="mt-3 space-y-3">
           {tickets.map((ticket, index) => {
             const saved = selected?.tickets[index];
             const state = saved?.push_state;
-            return <article key={ticket.uid} className="rounded-lg border border-slate-200 p-3">
+            return <article key={ticket.uid} id={`weekly-ticket-${ticket.uid}`} className={`rounded-lg border p-3 ${fromNote?.uid === ticket.uid ? 'border-sky-400 ring-2 ring-sky-100' : 'border-slate-200'}`}>
               <div className="flex flex-wrap items-start gap-x-2 gap-y-2 sm:flex-nowrap">
                 <span className="order-1 mt-0 w-5 shrink-0 text-xs font-semibold text-slate-400 sm:mt-2">{index + 1}</span>
                 <div className="order-3 min-w-0 basis-full space-y-2 sm:order-2 sm:basis-auto sm:flex-1">

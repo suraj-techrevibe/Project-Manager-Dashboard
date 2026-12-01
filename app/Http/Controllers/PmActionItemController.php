@@ -3,17 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\PmActionItem;
-use App\Models\PmBusiness;
-use App\Models\PmIntake;
-use App\Models\PmOperationGoal;
-use App\Models\PmQaIssue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class PmActionItemController extends Controller
 {
-    /** Where "Send to…" can go. 'request' and 'idea' create a real record; the rest are hand-offs the client opens. */
+    /** Where "Send to…" can go. Each opens that destination's create form, filled from the note. */
     public const TARGETS = [
         'task' => 'Taskmandu task', 'goal' => 'Operations goal', 'request' => 'Operations request', 'idea' => 'Operations idea',
         'minutes' => 'Meeting minutes action', 'brief' => 'Brief to tickets', 'qa' => 'QA item', 'weekly' => 'Weekly plan',
@@ -158,50 +154,20 @@ class PmActionItemController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    private function businessIdFor(?string $name): ?int
-    {
-        return filled($name) ? PmBusiness::whereRaw('lower(name) = ?', [mb_strtolower(trim($name))])->value('id') : null;
-    }
-
     /**
-     * "Send to…": creates the record straight away for Operations request / idea / goal and QA item.
-     * 'task' is created in Taskmandu by the browser first (it needs a project), then recorded here with `ref`.
-     * Other targets are hand-offs the browser opens. Every send is kept on the note and in its history.
+     * "Send to…": tags the note as sent. Called only after you press Create on the destination's own form
+     * (or after the Taskmandu task form), so this never creates a record itself. `ref` names what was created.
      */
     public function send(Request $request, PmActionItem $item): JsonResponse
     {
         abort_unless($item->user_id === $request->user()->id, 404);
         $data = $request->validate(['target' => ['required', Rule::in(array_keys(self::TARGETS))], 'ref' => 'nullable|string|max:200']);
         $target = $data['target'];
-        $uid = $request->user()->id;
-        $created = null;
-        $text = $item->original_text ?? $item->notes;
-        $businessId = $this->businessIdFor($item->business);
-
-        if (in_array($target, ['request', 'idea'], true)) {
-            $created = PmIntake::create([
-                'kind' => $target, 'business_id' => $businessId, 'title' => mb_substr($item->title, 0, 200), 'description' => $text,
-                'status' => $target === 'request' ? 'received' : 'captured', 'source_type' => 'self', 'priority' => strtolower($item->priority),
-                'requested_due_at' => $item->due_date?->toDateString(), 'created_by' => $uid, 'updated_by' => $uid,
-            ])->id;
-        } elseif ($target === 'goal') {
-            $created = PmOperationGoal::create([
-                'business_id' => $businessId, 'title' => mb_substr($item->title, 0, 200), 'description' => $text, 'goal_type' => 'other',
-                'target_date' => $item->due_date?->toDateString(), 'priority' => strtolower($item->priority), 'status' => 'active',
-                'source_notes' => 'Created from My Action List', 'created_by' => $uid, 'updated_by' => $uid,
-            ])->id;
-        } elseif ($target === 'qa') {
-            $created = PmQaIssue::create([
-                'created_by' => $uid, 'record_type' => 'Ad-hoc', 'business' => $item->business, 'project_name' => $item->project_name,
-                'title' => mb_substr($item->title, 0, 200), 'description' => $text,
-                'severity' => $item->priority === 'High' ? 'High' : ($item->priority === 'Low' ? 'Low' : 'Medium'), 'status' => 'Reported',
-            ])->id;
-        }
 
         $label = self::TARGETS[$target] . (filled($data['ref'] ?? null) ? ': ' . $data['ref'] : '');
-        $item->events()->create(['user_id' => $uid, 'type' => 'sent', 'body' => 'Sent to ' . $label]);
+        $item->events()->create(['user_id' => $request->user()->id, 'type' => 'sent', 'body' => 'Sent to ' . $label]);
         $item->update(['sent_to' => $target, 'sent_at' => now(), 'organised_at' => $item->organised_at ?? now()]);
-        return response()->json(['item' => $item->fresh(), 'created_id' => $created]);
+        return response()->json(['item' => $item->fresh()]);
     }
 
     public function destroy(Request $request, PmActionItem $item): JsonResponse

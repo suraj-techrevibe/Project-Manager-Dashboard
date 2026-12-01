@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import PrefillBanner from './PrefillBanner';
+import { cancelPrefill, completePrefill, revealPrefill, sameName, usePrefill, type Prefill } from '../../lib/pmPrefill';
 import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import { SortSelect, compareDates, type SortOption } from './ui/kit';
 import type {
+  PmBusiness,
   PmIntake,
   PmIntakeInput,
   PmIntakeKind,
@@ -184,6 +187,35 @@ export default function RequestsIdeasPanel() {
     }
   }, []);
 
+  // "Send to…" from My Action List: open the new request / idea form, filled in.
+  const incoming = usePrefill(['request', 'idea']);
+  const [fromNote, setFromNote] = useState<Prefill | null>(null);
+  const [businesses, setBusinesses] = useState<PmBusiness[]>([]);
+  const [businessId, setBusinessId] = useState<number | null>(null);
+  const applied = useRef('');
+  useEffect(() => {
+    if (!incoming || loading || applied.current === incoming.key) return;
+    applied.current = incoming.key;
+    const match = projects.find((p) => sameName(p.name, incoming.project)) ?? projects.find((p) => sameName(p.name, incoming.business))
+      ?? detectTaskmanduProject(incoming.title, incoming.details, projects);
+    setSection(incoming.target === 'idea' ? 'ideas' : 'requests');
+    setEditingIntakeId(null); setError(null); setNotice(null);
+    setForm({
+      ...blankForm(), title: incoming.title.slice(0, 200), description: incoming.details, source_type: 'self',
+      priority: incoming.priority.toLowerCase() as IntakeForm['priority'], requested_due_at: incoming.due,
+      linked_project_id: match?._id ?? null, linked_project_name: match?.name ?? null,
+    });
+    setProjectMatchMode(match ? 'manual' : 'auto');
+    setBusinessId(null);
+    pmApi.businesses().then(({ data }) => {
+      setBusinesses(data.businesses);
+      setBusinessId(data.businesses.find((b) => sameName(b.name, incoming.business))?.id ?? null);
+    }).catch(() => undefined);
+    setFromNote(incoming); setFormOpen(true);
+    revealPrefill('intake-form');
+  }, [incoming?.key, loading]);
+  function dropNote() { if (fromNote) cancelPrefill(fromNote); setFromNote(null); }
+
   const currentKind: PmIntakeKind = section === 'ideas' ? 'idea' : 'request';
   const visibleIntakes = useMemo(
     () => intakes.filter((item) => item.kind === currentKind),
@@ -249,6 +281,7 @@ export default function RequestsIdeasPanel() {
   }
 
   function startNewIntake(kind: PmIntakeKind) {
+    dropNote();
     setSection(kind === 'request' ? 'requests' : 'ideas');
     setEditingIntakeId(null);
     setForm(blankForm());
@@ -259,6 +292,7 @@ export default function RequestsIdeasPanel() {
   }
 
   function startEditIntake(item: PmIntake) {
+    dropNote();
     setSection(item.kind === 'request' ? 'requests' : 'ideas');
     setEditingIntakeId(item.id);
     setForm({ title: item.title, linked_project_id: item.linked_project_id, linked_project_name: item.linked_project_name, description: item.description ?? '', source_type: item.source_type, source_name: item.source_name ?? '', priority: item.priority, requested_due_at: item.requested_due_at ?? '' });
@@ -269,6 +303,7 @@ export default function RequestsIdeasPanel() {
   }
 
   function closeForm() {
+    dropNote();
     setFormOpen(false);
     setEditingIntakeId(null);
     setForm(blankForm());
@@ -291,8 +326,9 @@ export default function RequestsIdeasPanel() {
         setIntakes((items) => items.map((item) => item.id === id ? data.intake : item));
         setNotice(`${currentKind === 'request' ? 'Request' : 'Idea'} updated.`);
       } else {
-        const payload: PmIntakeInput = { kind: currentKind, ...fields };
+        const payload: PmIntakeInput = { kind: currentKind, ...fields, ...(fromNote ? { business_id: businessId } : {}) };
         const { data } = await pmApi.createIntake(payload);
+        if (fromNote) { void completePrefill(fromNote, data.intake.title); setFromNote(null); }
         setIntakes((items) => [data.intake, ...items]);
         setNotice(currentKind === 'request'
           ? `Request saved${data.intake.linked_project_name ? ` and matched to ${data.intake.linked_project_name}` : ''}. Approve it to plan and assign Taskmandu tasks.`
@@ -427,7 +463,15 @@ export default function RequestsIdeasPanel() {
           </div>
 
           {formOpen && (
-            <form onSubmit={saveIntake} className="mt-4 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
+            <form id="intake-form" onSubmit={saveIntake} className="mt-4 grid gap-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
+              {fromNote && <PrefillBanner action="Create record" />}
+              {fromNote && <label className="block text-sm font-medium text-slate-700">
+                Business
+                <select value={businessId ?? ''} onChange={(e) => setBusinessId(e.target.value ? Number(e.target.value) : null)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="">No business selected</option>
+                  {businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>}
               <div className="grid gap-3 md:grid-cols-2">
                 <label className="block text-sm font-medium text-slate-700">
                   Title *

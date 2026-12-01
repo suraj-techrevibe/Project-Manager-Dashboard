@@ -46,6 +46,9 @@ class PmQaCenterController extends Controller
             'assignee' => 'nullable|string|max:160',
             'checks' => 'nullable|array|max:'.QaCenterService::MAX_CHECKS,
             'checks.*' => 'nullable|string|max:300',
+            'description' => 'nullable|string|max:5000',
+            'severity' => ['nullable', Rule::in(['Low', 'Medium', 'High', 'Critical'])],
+            'project_name' => 'nullable|string|max:200',
         ]);
 
         $issue = $this->qa->create($request->user(), $data);

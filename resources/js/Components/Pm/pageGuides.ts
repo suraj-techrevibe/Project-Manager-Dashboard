@@ -145,7 +145,7 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
       'Organise: opens a form for Type, Business, Project, Priority, Due date, Follow up date and Waiting for. Fill only what you know.',
       'Filters use those fields. A due date puts it in Today, Overdue or Upcoming. Waiting for puts it in Waiting. A note with no fields stays in Inbox and No date, and search still finds it.',
       'Star (☆) anything you must not forget. Starred items always rise to the top.',
-      'Send to… creates the record for you straight away: Operations request, idea or goal, or a QA item, filled from your note. "Taskmandu task" shows a small form (project, assignee, due date) and creates a real ticket. Meeting minutes, Brief and Weekly plan open that tab with your note copied.',
+      'Send to… opens the create form for that place, filled from your note: Operations request, idea or goal, QA item, Meeting minutes, Brief to tickets or Weekly plan. Check it, then press its Create / Save / Push button. Nothing is saved before that, and the note is tagged as sent only after. "Taskmandu task" shows a small form (project, assignee, due date) under the note.',
       'To work in your own order: More filters → Sort: my order, then drag the ⠿ handle. Work from number 1 downwards.',
       'After chasing someone, press Followed up and set the next follow-up date. This never closes the item.',
       'Mark an item Done yourself when it is resolved. Nothing completes automatically.',

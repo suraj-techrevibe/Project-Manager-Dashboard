@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import PrefillBanner from './PrefillBanner';
+import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } from '../../lib/pmPrefill';
 import TaskmanduActivityMinutes from './TaskmanduActivityMinutes';
 import MeetingMinutesDocument from './MeetingMinutesDocument';
 import { pmApi } from '../../lib/pmApi';
@@ -9,7 +11,7 @@ import type { ActionItem, MeetingMinutesFull, MeetingMinutesSummary, MeetingWork
 import { ErrorNote, Field, err, ghostBtn, inputCls, primaryBtn, dangerBtn, formatTimestamp, useEmployees } from './Projects/ui';
 import { visitPm } from '../../lib/pmNav';
 
-type Target = { minute: MeetingMinutesFull | null; copy: boolean; paste?: boolean };
+type Target = { minute: MeetingMinutesFull | null; copy: boolean; paste?: boolean; note?: Prefill };
 
 /** Same name = same project: ignore case and extra spaces, nothing fuzzier (so "new project" never lands on "New Project Alpha"). */
 const normName = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
@@ -42,6 +44,16 @@ export default function StructuredMeetingMinutesPanel() {
   }
   useEffect(() => { load(); }, []);
 
+  // "Send to…" from My Action List: open a new meeting with the note already added as a follow-up.
+  const incoming = usePrefill(['minutes']);
+  const applied = useRef('');
+  useEffect(() => {
+    if (!incoming || applied.current === incoming.key) return;
+    applied.current = incoming.key;
+    setActivityBuilderOpen(false); setEditing({ minute: null, copy: false, note: incoming });
+  }, [incoming?.key]);
+  function closeWizard() { if (editing?.note) cancelPrefill(editing.note); setEditing(null); }
+
   async function open(id: number) {
     if (openId === id) { setOpenId(null); setExpanded(null); return; }
     setOpenId(id); setExpanded(null);
@@ -63,7 +75,7 @@ export default function StructuredMeetingMinutesPanel() {
   const visible = useMemo(() => { const q = query.trim().toLowerCase(); return minutes.filter(m => !q || m.title.toLowerCase().includes(q) || m.attendees.some(a => a.toLowerCase().includes(q))); }, [minutes, query]);
 
   if (activityBuilderOpen) return <TaskmanduActivityMinutes onCancel={() => setActivityBuilderOpen(false)} onSaved={(m) => { setActivityBuilderOpen(false); saved(m); void load(); }} lastMeetingDate={[...minutes.map(m => m.meeting_date)].sort().pop() ?? null} />;
-  if (editing) return <WorkItemWizard initial={editing.minute} copy={editing.copy} startPaste={!!editing.paste} onCancel={() => setEditing(null)} onSaved={saved} />;
+  if (editing) return <WorkItemWizard key={editing.note?.key ?? 'meeting'} initial={editing.minute} copy={editing.copy} startPaste={!!editing.paste} note={editing.note} onCancel={closeWizard} onSaved={(m) => { if (editing.note) void completePrefill(editing.note, m.title); saved(m); }} />;
 
   return <div className="flex flex-col gap-4">
     <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-medium text-slate-700">Meeting minutes</h3><p className="text-xs text-slate-400">Agenda, discussion and follow-ups. Add Tasks only for things that should become a Taskmandu ticket.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setActivityBuilderOpen(true)} className={ghostBtn}>Build from Taskmandu activity</button><button onClick={() => setEditing({ minute: null, copy: false, paste: true })} className={ghostBtn} title="Paste your meeting notes and fill the form automatically">Paste notes</button><button onClick={() => setEditing({ minute: null, copy: false })} className={primaryBtn}>New meeting</button></div></div>
@@ -108,12 +120,12 @@ function MinuteDetail({ minute, onEdit, onDuplicate, onDelete, onChanged }: { mi
   </div>;
 }
 
-function WorkItemWizard({ initial, copy, startPaste = false, onCancel, onSaved }: { initial: MeetingMinutesFull | null; copy: boolean; startPaste?: boolean; onCancel: () => void; onSaved: (m: MeetingMinutesFull) => void }) {
+function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onSaved }: { initial: MeetingMinutesFull | null; copy: boolean; startPaste?: boolean; note?: Prefill; onCancel: () => void; onSaved: (m: MeetingMinutesFull) => void }) {
   const isEdit = !!initial && !copy; const { employees } = useEmployees(); const [projects, setProjects] = useState<Project[]>([]);
   const [title, setTitle] = useState(copy ? '' : initial?.title ?? ''); const [date, setDate] = useState(copy || !initial ? localISO(new Date()) : initial.meeting_date); const [attendees, setAttendees] = useState<string[]>(copy ? [] : initial?.attendees ?? []);
   // Agenda + discussion live together: one topic = one agenda line and what was said about it.
-  const [topics, setTopics] = useState<MinutesTopic[]>(() => { const t = initial && !copy ? topicsFor(initial) : []; return t.length ? t : [blankTopic()]; });
-  const [followUps, setFollowUps] = useState<ActionItem[]>(() => (initial && !copy ? (initial.action_items ?? []).map(normalizeFollowUp) : []));
+  const [topics, setTopics] = useState<MinutesTopic[]>(() => { const t = initial && !copy ? topicsFor(initial) : []; if (t.length) return t; return note && note.details && note.details !== note.title ? [{ ...blankTopic(note.title), notes: note.details }] : [blankTopic()]; });
+  const [followUps, setFollowUps] = useState<ActionItem[]>(() => (initial && !copy ? (initial.action_items ?? []).map(normalizeFollowUp) : note ? [{ ...blankFollowUp(), task: note.title, due_date: note.due || null }] : []));
   // Tasks are optional: only what should become a Taskmandu ticket.
   const [workItems, setWorkItems] = useState<MeetingWorkItem[]>(initial && !copy && initial.work_items?.length ? initial.work_items.map(normalizeWork) : []);
   const [status, setStatus] = useState<MinutesStatus>(copy ? 'draft' : initial?.status ?? 'draft'); const [error, setError] = useState<string | null>(null); const [saving, setSaving] = useState(false); const [attendeeSearch, setAttendeeSearch] = useState('');
@@ -146,6 +158,12 @@ function WorkItemWizard({ initial, copy, startPaste = false, onCancel, onSaved }
     setPasteNotes([...result.notes, ...(employees.length ? [] : ['The team list had not loaded, so owners were left blank — pick them below.'])]);
     setShowWarn(result.workItems.length > 0); setPasteError(null); setPasting(false); setStep(1); setError(null);
   }
+
+  // The team list loads after the form: fill the follow-up owner from "waiting for" once it is there.
+  useEffect(() => {
+    const owner = note?.waitingFor ? employees.find(e => sameName(e.name, note.waitingFor))?.name : undefined;
+    if (owner) setFollowUps(fs => fs.map(a => a.task === note!.title && !a.owner ? { ...a, owner } : a));
+  }, [employees.length]);
 
   /* Agenda & discussion */
   const updateTopic = (i: number, patch: Partial<MinutesTopic>) => setTopics(ts => ts.map((t, j) => j === i ? { ...t, ...patch } : t));
@@ -298,6 +316,7 @@ function WorkItemWizard({ initial, copy, startPaste = false, onCancel, onSaved }
       <ErrorNote message={pasteError} />
       <div className="flex flex-wrap justify-end gap-2"><button onClick={() => setPasting(false)} className={ghostBtn}>Start from blank instead</button><button onClick={parsePaste} disabled={!pasteText.trim()} className={`${primaryBtn} disabled:opacity-50`}>Parse and fill the form</button></div>
     </div>}
+    {note && <PrefillBanner action="Save draft or Save as final" extra="Your note is under Follow-ups. Add a meeting title first." />}
     {!pasting && !isEdit && <button onClick={() => setPasting(true)} className="self-start text-xs font-medium text-indigo-600 hover:text-indigo-800">Paste notes to fill this form →</button>}
     {!pasting && pasteNotes.length > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{pasteNotes.map(n => <div key={n}>• {n}</div>)}</div>}
     {!pasting && <div className="flex flex-wrap gap-1.5">{STEPS.map((label, i) => <button key={label} onClick={() => setStep(i)} className={`rounded-full px-3 py-1 text-xs ${i === step ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{i + 1}. {label}</button>)}</div>}

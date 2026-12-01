@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import PrefillBanner from './PrefillBanner';
+import { cancelPrefill, completePrefill, revealPrefill, sameName, usePrefill, type Prefill } from '../../lib/pmPrefill';
 import { pmApi } from '../../lib/pmApi';
 import { MAX_TICKETS, autoAssign, blankTicket, findExisting, keywordQuestions, questionsEmail, sameTitle, type EditableTicket } from '../../lib/briefHeuristics';
 import { localISO, parseMeetingNotes } from '../../lib/meetingNotes';
@@ -75,6 +77,31 @@ export default function BriefDrafter() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx, projectsLoaded]);
 
+  // "Send to…" from My Action List: add the note as one editable ticket. Nothing is pushed until you press Push.
+  const incoming = usePrefill(['brief']);
+  const [fromNote, setFromNote] = useState<{ note: Prefill; uid: string } | null>(null);
+  const applied = useRef('');
+  useEffect(() => {
+    if (!incoming || !projectsLoaded || (!ctx && !ctxError) || applied.current === incoming.key) return;
+    applied.current = incoming.key;
+    if (tickets.some((t) => t.state !== 'pushed') && !window.confirm('Replace the tickets you have not pushed yet with this note?')) { cancelPrefill(incoming); return; }
+    const project = projects.find((p) => sameName(p.name, incoming.project)) ?? projects.find((p) => sameName(p.name, incoming.business));
+    const ticket = blankTicket({
+      title: incoming.title, description: incoming.details === incoming.title ? '' : incoming.details, priority: incoming.priority,
+      dueDate: incoming.due >= localISO(new Date()) ? incoming.due : '',
+      projectId: project?._id ?? '', projectName: project?.name ?? '', projectConfirmed: Boolean(project),
+    });
+    setActiveIntake(null); setMeeting(null); setNotice(null); setDraftError(null);
+    setBrief(incoming.details || incoming.title);
+    loadDrafts([ticket], null);
+    setFromNote({ note: incoming, uid: ticket.uid });
+    revealPrefill('brief-review');
+  }, [incoming?.key, ctx, ctxError, projectsLoaded]);
+  // Ticket removed or replaced before pushing: drop the hand-over.
+  useEffect(() => {
+    if (fromNote && !tickets.some((t) => t.uid === fromNote.uid)) { cancelPrefill(fromNote.note); setFromNote(null); }
+  }, [tickets, fromNote]);
+
   const employees = ctx?.employees ?? [];
   const pending = tickets.filter((t) => t.state !== 'pushed');
   const today = localISO(new Date());
@@ -142,6 +169,10 @@ export default function BriefDrafter() {
       const { data } = await pmApi.pushTickets(payload, undefined, activeIntake?.id);
       const byUid = new Map(data.results.map((r) => [list[r.index].uid, r]));
       setTickets((prev) => prev.map((t) => { const r = byUid.get(t.uid); if (!r) return t; return r.ok ? { ...t, state: 'pushed', error: undefined } : { ...t, state: 'failed', error: r.error ?? 'Failed' }; }));
+      if (fromNote && byUid.get(fromNote.uid)?.ok) {
+        const sent = list.find((t) => t.uid === fromNote.uid);
+        void completePrefill(fromNote.note, sent?.title ?? fromNote.note.title); setFromNote(null);
+      }
       const subCount = data.results.reduce((n, r) => n + (r.subtasks_created ?? 0), 0);
       setPushSummary(`${data.created} Task${data.created === 1 ? '' : 's'} pushed${subCount ? ` with ${subCount} Subtask${subCount === 1 ? '' : 's'}` : ''}${data.failed ? `; ${data.failed} failed.` : '.'}${activeIntake && data.intake_task_links ? ` Linked back to “${activeIntake.title}”.` : ''}`);
       if (activeIntake) {
@@ -184,6 +215,7 @@ export default function BriefDrafter() {
       {ctxError && <p className="mt-2 text-sm text-amber-700">{ctxError}</p>}
     </Section>
 
+    {fromNote && <PrefillBanner action="Push to Taskmandu" extra="Choose an owner first." />}
     {tickets.length ? <Section id="brief-review" title="2 · Review" count={tickets.length} subtitle={activeIntake ? 'One selected request or idea = one parent Task. Add Subtasks for the individual pieces of work.' : 'One Meeting Work Item = one parent Task. Action Items = real Subtasks.'}>
       <div className="mb-3 flex flex-wrap gap-2"><select className={inputCls} defaultValue="" onChange={(e) => assignAll(e.target.value)}><option value="">Assign all…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select><button className={btnSecondary} onClick={runAutoAssign}>Auto assign</button><button className={btnSecondary} onClick={addTicket}>Add Task</button></div>
       <div className="space-y-3">{tickets.map((t, i) => <article key={t.uid} className="rounded-xl border border-slate-200 p-3">

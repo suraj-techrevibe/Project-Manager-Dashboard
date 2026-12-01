@@ -399,7 +399,7 @@ class QaCenterService
     /**
      * Create a site check (registered site) or a client report / quick check (free-text site).
      *
-     * @param array{title:string,business?:?string,site?:?string,url?:?string,assignee?:?string,checks?:array<int,string>} $data
+     * @param array{title:string,business?:?string,site?:?string,url?:?string,assignee?:?string,checks?:array<int,string>,description?:?string,severity?:?string,project_name?:?string} $data
      */
     public function create(User $user, array $data): PmQaIssue
     {
@@ -424,10 +424,11 @@ class QaCenterService
                 'business' => $site?->business ?? ($business !== '' ? $business : null),
                 'site_app' => $site?->name ?? ($siteName !== '' ? $siteName : null),
                 'project_id' => $site?->project_id,
-                'project_name' => $site?->project_name,
+                'project_name' => $site?->project_name ?? (filled($data['project_name'] ?? null) ? trim($data['project_name']) : null),
                 'page_url' => mb_substr($url, 0, 500),
                 'title' => trim($data['title']),
-                'severity' => 'Medium',
+                'description' => filled($data['description'] ?? null) ? trim($data['description']) : null,
+                'severity' => ($data['severity'] ?? null) ?: 'Medium',
                 'status' => 'Draft',
                 'assignee' => filled($data['assignee'] ?? null) ? trim($data['assignee']) : null,
                 'qa_stage' => QaStage::QUEUE,

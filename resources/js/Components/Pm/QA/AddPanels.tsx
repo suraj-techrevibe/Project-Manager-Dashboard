@@ -70,10 +70,13 @@ export function SitePanel({ businesses, projects, sites, onSaved, onClose }: {
 }
 
 /** Add a site check (registered site) or a client report (any site). Taskmandu tasks arrive on their own. */
-export function ItemPanel({ businesses, members, staff, projects, sites, onCreated, onClose }: {
+export type ItemDraft = { title: string; business: string; url: string; description: string; severity: string; project_name: string };
+
+export function ItemPanel({ businesses, members, staff, projects, sites, onCreated, onClose, initial, banner }: {
   businesses: string[]; members: string[]; staff: string[]; projects: Project[]; sites: Site[]; onCreated: (item: QAItem) => void; onClose: () => void;
+  initial?: ItemDraft; banner?: React.ReactNode;
 }) {
-  const [draft, setDraft] = useState({ title: '', business: '', site: '', url: '', assignee: '', checks: '' });
+  const [draft, setDraft] = useState({ title: '', business: '', site: '', url: '', assignee: '', checks: '', description: '', severity: 'Medium', project_name: '', ...initial });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (patch: Partial<typeof draft>) => { setDraft(d => ({ ...d, ...patch })); setError(''); };
@@ -94,7 +97,10 @@ export function ItemPanel({ businesses, members, staff, projects, sites, onCreat
   return <section className="rounded-xl border bg-white p-4">
     <div className="mb-3 flex items-center justify-between"><h3 className={heading}>Add QA item</h3><button className="text-sm text-slate-500" onClick={onClose}>Close</button></div>
     <div className="space-y-3">
+      {banner}
       <Field label="What needs checking?"><input className={input} placeholder="e.g. Fix checkout total rounding" value={draft.title} onChange={e => set({ title: e.target.value })}/></Field>
+      <Field label="Details (optional)"><textarea className={input} rows={3} placeholder="What happened or what to look at" value={draft.description} onChange={e => set({ description: e.target.value })}/></Field>
+      <Field label="Severity"><select className={input} value={draft.severity} onChange={e => set({ severity: e.target.value })}>{['Low', 'Medium', 'High', 'Critical'].map(v => <option key={v}>{v}</option>)}</select></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Business"><Combo id="qa-item-biz" value={draft.business} groups={businessGroups(businesses, projects)} placeholder="Choose a business" customLabel="Other business…" onChange={v => set({ business: v, site: '' })}/></Field>
         <Field label="Website / app"><Combo key={draft.business} id="qa-item-site" value={draft.site} groups={[{ label: 'Registered sites and apps', options: siteOptions.map(x => x.name) }]} placeholder="Choose a site" customLabel="Another site…" onChange={v => set({ site: v })}/></Field>

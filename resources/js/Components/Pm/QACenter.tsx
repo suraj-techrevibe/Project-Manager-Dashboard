@@ -3,6 +3,8 @@ import axios from 'axios';
 import ReviewPanel from './QA/ReviewPanel';
 import SummaryTable from './QA/SummaryTable';
 import { ItemPanel, ProjectPanel, SitePanel } from './QA/AddPanels';
+import PrefillBanner from './PrefillBanner';
+import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } from '@/lib/pmPrefill';
 import { button, dateTime, errorMessage, input, primary, SOURCES, STAGES, stageClass, type Payload, type QAItem, type Source, type Stage } from './QA/types';
 
 type Panel = 'none' | 'project' | 'site' | 'item' | 'summary';
@@ -47,6 +49,27 @@ export default function QACenter() {
     return () => window.clearInterval(id);
   }, [load]);
 
+  // "Send to…" from My Action List: open the Add QA item form, filled in.
+  const incoming = usePrefill(['qa']);
+  const [fromNote, setFromNote] = useState<Prefill | null>(null);
+  const applied = useRef('');
+  useEffect(() => {
+    if (!incoming || loading || applied.current === incoming.key) return;
+    applied.current = incoming.key;
+    setFromNote(incoming); setSelectedKey(null); setPanel('item');
+  }, [incoming?.key, loading]);
+  // Closing the form (or switching to another panel) without adding drops the hand-over.
+  useEffect(() => { if (fromNote && panel !== 'item') { cancelPrefill(fromNote); setFromNote(null); } }, [panel, fromNote]);
+
+  const noteDraft = useMemo(() => {
+    if (!fromNote) return undefined;
+    const business = [...data.businesses, ...data.projects.map(p => p.name)].find(b => sameName(b, fromNote.business)) ?? fromNote.business;
+    return {
+      title: fromNote.title.slice(0, 200), business, description: fromNote.details, severity: fromNote.priority, project_name: fromNote.project,
+      url: fromNote.details.match(/https?:\/\/[^\s)]+/)?.[0] ?? '',
+    };
+  }, [fromNote, data.businesses, data.projects]);
+
   const replaceItem = (item: QAItem) => setData(d => ({ ...d, items: d.items.map(i => (i.key === item.key ? item : i)) }));
 
   const assignees = useMemo(() => [...new Set(data.items.map(i => i.assignee).filter((v): v is string => !!v))].sort(), [data.items]);
@@ -83,8 +106,9 @@ export default function QACenter() {
     : panel === 'site'
     ? <SitePanel businesses={data.businesses} projects={data.projects} sites={data.sites} onSaved={() => load(true)} onClose={() => setPanel('none')}/>
     : panel === 'item'
-      ? <ItemPanel members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} onClose={() => setPanel('none')}
-          onCreated={item => { setData(d => ({ ...d, items: [item, ...d.items] })); setSelectedKey(item.key); setPanel('none'); void load(true); }}/>
+      ? <ItemPanel key={fromNote?.key ?? 'new'} initial={noteDraft} banner={fromNote ? <PrefillBanner action="Add to queue" extra="A page URL is required." /> : null}
+          members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} onClose={() => setPanel('none')}
+          onCreated={item => { if (fromNote) { void completePrefill(fromNote, item.title); setFromNote(null); } setData(d => ({ ...d, items: [item, ...d.items] })); setSelectedKey(item.key); setPanel('none'); void load(true); }}/>
       : null;
 
   return <div ref={rootRef} className="space-y-4">
