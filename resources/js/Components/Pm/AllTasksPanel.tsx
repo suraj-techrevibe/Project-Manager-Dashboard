@@ -15,6 +15,7 @@ export interface AllTask {
   project_name: string | null;
   task_id: string | null;
   status: string;
+  review_status?: string | null;
   priority: string | null;
   due_at: string | null;
   estimated_hours: number | null;
@@ -83,7 +84,7 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
           projectName: p.name,
           taskId: t._id,
           url: null,
-          status: t.status,
+          status: t.reviewStatus === 'PENDING' && t.status === 'Completed' ? 'In Review' : t.status,
           priority: t.priority ?? null,
           due: day(t.dueDate),
           created: t.createdAt ?? null,
@@ -115,7 +116,7 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
         projectName: t.project_name,
         taskId: t.task_id,
         url: t.url,
-        status: t.status,
+        status: t.review_status === 'PENDING' && t.status === 'Completed' ? 'In Review' : t.status,
         priority: t.priority,
         due: day(t.due_at),
         created: null,
