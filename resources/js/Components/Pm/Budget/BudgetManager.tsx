@@ -5,6 +5,7 @@ import type { Project } from '../../../types/pm';
 import { btnSecondary } from '../ui/kit';
 import BudgetEditor from './BudgetEditor';
 import CostRates from './CostRates';
+import QuoteWhatIf from './QuoteWhatIf';
 import { printEstimate } from './printEstimate';
 import { budgetError, type Budgets } from './useBudgets';
 
@@ -58,6 +59,8 @@ export default function BudgetManager({ budgets, projects }: { budgets: Budgets;
         <summary className="cursor-pointer text-xs font-semibold text-slate-700">Cost rates ({data.rates.length} {data.rates.length === 1 ? 'person' : 'people'})</summary>
         <div className="mt-3"><CostRates data={data} onSaved={setData} /></div>
       </details>
+
+      <QuoteWhatIf rates={data.rates} />
 
       {budgeted.length > 0 && <div>
         <ul className="divide-y divide-slate-100 border-y border-slate-200">{budgeted.map(([id, name]) => {

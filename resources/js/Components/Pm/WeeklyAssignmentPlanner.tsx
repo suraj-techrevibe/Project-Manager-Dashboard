@@ -9,6 +9,7 @@ import { visitPm } from '../../lib/pmNav';
 import BudgetManager from './Budget/BudgetManager';
 import WeekBudget, { weekBudgetRows } from './Budget/WeekBudget';
 import { useBudgets } from './Budget/useBudgets';
+import PersonHours from './Budget/PersonHours';
 import { hourlyFor, money } from '../../lib/pmBudget';
 
 const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -609,6 +610,8 @@ export default function WeeklyAssignmentPlanner() {
       </section>
 
       <aside className="space-y-4 lg:self-start">
+        <PersonHours tickets={tickets} nameOf={(id) => employees.find((e) => e.employeeId === id)?.name ?? 'Unknown'} weeklyHours={budgets.data?.settings.weekly_hours ?? 40} />
+
         {budgets.data && <WeekBudget data={budgets.data} week={week} />}
 
         <section id="weekly-plan-summary" className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
