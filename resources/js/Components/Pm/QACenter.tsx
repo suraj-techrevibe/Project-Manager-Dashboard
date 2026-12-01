@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { markHandoffSent, useHandoff, type Handoff } from '../../lib/handoff';
 import ReviewPanel from './QA/ReviewPanel';
 import SummaryTable from './QA/SummaryTable';
 import { ItemPanel, ProjectPanel, SitePanel } from './QA/AddPanels';
@@ -13,11 +14,14 @@ const EMPTY: Payload = { items: [], sites: [], businesses: [], members: [], staf
 const stageTone: Record<Stage, string> = { Queue: 'text-blue-700', Testing: 'text-amber-700', Failed: 'text-rose-700', Passed: 'text-emerald-700' };
 
 export default function QACenter() {
+  const qaHandoff = useRef<Handoff | null>(null);
+  const [qaPrefill, setQaPrefill] = useState<{ title: string; business: string } | null>(null);
   const [data, setData] = useState<Payload>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>('none');
+  useHandoff(['qa'], (h) => { qaHandoff.current = h; setQaPrefill({ title: h.title, business: h.business ?? '' }); setPanel('item'); });
   const [search, setSearch] = useState('');
   const [business, setBusiness] = useState('');
   const [site, setSite] = useState('');
@@ -83,8 +87,8 @@ export default function QACenter() {
     : panel === 'site'
     ? <SitePanel businesses={data.businesses} projects={data.projects} sites={data.sites} onSaved={() => load(true)} onClose={() => setPanel('none')}/>
     : panel === 'item'
-      ? <ItemPanel members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} onClose={() => setPanel('none')}
-          onCreated={item => { setData(d => ({ ...d, items: [item, ...d.items] })); setSelectedKey(item.key); setPanel('none'); void load(true); }}/>
+      ? <ItemPanel key={qaPrefill?.title ?? 'new'} prefill={qaPrefill} members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} onClose={() => setPanel('none')}
+          onCreated={item => { if (qaHandoff.current) { void markHandoffSent(qaHandoff.current, item.title ?? qaHandoff.current.title); qaHandoff.current = null; } setQaPrefill(null); setData(d => ({ ...d, items: [item, ...d.items] })); setSelectedKey(item.key); setPanel('none'); void load(true); }}/>
       : null;
 
   return <div ref={rootRef} className="space-y-4">

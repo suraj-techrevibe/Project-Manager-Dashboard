@@ -93,24 +93,20 @@ class PmActionListTest extends TestCase
         $this->assertNotNull($i->fresh()->completed_at);
     }
 
-    public function test_send_to_request_creates_operations_record_and_keeps_note(): void
+    public function test_send_records_target_without_creating_anything(): void
     {
         $u = User::factory()->create();
-        $i = $this->make($u, ['title' => 'Check refund policy', 'original_text' => 'Check refund policy with boss', 'kind' => 'Note', 'organised_at' => null]);
-        $res = $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'request'])->assertOk();
-        $this->assertSame('request', $res->json('item.sent_to'));
-        $this->assertDatabaseHas('pm_intakes', ['id' => $res->json('created_id'), 'kind' => 'request', 'title' => 'Check refund policy', 'description' => 'Check refund policy with boss']);
+        $i = $this->make($u, ['title' => 'Check refund policy', 'kind' => 'Note', 'organised_at' => null]);
+        foreach (['request', 'goal', 'qa', 'brief'] as $t) {
+            $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => $t, 'ref' => 'Check refund policy'])->assertOk()->assertJsonPath('item.sent_to', $t);
+        }
+        $this->assertSame(0, PmIntake::count());
+        $this->assertSame(0, \App\Models\PmOperationGoal::count());
+        $this->assertSame(0, \App\Models\PmQaIssue::count());
         $this->assertSame(1, PmActionItem::count());
         $this->assertNotNull($i->fresh()->organised_at);
-    }
-
-    public function test_send_to_handoff_target_only_records_it(): void
-    {
-        $u = User::factory()->create();
-        $i = $this->make($u);
-        $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'brief'])->assertOk()->assertJsonPath('created_id', null);
-        $this->assertSame(0, PmIntake::count());
-        $this->assertSame('brief', $i->fresh()->sent_to);
+        $ev = $this->actingAs($u)->getJson("/pm/api/action-items/{$i->id}/events")->json('events');
+        $this->assertSame('Sent to Brief to tickets: Check refund policy', $ev[0]['body']);
     }
 
     public function test_cannot_touch_another_users_item(): void
@@ -119,18 +115,6 @@ class PmActionListTest extends TestCase
         $i = $this->make(User::factory()->create());
         $this->actingAs($u)->patchJson("/pm/api/action-items/{$i->id}", ['starred' => true])->assertNotFound();
         $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'qa'])->assertNotFound();
-    }
-
-    public function test_send_to_goal_and_qa_create_records_instantly(): void
-    {
-        $u = User::factory()->create();
-        \App\Models\PmBusiness::create(['name' => 'Techmandu', 'slug' => 'techmandu']);
-        $i = $this->make($u, ['title' => 'Review checkout', 'business' => 'techmandu', 'priority' => 'High', 'due_date' => '2026-12-10']);
-        $g = $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'goal'])->assertOk();
-        $this->assertDatabaseHas('pm_operation_goals', ['id' => $g->json('created_id'), 'title' => 'Review checkout', 'priority' => 'high']);
-        $this->assertNotNull(\App\Models\PmOperationGoal::find($g->json('created_id'))->business_id);
-        $q = $this->actingAs($u)->postJson("/pm/api/action-items/{$i->id}/send", ['target' => 'qa'])->assertOk();
-        $this->assertDatabaseHas('pm_qa_issues', ['id' => $q->json('created_id'), 'title' => 'Review checkout', 'severity' => 'High', 'status' => 'Reported']);
     }
 
     public function test_task_send_is_recorded_with_reference(): void

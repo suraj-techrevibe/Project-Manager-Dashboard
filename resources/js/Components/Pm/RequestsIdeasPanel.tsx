@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import { SortSelect, compareDates, type SortOption } from './ui/kit';
+import { markHandoffSent, useHandoff, type Handoff } from '../../lib/handoff';
 import type {
   PmIntake,
   PmIntakeInput,
@@ -158,6 +159,17 @@ export default function RequestsIdeasPanel() {
     void load();
   }, [load]);
 
+  // "Send to…" from My Action List: open this form prefilled. The note is tagged only after you save.
+  const handoffRef = useRef<Handoff | null>(null);
+  useHandoff(['request', 'idea'], (h) => {
+    handoffRef.current = h;
+    setSection(h.target === 'idea' ? 'ideas' : 'requests');
+    setEditingIntakeId(null);
+    setForm({ ...blankForm(), title: h.title.slice(0, 200), description: h.text === h.title ? '' : h.text, priority: h.priority === 'High' ? 'high' : h.priority === 'Low' ? 'low' : 'medium', requested_due_at: h.due ?? '', source_type: 'self' });
+    setProjectMatchMode('auto');
+    setFormOpen(true); setError(null); setNotice('Prefilled from your Action List note. Check the details, then save.');
+  });
+
   // Dashboard quick-capture links reopen this panel directly in the requested form.
   useEffect(() => {
     if (!formOpen || projectMatchMode !== 'auto' || !projects.length || !form.title.trim()) return;
@@ -269,6 +281,7 @@ export default function RequestsIdeasPanel() {
   }
 
   function closeForm() {
+    handoffRef.current = null;
     setFormOpen(false);
     setEditingIntakeId(null);
     setForm(blankForm());
@@ -294,6 +307,7 @@ export default function RequestsIdeasPanel() {
         const payload: PmIntakeInput = { kind: currentKind, ...fields };
         const { data } = await pmApi.createIntake(payload);
         setIntakes((items) => [data.intake, ...items]);
+        if (handoffRef.current) { void markHandoffSent(handoffRef.current, data.intake.title); handoffRef.current = null; }
         setNotice(currentKind === 'request'
           ? `Request saved${data.intake.linked_project_name ? ` and matched to ${data.intake.linked_project_name}` : ''}. Approve it to plan and assign Taskmandu tasks.`
           : `Idea saved${data.intake.linked_project_name ? ` and matched to ${data.intake.linked_project_name}` : ''}. Accept it to plan and assign Taskmandu tasks.`);

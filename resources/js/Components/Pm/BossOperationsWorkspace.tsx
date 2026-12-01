@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import RequestsIdeasPanel from './RequestsIdeasPanel';
+import { markHandoffSent, useHandoff, type Handoff } from '../../lib/handoff';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask } from '../../types/pm';
 
 type Tab = 'overview' | 'goals' | 'plans' | 'records';
@@ -118,6 +119,23 @@ export default function BossOperationsWorkspace() {
     && (!planFrom || Boolean(p.updated_at && p.updated_at.slice(0, 10) >= planFrom))
     && (!planTo || Boolean(p.updated_at && p.updated_at.slice(0, 10) <= planTo)));
 
+  // "Send to…" from My Action List.
+  const goalHandoff = useRef<Handoff | null>(null);
+  const [goalBizName, setGoalBizName] = useState<string | null>(null);
+  useHandoff(['goal'], (h) => {
+    goalHandoff.current = h; setGoalBizName(h.business);
+    setGoalEditId(null); setTab('goals'); setError('');
+    setGoalForm({ ...blankGoal(), title: h.title.slice(0, 200), description: h.text === h.title ? '' : h.text, target_date: h.due, priority: h.priority === 'High' ? 'high' : h.priority === 'Low' ? 'low' : 'medium', goal_type: 'other', source_notes: 'From My Action List' });
+    setGoalOpen(true);
+  });
+  // Requests and ideas open the older requests panel, which reads the note itself.
+  useHandoff(['request', 'idea'], () => setTab('records'), false);
+  useEffect(() => {
+    if (!goalBizName || !businesses.length) return;
+    const b = businesses.find((x) => x.name.toLowerCase() === goalBizName.toLowerCase());
+    if (b) setGoalForm((f) => (f.business_id ? f : { ...f, business_id: b.id }));
+    setGoalBizName(null);
+  }, [goalBizName, businesses]);
   function openNewGoal() { setGoalEditId(null); setGoalForm(blankGoal()); setGoalOpen(true); setError(''); }
   function openEditGoal(g: PmOperationGoal) {
     setGoalEditId(g.id); setGoalForm({ title: g.title, description: g.description ?? '', business_id: g.business_id, goal_type: g.goal_type, target_date: g.target_date, start_date: g.start_date, priority: g.priority, status: g.status, source_notes: g.source_notes ?? '' }); setGoalOpen(true);
@@ -129,6 +147,7 @@ export default function BossOperationsWorkspace() {
       const { data } = goalEditId ? await pmApi.updateOperationGoal(goalEditId, payload) : await pmApi.createOperationGoal(payload);
       setGoals((items) => goalEditId ? items.map((x) => x.id === goalEditId ? data.goal : x) : [data.goal, ...items]);
       setGoalOpen(false); setNotice('Goal saved.');
+      if (!goalEditId && goalHandoff.current) { void markHandoffSent(goalHandoff.current, payload.title); goalHandoff.current = null; }
     } catch (e) { setError((e as any)?.response?.data?.message || 'Could not save this goal. Check the required fields.'); }
     finally { setSaving(false); }
   }

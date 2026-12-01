@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import axios from 'axios';
 import type { PmPage } from '@/lib/pmNav';
 import { pmApi } from '@/lib/pmApi';
+import { pushHandoff } from '@/lib/handoff';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -168,7 +169,6 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     catch { setError('Could not load the history.'); }
   };
 
-  const HANDOFF = ['minutes', 'brief', 'weekly'];
   const sendTo = async (item: Item, target: string) => {
     if (!target) return;
     if (target === 'task') {
@@ -178,15 +178,12 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
       setTaskFor(item.id); setEditing(null); setFuId(null);
       return;
     }
-    try {
-      const { data } = await api.post(`/action-items/${item.id}/send`, { target });
-      replace(data.item);
-      if (!HANDOFF.includes(target)) { flash(`Created in ${TARGET_LABEL[target]}.`, TARGET_PAGE[target]); return; }
-      let copied = false;
-      try { await navigator.clipboard.writeText(item.original_text ?? item.title); copied = true; } catch { /* clipboard unavailable */ }
-      flash(`Opened ${TARGET_LABEL[target]}.${copied ? ' Your note is copied, paste it into the new entry.' : ''}`);
-      onNavigate?.(TARGET_PAGE[target]);
-    } catch { setError('Could not send this note.'); }
+    // Open the target tab with its own create form prefilled. The note is only tagged "sent" once you save there.
+    pushHandoff({
+      target, noteId: item.id, title: item.title, text: item.original_text ?? item.notes ?? item.title,
+      business: item.business, project: item.project_name, priority: item.priority, due: day(item.due_date), waiting: item.waiting_for,
+    });
+    onNavigate?.(TARGET_PAGE[target]);
   };
 
   const createTask = async (item: Item) => {

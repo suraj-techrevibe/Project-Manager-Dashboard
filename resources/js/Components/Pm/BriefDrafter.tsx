@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { markHandoffSent, useHandoff, type Handoff } from '../../lib/handoff';
 import { pmApi } from '../../lib/pmApi';
 import { MAX_TICKETS, autoAssign, blankTicket, findExisting, keywordQuestions, questionsEmail, sameTitle, type EditableTicket } from '../../lib/briefHeuristics';
 import { localISO, parseMeetingNotes } from '../../lib/meetingNotes';
@@ -35,6 +36,9 @@ export default function BriefDrafter() {
   const [attempted, setAttempted] = useState(false);
   const [meeting, setMeeting] = useState<{ id: number; title: string; meeting_date: string; minutes: string } | null>(null);
   const [activeIntake, setActiveIntake] = useState<PmIntake | null>(null);
+  // "Send to…" from My Action List: the note arrives in the brief box. It is tagged once tickets are pushed.
+  const handoffRef = useRef<Handoff | null>(null);
+  useHandoff(['brief'], (h) => { handoffRef.current = h; setBrief(h.text); setNotice('Prefilled from your Action List note. Edit it, then draft the tickets.'); });
 
   const loadContext = () => pmApi.briefContext().then(({ data }) => { setCtx(data); setCtxError(null); }).catch((e) => setCtxError(errorText(e, "Couldn't load employees — Taskmandu may be unreachable.")));
   useEffect(() => {
@@ -143,6 +147,7 @@ export default function BriefDrafter() {
       const byUid = new Map(data.results.map((r) => [list[r.index].uid, r]));
       setTickets((prev) => prev.map((t) => { const r = byUid.get(t.uid); if (!r) return t; return r.ok ? { ...t, state: 'pushed', error: undefined } : { ...t, state: 'failed', error: r.error ?? 'Failed' }; }));
       const subCount = data.results.reduce((n, r) => n + (r.subtasks_created ?? 0), 0);
+      if (handoffRef.current && data.created > 0) { void markHandoffSent(handoffRef.current); handoffRef.current = null; }
       setPushSummary(`${data.created} Task${data.created === 1 ? '' : 's'} pushed${subCount ? ` with ${subCount} Subtask${subCount === 1 ? '' : 's'}` : ''}${data.failed ? `; ${data.failed} failed.` : '.'}${activeIntake && data.intake_task_links ? ` Linked back to “${activeIntake.title}”.` : ''}`);
       if (activeIntake) {
         const latest = await pmApi.intakes();

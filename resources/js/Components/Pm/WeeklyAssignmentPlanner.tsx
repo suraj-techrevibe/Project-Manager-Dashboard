@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { markHandoffSent, useHandoff, type Handoff } from '../../lib/handoff';
 import { pmApi } from '../../lib/pmApi';
 import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Project, WeeklyPlan, WeeklyPlanInput, WeeklyPlanTicket, WeeklyPlanTicketInput, WorkloadRow } from '../../types/pm';
@@ -208,6 +209,16 @@ export default function WeeklyAssignmentPlanner() {
     })));
   }
 
+  // "Send to…" from My Action List: add the note as an assignment. It is tagged once the draft is saved.
+  const handoffRef = useRef<Handoff | null>(null);
+  useHandoff(['weekly'], (h) => {
+    handoffRef.current = h;
+    const due = h.due && h.due >= weekStart && h.due <= weekEnd ? h.due : weekEnd;
+    const ticket: WeeklyPlanTicketInput = { ...blankTicket(due), title: h.title.slice(0, 200), description: h.text === h.title ? '' : h.text, priority: h.priority === 'High' ? 'High' : h.priority === 'Medium' ? 'Medium' : 'Low' };
+    setTickets((cur) => (cur.length === 1 && !cur[0].title.trim() ? [ticket] : [...cur, ticket]));
+    setNotice('Added from your Action List note. Choose the project and assignee, then save the draft.');
+  });
+
   function addTicket() {
     setTickets((current) => [...current, blankTicket(weekEnd)]);
   }
@@ -282,6 +293,7 @@ export default function WeeklyAssignmentPlanner() {
       applyPlan(response.data.plan);
       await loadPlans(response.data.plan.id);
       setNotice('Weekly assignment draft saved.');
+      if (handoffRef.current) { void markHandoffSent(handoffRef.current, response.data.plan.title); handoffRef.current = null; }
       return response.data.plan;
     } catch (e) {
       setError(errorText(e, 'Could not save the weekly plan.'));

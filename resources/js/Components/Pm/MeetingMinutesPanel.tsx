@@ -19,6 +19,7 @@ import EmailModal from './EmailModal';
 import TaskmanduActivityMinutes from './TaskmanduActivityMinutes';
 import { EmptyState, PageHeader, SortSelect, btnChip, btnPrimary, compareDates, type SortOption } from './ui/kit';
 import { ActionCheck, DecisionsView, OpenActionsView, dueLabel, isOverdue, openActionRows } from './MeetingMinutesViews';
+import { markHandoffSent, useHandoff, type Handoff } from '../../lib/handoff';
 import type { ActionItem, MeetingMinutesFull, MeetingMinutesSummary, MinutesStatus, MinutesTopic, Project, MeetingWorkItem } from '../../types/pm';
 import {
   ErrorNote,
@@ -39,7 +40,7 @@ import {
  * standard layout is produced automatically. Entries can be saved as drafts and finished later.
  */
 
-type EditTarget = { minute: MeetingMinutesFull | null; copy: boolean };
+type EditTarget = { minute: MeetingMinutesFull | null; copy: boolean; handoff?: Handoff };
 
 const badge = (s: MinutesStatus) =>
   s === 'draft' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800';
@@ -63,6 +64,8 @@ export default function MeetingMinutesPanel() {
   const [sort, setSort] = useState<MinutesSort>('date-desc');
   const [activityBuilderOpen, setActivityBuilderOpen] = useState(false);
   const [tab, setTab] = useState<'meetings' | 'actions' | 'decisions'>('meetings');
+  // "Send to…" from My Action List: open a new meeting with the note as an action item.
+  useHandoff(['minutes'], (h) => setEditing({ minute: null, copy: false, handoff: h }));
 
   async function load() {
     setLoading(true);
@@ -201,8 +204,9 @@ export default function MeetingMinutesPanel() {
       <MinutesWizard
         initial={editing.minute}
         copy={editing.copy}
+        handoff={editing.handoff}
         onCancel={() => setEditing(null)}
-        onSaved={onSaved}
+        onSaved={(m) => { if (editing.handoff) void markHandoffSent(editing.handoff, m.title); onSaved(m); }}
       />
     );
   }
@@ -594,9 +598,11 @@ const STEPS = ['Basics', 'Attendees', 'Topics', 'Action items', 'Review'] as con
 function MinutesWizard({
   initial,
   copy,
+  handoff,
   onCancel,
   onSaved,
 }: {
+  handoff?: Handoff;
   initial: MeetingMinutesFull | null;
   copy: boolean;
   onCancel: () => void;
@@ -605,7 +611,7 @@ function MinutesWizard({
   const isEdit = !!initial && !copy;
   const { employees } = useEmployees();
   const [projects, setProjects] = useState<Project[]>([]);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(handoff ? 3 : 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -628,7 +634,7 @@ function MinutesWizard({
     initial ? (copy ? topicsFor(initial).map((t) => blankTopic(t.title)) : topicsFor(initial)) : [blankTopic()],
   );
   const [actionItems, setActionItems] = useState<ActionItem[]>(
-    initial && !copy ? initial.action_items.map((a) => ({ ...a, task: a.task ?? '', owner: a.owner ?? '' })) : [],
+    initial && !copy ? initial.action_items.map((a) => ({ ...a, task: a.task ?? '', owner: a.owner ?? '' })) : handoff ? [{ task: handoff.text.slice(0, 500), owner: handoff.waiting ?? '', due_date: handoff.due }] : [],
   );
   const [workItems] = useState<MeetingWorkItem[]>(initial && !copy ? initial.work_items ?? [] : []);
 

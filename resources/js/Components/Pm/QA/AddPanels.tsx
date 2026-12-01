@@ -70,10 +70,10 @@ export function SitePanel({ businesses, projects, sites, onSaved, onClose }: {
 }
 
 /** Add a site check (registered site) or a client report (any site). Taskmandu tasks arrive on their own. */
-export function ItemPanel({ businesses, members, staff, projects, sites, onCreated, onClose }: {
-  businesses: string[]; members: string[]; staff: string[]; projects: Project[]; sites: Site[]; onCreated: (item: QAItem) => void; onClose: () => void;
+export function ItemPanel({ businesses, members, staff, projects, sites, onCreated, onClose, prefill }: {
+  prefill?: { title: string; business: string } | null; businesses: string[]; members: string[]; staff: string[]; projects: Project[]; sites: Site[]; onCreated: (item: QAItem) => void; onClose: () => void;
 }) {
-  const [draft, setDraft] = useState({ title: '', business: '', site: '', url: '', assignee: '', checks: '' });
+  const [draft, setDraft] = useState({ title: prefill?.title ?? '', business: prefill?.business ?? '', site: '', url: '', assignee: '', checks: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (patch: Partial<typeof draft>) => { setDraft(d => ({ ...d, ...patch })); setError(''); };
@@ -92,7 +92,7 @@ export function ItemPanel({ businesses, members, staff, projects, sites, onCreat
   }
 
   return <section className="rounded-xl border bg-white p-4">
-    <div className="mb-3 flex items-center justify-between"><h3 className={heading}>Add QA item</h3><button className="text-sm text-slate-500" onClick={onClose}>Close</button></div>
+    <div className="mb-3 flex items-center justify-between"><h3 className={heading}>Add QA item{prefill ? <span className="ml-2 text-xs font-normal text-slate-500">prefilled from your Action List note. Check it, then add.</span> : null}</h3><button className="text-sm text-slate-500" onClick={onClose}>Close</button></div>
     <div className="space-y-3">
       <Field label="What needs checking?"><input className={input} placeholder="e.g. Fix checkout total rounding" value={draft.title} onChange={e => set({ title: e.target.value })}/></Field>
       <div className="grid grid-cols-2 gap-3">
