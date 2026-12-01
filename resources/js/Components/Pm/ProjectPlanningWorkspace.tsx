@@ -24,6 +24,7 @@ function statusText(status: ProjectPlan['status']) {
 
 export default function ProjectPlanningWorkspace({ projects, employees, editableWeek, onAddToWeek }: Props) {
   const [plans, setPlans] = useState<ProjectPlan[]>([]);
+  const [addedItems, setAddedItems] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [draft, setDraft] = useState<ProjectPlanInput>({
     title: '', business_project_id: '', business_project_name: '', brief: '', start_date: '', target_date: '',
@@ -62,6 +63,7 @@ export default function ProjectPlanningWorkspace({ projects, employees, editable
 
   function loadPlan(plan: ProjectPlan) {
     setSelectedId(plan.id);
+    setAddedItems([]);
     setStatus(plan.status);
     setFeedback(plan.boss_feedback ?? '');
     setDraft({
@@ -194,7 +196,7 @@ export default function ProjectPlanningWorkspace({ projects, employees, editable
         </div>
         <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[11px] text-slate-500">{item.category} · {item.estimate_hours}h · {money(costFor(item))}</span>{editable && <button type="button" className="text-[11px] text-red-600" onClick={()=>setDraft(v=>({...v,work_items:v.work_items.filter(w=>w.uid!==item.uid)}))}>Remove</button>}</div>
         {item.notes && <p className="text-[11px] text-amber-700">{item.notes}</p>}
-        {status === 'approved' && item.assignee !== 'self' && <button type="button" className="mt-2 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs text-white disabled:opacity-50" disabled={!editableWeek || !(item.assignee === 'member1' ? rates.member1_id : rates.member2_id)} onClick={()=>onAddToWeek(item, selectedId!, draft.business_project_id, draft.business_project_name, item.assignee === 'member1' ? rates.member1_id : rates.member2_id)}>Add to this week's assignments</button>}
+        {status === 'approved' && item.assignee !== 'self' && <button type="button" className="mt-2 rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs text-white disabled:opacity-50" disabled={!editableWeek || addedItems.includes(item.uid) || !(item.assignee === 'member1' ? rates.member1_id : rates.member2_id)} onClick={()=>{ onAddToWeek(item, selectedId!, draft.business_project_id, draft.business_project_name, item.assignee === 'member1' ? rates.member1_id : rates.member2_id); setAddedItems(current => [...current, item.uid]); }}>{addedItems.includes(item.uid) ? 'Added to this week' : "Add to this week's assignments"}</button>}
       </div>)}
     </div>
     <div className="mt-4 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">

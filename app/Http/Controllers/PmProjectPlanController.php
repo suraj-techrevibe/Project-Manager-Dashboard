@@ -59,13 +59,13 @@ class PmProjectPlanController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'title' => 'required|string|max:200',
             'business_project_id' => ['required', 'regex:/^[0-9a-fA-F]{24}$/'],
             'business_project_name' => 'required|string|max:200',
             'brief' => 'nullable|string|max:5000',
             'start_date' => 'nullable|date_format:Y-m-d',
-            'target_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+            'target_date' => 'nullable|date_format:Y-m-d',
             'work_items' => 'required|array|min:1|max:100',
             'work_items.*.uid' => 'required|string|max:80',
             'work_items.*.title' => 'required|string|max:200',
@@ -74,8 +74,29 @@ class PmProjectPlanController extends Controller
             'work_items.*.estimate_hours' => 'required|numeric|min:0|max:1000',
             'work_items.*.notes' => 'nullable|string|max:1000',
             'rates' => 'required|array',
+            'rates.member1_id' => 'nullable|string|max:100',
+            'rates.member2_id' => 'nullable|string|max:100',
+            'rates.member1_monthly' => 'required|numeric|min:0|max:1000000',
+            'rates.member2_monthly' => 'required|numeric|min:0|max:1000000',
+            'rates.self_monthly' => 'required|numeric|min:0|max:1000000',
+            'rates.working_days' => 'required|integer|min:1|max:31',
+            'rates.hours_per_day' => 'required|numeric|min:1|max:24',
             'contingency_percent' => 'required|numeric|min:0|max:100',
         ]);
+
+        abort_if(
+            ! empty($data['start_date']) && ! empty($data['target_date']) && $data['target_date'] < $data['start_date'],
+            422,
+            'Target completion must be on or after the planned start date.',
+        );
+
+        abort_if(
+            ! empty($data['rates']['member1_id']) && $data['rates']['member1_id'] === ($data['rates']['member2_id'] ?? null),
+            422,
+            'Choose two different Taskmandu employees for Member 1 and Member 2.',
+        );
+
+        return $data;
     }
 
     private function present(PmProjectPlan $plan): array
