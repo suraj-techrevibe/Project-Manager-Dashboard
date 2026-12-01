@@ -20,7 +20,9 @@ export const isOverdue = (a: ActionItem) => !a.done && !!a.due_date && daysFromT
 /** Due text and colour used everywhere an action is listed. */
 export function dueLabel(a: ActionItem): { text: string; cls: string } {
   if (a.done) return { text: 'Done', cls: 'text-emerald-600' };
-  if (!a.due_date) return { text: 'No due date', cls: 'text-slate-400' };
+  if (!a.due_date) return a.due_text?.trim()
+    ? { text: `Due: ${a.due_text.trim()}`, cls: 'text-slate-500' }
+    : { text: 'No due date', cls: 'text-slate-400' };
   const d = daysFromToday(a.due_date);
   if (d < 0) return { text: `Overdue · ${shortDate(a.due_date)}`, cls: 'font-semibold text-red-600' };
   if (d === 0) return { text: 'Due today', cls: 'font-medium text-amber-700' };
