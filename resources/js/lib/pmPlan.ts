@@ -127,6 +127,7 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
     const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id]; const oh = p.overhead?.[s.id] ?? { meetings: 0, qa: 0, coordination: 0, other: 0 }; const overhead = num(oh.meetings) + num(oh.qa) + num(oh.coordination) + num(oh.other); R.overhead[s.id] = overhead;
     const [l, k] = loadStatus(s, q.h + o.h, R.days);
     if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned${o.h ? ` + ${hr(o.h)} already in Taskmandu` : ''}, ${l.toLowerCase()} (target ${hr(s.hpd * s.util / 100 * R.days)}, paid ${hr(s.hpd * R.days)})`]);
+    if (o.noEst) R.warnings.unshift(['w', `${s.name}: ${o.noEst} open Taskmandu task(s) have no hour estimate; capacity cannot be confirmed until they are estimated`]);
     const overheadAllowance = s.hpd * R.days * (1 - s.util / 100); if (overhead > overheadAllowance) R.warnings.unshift(['w', `${s.name}: operational reservations ${hr(overhead)} exceed the ${hr(overheadAllowance)} hour allowance for meetings, QA and coordination`]);
   });
   c.doc.projects.forEach((pr) => {
@@ -137,12 +138,12 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
 }
 
 /** Staff whose weekly allocation plus existing Taskmandu work exceeds target productive capacity. */
-export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number; overhead: number; overheadAllowance: number }[] {
+export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number; overhead: number; overheadAllowance: number; unestimated: number }[] {
   const r = calcPlan(c, p);
   return c.people.flatMap((staff) => {
-    const tasks = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0), overhead = r.overhead[staff.id] ?? 0;
+    const tasks = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0), overhead = r.overhead[staff.id] ?? 0, unestimated = r.ext[staff.id]?.noEst ?? 0;
     const target = staff.hpd * staff.util / 100 * r.days, paid = staff.hpd * r.days, overheadAllowance = paid - target;
-    return tasks > target || overhead > overheadAllowance || tasks + overhead > paid ? [{ staff, hours: tasks, target, paid, overhead, overheadAllowance }] : [];
+    return tasks > target || overhead > overheadAllowance || tasks + overhead > paid || unestimated > 0 ? [{ staff, hours: tasks, target, paid, overhead, overheadAllowance, unestimated }] : [];
   });
 }
 
