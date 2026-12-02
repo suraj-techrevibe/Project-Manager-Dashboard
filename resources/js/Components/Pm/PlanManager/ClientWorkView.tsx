@@ -88,14 +88,15 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
       x.project_id = projectId;
       x.status = 'approved';
       x.approved_at = new Date().toISOString();
+      const totalWeekly = Object.values(x.weekly_allocations ?? {}).reduce((sum, h) => sum + Math.max(0, Number(h) || 0), 0);
       Object.entries(x.weekly_allocations ?? {}).forEach(([staffId, rawHours]) => {
         const weeklyHours = Math.max(0, Number(rawHours) || 0);
         if (!weeklyHours) return;
-        const taskId = d.nid++;
+        const taskId = d.nid++; const wholeProjectShare = totalWeekly ? x.estimate_hours * weeklyHours / totalWeekly : 0;
         d.tasks.push({
           id: taskId, pid: projectId, title: `${x.project_name} — ${d.staff.find((s) => s.id === staffId)?.name ?? staffId}`,
           desc: x.scope, who: staffId, due: x.deadline || plan.end, pri: priority(x.urgency), st: 'todo', doneOn: '',
-          imported: false, tmid: null, subs: [{ id: d.nid++, phase: 'Build', title: 'Client delivery allocation', hrs: weeklyHours, act: '' }],
+          imported: false, tmid: null, remaining_hours: wholeProjectShare, subs: [{ id: d.nid++, phase: 'Build', title: 'Client delivery allocation', hrs: wholeProjectShare, act: '' }],
         });
         plan.tids.push(taskId);
         plan.allocations ??= {};
@@ -149,7 +150,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
           <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
             <b>{staff.name}</b><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
             <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
-            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining capacity by {(requested - remaining).toFixed(1)}h.</span>}
+            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}
           </div>)}</div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Allocated this week: {r.total.toFixed(1)}h / {request.estimate_hours.toFixed(1)}h whole project</span>
             {request.status === 'capacity_review' && <button type="button" className={btnSecondary} onClick={() => prepare(request)}>Prepare proposal</button>}
