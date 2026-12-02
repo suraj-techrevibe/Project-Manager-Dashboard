@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
-import { calcPlan, paidCapacity, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
+import { calcPlan, paidCapacity, quote, rate, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: { value: ClientRequestStatus; label: string }[] = [
@@ -48,9 +48,9 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
     if (request) fn(request);
   });
 
-  const review = (request: ClientRequest): { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean; unestimated: number }[]; total: number; valid: boolean } => {
+  const review = (request: ClientRequest): { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean; unestimated: number }[]; total: number; estimatedLaborCost: number; suggestedQuote: number; valid: boolean } => {
     const plan = availablePlans.find((p) => p.id === request.plan_id);
-    if (!plan) return { plan: null, capacity: [], total: 0, valid: false };
+    if (!plan) return { plan: null, capacity: [], total: 0, estimatedLaborCost: 0, suggestedQuote: 0, valid: false };
     const calc = calcPlan(ctx, plan);
     const capacity = ctx.people.map((staff) => {
       const existing = (calc.staff[staff.id]?.h ?? 0) + (calc.ext[staff.id]?.h ?? 0);
@@ -61,7 +61,8 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
       return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance, unestimated };
     });
     const total = capacity.reduce((a, x) => a + x.requested, 0);
-    return { plan, capacity, total, valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver || x.unestimated > 0) };
+    const estimatedLaborCost = request.estimate_hours > 0 && total > 0 ? capacity.reduce((sum, x) => sum + request.estimate_hours * x.requested / total * rate(x.staff), 0) : 0;
+    return { plan, capacity, total, estimatedLaborCost, suggestedQuote: quote(ctx, estimatedLaborCost), valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver || x.unestimated > 0) };
   };
 
   const prepare = (request: ClientRequest) => {
@@ -154,6 +155,8 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
             <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
             {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.unestimated ? <span className="col-span-full text-xs text-red-700">{r.capacity.find((x) => x.staff.id === staff.id)?.unestimated} existing Taskmandu task(s) have no estimate. Update those estimates before approving.</span> : null}
           </div>)}</div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-slate-50 p-3"><p className={muted}>Whole-project estimate</p><b>{request.estimate_hours.toFixed(1)}h</b></div><div className="rounded-lg bg-slate-50 p-3"><p className={muted}>Estimated labour cost</p><b>NPR {Math.round(r.estimatedLaborCost).toLocaleString('en-US')}</b></div><div className="rounded-lg bg-slate-50 p-3"><p className={muted}>Suggested quote · {ctx.doc.margin}% margin</p><b>NPR {Math.round(r.suggestedQuote).toLocaleString('en-US')}</b></div></div>
+          <p className={`${muted} mt-2`}>Indicative labour-based estimate using the current staff mix and rates. Confirm the full task breakdown and direct expenses in the project before issuing a client quote.</p>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Allocated this week: {r.total.toFixed(1)}h / {request.estimate_hours.toFixed(1)}h whole project</span>
             {request.status === 'capacity_review' && <button type="button" className={btnSecondary} onClick={() => prepare(request)}>Prepare proposal</button>}
             {request.status === 'proposed' && <button type="button" className={btnPrimary} onClick={() => approve(request)}>Approve & add to weekly plan</button>}
