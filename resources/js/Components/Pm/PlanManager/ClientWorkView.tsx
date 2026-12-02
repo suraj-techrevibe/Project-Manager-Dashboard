@@ -97,7 +97,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
         if (!weeklyHours) return;
         const taskId = d.nid++; const wholeProjectShare = totalWeekly ? x.estimate_hours * weeklyHours / totalWeekly : 0;
         d.tasks.push({
-          id: taskId, pid: projectId, title: `${x.project_name} — ${d.staff.find((s) => s.id === staffId)?.name ?? staffId}`,
+          id: taskId, pid: projectId, title: `${x.project_name} — ${ctx.people.find((s) => s.id === staffId)?.name ?? staffId}`,
           desc: x.scope, who: staffId, due: x.deadline || plan.end, pri: priority(x.urgency), st: 'todo', doneOn: '',
           imported: false, tmid: null, remaining_hours: wholeProjectShare, subs: [{ id: d.nid++, phase: 'Build', title: 'Client delivery allocation', hrs: wholeProjectShare, act: '' }],
         });
