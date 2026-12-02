@@ -6,7 +6,7 @@ import { Bar, Card, Table, Warn, muted, td, th, type Props } from './shared';
 export default function ProposalView({ ctx, go, id }: Props & { id: number }) {
   const pr = ctx.doc.projects.find((p) => p.id === id); if (!pr) return <Warn>This project no longer exists.</Warn>;
   const ts = ctx.doc.tasks.filter((t) => t.pid === pr.id && state(ctx, t) !== 'cancelled');
-  const h = ts.reduce((a, t) => a + hours(t), 0), c = ts.reduce((a, t) => a + cost(ctx, t), 0), m = ctx.doc.margin, qt = quote(ctx, c);
+  const h = ts.reduce((a, t) => a + hours(t), 0), c = ts.reduce((a, t) => a + cost(ctx, t), 0), expenses = num(pr.exp), m = ctx.doc.margin, qt = quote(ctx, c + expenses);
   const ph: Record<string, number> = {}, st: Record<string, number> = {};
   ts.forEach((t) => { t.subs.forEach((u) => { ph[u.phase] = (ph[u.phase] ?? 0) + num(u.hrs); }); st[t.who] = (st[t.who] ?? 0) + hours(t); });
   const dd = ts.map((t) => t.due).filter(Boolean).sort();
@@ -25,7 +25,7 @@ export default function ProposalView({ ctx, go, id }: Props & { id: number }) {
       <Hd n={3} t="Timeline" /><p className="text-sm">{dd.length ? `First task due ${dn(dd[0])}, last task due ${dn(dd[dd.length - 1])}.` : 'No tasks yet.'}</p>
       <Hd n={4} t="Effort and team" />{PHASES.filter((p) => ph[p]).map((p) => <div key={p} className="grid grid-cols-[1fr_80px_60px_1fr] items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span><i className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: PHASE_COLOR[p] }} />{p}</span><span>{hr(ph[p])}</span><span>{h ? Math.round(ph[p] / h * 100) : 0}%</span><Bar pct={h ? ph[p] / h * 100 : 0} color={PHASE_COLOR[p]} /></div>)}
       <p className={`${muted} mt-2`}>Team: {Object.entries(st).map(([i, x]) => `${person(ctx, i).name} ${hr(x)}`).join(', ') || 'none yet'}</p>
-      <Hd n={5} t="Investment" /><Table min={0}><tbody><tr><td className={td}>Labor cost</td><td className={`${td} text-right`}>{money(c)}</td></tr><tr><td className={td}>Margin {m}%</td><td className={`${td} text-right`}>{money(qt - c)}</td></tr>
+      <Hd n={5} t="Investment" /><Table min={0}><tbody><tr><td className={td}>Estimated labor cost</td><td className={`${td} text-right`}>{money(c)}</td></tr><tr><td className={td}>Direct expenses</td><td className={`${td} text-right`}>{money(expenses)}</td></tr><tr><td className={td}>Margin {m}%</td><td className={`${td} text-right`}>{money(qt - c - expenses)}</td></tr>
         <tr className="font-bold"><td className={td}>Proposed price</td><td className={`${td} text-right`}>{money(qt)}</td></tr>
         {pr.budget > 0 && <tr><td className={td}>Budget</td><td className={`${td} text-right`}>{money(pr.budget)} ({qt <= pr.budget ? 'within budget' : `over by ${money(qt - pr.budget)}`})</td></tr>}</tbody></Table>
       <Hd n={6} t="Assumptions and terms" /><p className="text-sm">{pr.terms || <span className={muted}>Add terms in Edit project.</span>}</p>
