@@ -163,7 +163,7 @@ export function track(c: Ctx, p: Plan): Summary {
 
 export type ProjectFigures = { pr: Project; h: number; l: number; rev: number; est: boolean; ex: number; p: number; d: number };
 export function projectFigures(c: Ctx, pr: Project): ProjectFigures {
-  const ts = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog');
+  const ts = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled');
   const h = ts.reduce((a, t) => a + hours(t), 0), l = ts.reduce((a, t) => a + cost(c, t), 0);
   const m = Math.min(90, num(c.doc.margin)), est = !(num(pr.rev) > 0), rev = est ? l / (1 - m / 100) : num(pr.rev), ex = num(pr.exp);
   return { pr, h, l, rev, est, ex, p: rev - l - ex, d: num(pr.days) };
