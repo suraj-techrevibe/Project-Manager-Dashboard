@@ -14,6 +14,8 @@ export default function ProposalView({ ctx, go, id }: Props & { id: number }) {
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })}>‹ Projects</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit project</button><button type="button" className={btnPrimary} onClick={() => window.print()}>Print or save as PDF</button></div>
     <Card><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Proposal</p><h1 className="text-2xl font-semibold text-slate-900">{pr.name}</h1>
+      {pr.client_name && <p className="text-sm font-medium text-slate-700">Client: {pr.client_name}</p>}
+      {pr.estimate_hours ? <p className={muted}>Whole-project estimate: {hr(pr.estimate_hours)}</p> : null}
       <p className={muted}>Prepared for {pr.to || 'Management'} · {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
       <Hd n={1} t="Overview" /><p className="text-sm">{pr.sum || <span className={muted}>Add a summary in Edit project.</span>}</p>
       <Hd n={2} t="Scope of work" /><Table><thead><tr><th className={th}>Task</th><th className={th}>Due</th><th className={`${th} text-right`}>Hours</th></tr></thead><tbody>
