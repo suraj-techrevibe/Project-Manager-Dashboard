@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { btnPrimary } from '../ui/kit';
-import type { ClientRequest, ClientRequestStatus } from '../../../lib/pmPlan';
+import { useMemo, useState } from 'react';
+import { btnPrimary, btnSecondary } from '../ui/kit';
+import { calcPlan, type ClientRequest, type ClientRequestStatus, type Plan } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: { value: ClientRequestStatus; label: string }[] = [
@@ -8,15 +8,14 @@ const STATUS: { value: ClientRequestStatus; label: string }[] = [
   { value: 'estimating', label: 'Estimating' },
   { value: 'capacity_review', label: 'Capacity review' },
   { value: 'proposed', label: 'Proposed' },
-  { value: 'approved', label: 'Approved' },
   { value: 'deferred', label: 'Deferred' },
   { value: 'declined', label: 'Declined' },
 ];
 const today = () => new Date().toISOString().slice(0, 10);
-const statusLabel = (s: ClientRequestStatus) => STATUS.find((x) => x.value === s)?.label ?? 'Unassessed';
+const statusLabel = (s: ClientRequestStatus) => s === 'approved' ? 'Approved' : STATUS.find((x) => x.value === s)?.label ?? 'Unassessed';
+const priority = (urgency: ClientRequest['urgency']) => urgency === 'urgent' ? 'Critical' : urgency === 'high' ? 'High' : urgency === 'low' ? 'Low' : 'Medium';
 
-/** Client requests are an intake queue only: they do not reserve staff or create Taskmandu tasks. */
-export default function ClientWorkView({ api, ctx }: Props) {
+export default function ClientWorkView({ api, ctx, go }: Props) {
   const [client, setClient] = useState('');
   const [project, setProject] = useState('');
   const [scope, setScope] = useState('');
@@ -25,6 +24,8 @@ export default function ClientWorkView({ api, ctx }: Props) {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const requests = ctx.doc.requests ?? [];
+  const availablePlans = ctx.doc.plans.filter((p) => p.status !== 'closed');
+  const defaultPlan = availablePlans.find((p) => p.start <= ctx.today && p.end >= ctx.today) ?? availablePlans.find((p) => p.status === 'approved') ?? availablePlans[0];
 
   const add = () => {
     if (!client.trim() || !project.trim() || !scope.trim()) {
@@ -36,6 +37,7 @@ export default function ClientWorkView({ api, ctx }: Props) {
       d.requests.unshift({
         id: d.nid++, client_name: client.trim(), project_name: project.trim(), scope: scope.trim(),
         deadline, urgency, estimate_hours: 0, status: 'unassessed', notes: notes.trim(), created_at: today(),
+        plan_id: defaultPlan?.id ?? null, weekly_allocations: {},
       });
     });
     setClient(''); setProject(''); setScope(''); setDeadline(''); setUrgency('normal'); setNotes(''); setError('');
@@ -46,9 +48,76 @@ export default function ClientWorkView({ api, ctx }: Props) {
     if (request) fn(request);
   });
 
+  const review = (request: ClientRequest) => {
+    const plan = availablePlans.find((p) => p.id === request.plan_id);
+    if (!plan) return { plan: null, capacity: [], total: 0, valid: false };
+    const calc = calcPlan(ctx, plan);
+    const capacity = ctx.people.map((staff) => {
+      const existing = (calc.staff[staff.id]?.h ?? 0) + (calc.ext[staff.id]?.h ?? 0);
+      const target = staff.hpd * staff.util / 100 * calc.days;
+      const requested = Number(request.weekly_allocations?.[staff.id] ?? 0);
+      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing) };
+    });
+    const total = capacity.reduce((a, x) => a + x.requested, 0);
+    return { plan, capacity, total, valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded) };
+  };
+
+  const prepare = (request: ClientRequest) => {
+    const r = review(request);
+    if (!request.estimate_hours || request.estimate_hours <= 0) { setError('Enter a whole-project estimate before capacity review.'); return; }
+    if (!r.plan) { setError('Choose an open weekly plan for this client work.'); return; }
+    if (!r.valid) { setError('The weekly allocation must be greater than zero, no greater than the project estimate, and fit each assigned person’s remaining productive capacity.'); return; }
+    change(request.id, (x) => { x.status = 'proposed'; });
+    setError('');
+  };
+
+  const approve = (request: ClientRequest) => {
+    const r = review(request);
+    if (request.status !== 'proposed' || !r.plan || !r.valid) { setError('Recheck the capacity review before approval.'); return; }
+    api.update((d) => {
+      const x = (d.requests ?? []).find((v) => v.id === request.id);
+      const plan = d.plans.find((v) => v.id === request.plan_id);
+      if (!x || !plan || x.project_id) return;
+      const projectId = d.nid++;
+      d.projects.push({
+        id: projectId, taskmandu_project_id: null, name: x.project_name, client_name: x.client_name, kind: 'client',
+        estimate_hours: x.estimate_hours, to: x.client_name, sum: x.scope, terms: x.notes,
+        budget: 0, svc: 'Client work', rev: 0, exp: 0, month: '', days: 0,
+      });
+      x.project_id = projectId;
+      x.status = 'approved';
+      x.approved_at = new Date().toISOString();
+      Object.entries(x.weekly_allocations ?? {}).forEach(([staffId, rawHours]) => {
+        const weeklyHours = Math.max(0, Number(rawHours) || 0);
+        if (!weeklyHours) return;
+        const taskId = d.nid++;
+        d.tasks.push({
+          id: taskId, pid: projectId, title: `${x.project_name} — ${d.staff.find((s) => s.id === staffId)?.name ?? staffId}`,
+          desc: x.scope, who: staffId, due: x.deadline || plan.end, pri: priority(x.urgency), st: 'todo', doneOn: '',
+          imported: false, tmid: null, subs: [{ id: d.nid++, phase: 'Build', title: 'Client delivery allocation', hrs: weeklyHours, act: '' }],
+        });
+        plan.tids.push(taskId);
+        plan.allocations ??= {};
+        plan.allocations[String(taskId)] = weeklyHours;
+        if (plan.status === 'approved') {
+          plan.changes ??= [];
+          plan.changes.push({ id: d.nid++, at: x.approved_at!, task_id: taskId, field: 'included', from: false, to: true, reason: `Approved client request: ${x.client_name}` });
+          plan.changes.push({ id: d.nid++, at: x.approved_at!, task_id: taskId, field: 'hours', from: 0, to: weeklyHours, reason: `Approved client request: ${x.client_name}` });
+        }
+      });
+    });
+    setError('');
+    if (request.project_id) go({ v: 'pedit', id: request.project_id });
+    else {
+      const created = ctx.doc.nid;
+      go({ v: 'projects' });
+      void created;
+    }
+  };
+
   return <div className="space-y-4">
     <div><h2 className="text-base font-semibold text-slate-900">Client work intake</h2>
-      <p className={muted}>Capture new external work here first. A request does not enter a weekly plan, consume staff capacity or create Taskmandu tasks until it has been assessed and approved.</p></div>
+      <p className={muted}>Capture external work, estimate the whole project, allocate only this week's portion, check each person's capacity, then approve. Approval creates a local PM project and weekly tasks; it does not create Taskmandu tasks automatically.</p></div>
     <Card>
       <H2>Capture a client request</H2>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -63,21 +132,39 @@ export default function ClientWorkView({ api, ctx }: Props) {
       <button type="button" className={`${btnPrimary} mt-3`} onClick={add}>Save request</button>
     </Card>
     <div className="flex items-center justify-between"><H2>Requests ({requests.length})</H2><span className={muted}>Saved automatically with this Plan Manager workspace</span></div>
-    {requests.map((request) => <Card key={request.id}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm text-slate-900">{request.project_name}</b><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{statusLabel(request.status)}</span><span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{request.urgency}</span></div>
-          <p className="mt-1 text-xs text-slate-600">{request.client_name} · Captured {request.created_at}{request.deadline ? ` · Requested by ${request.deadline}` : ''}</p>
-          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{request.scope}</p>
-          {request.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">Notes: {request.notes}</p>}
+    {requests.map((request) => {
+      const r = review(request);
+      return <Card key={request.id}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm text-slate-900">{request.project_name}</b><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{statusLabel(request.status)}</span><span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{request.urgency}</span></div>
+            <p className="mt-1 text-xs text-slate-600">{request.client_name} · Captured {request.created_at}{request.deadline ? ` · Requested by ${request.deadline}` : ''}</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{request.scope}</p>
+            {request.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">Notes: {request.notes}</p>}
+          </div>
+          {request.status !== 'approved' && <label className={`${lbl} min-w-40`}>Assessment status<select className={`${inputCls} mt-1 block w-full`} value={request.status} onChange={(e) => { change(request.id, (x) => { x.status = e.target.value as ClientRequestStatus; }); setError(''); }}>{STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
         </div>
-        <label className={`${lbl} min-w-40`}>Assessment status<select className={`${inputCls} mt-1 block w-full`} value={request.status} onChange={(e) => change(request.id, (x) => { x.status = e.target.value as ClientRequestStatus; })}>{STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
-        <label className={lbl}>Whole-project estimate (hours)<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-36`} value={request.estimate_hours || ''} placeholder="Not estimated" onChange={(e) => change(request.id, (x) => { x.estimate_hours = Math.max(0, Number(e.target.value) || 0); })} /></label>
-        <p className={`${muted} max-w-xl self-end`}>This is the full project estimate only. It is not a weekly allocation and does not count against staff capacity in this intake stage.</p>
-      </div>
-    </Card>)}
+        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+          <label className={lbl}>Whole-project estimate (hours)<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-36`} value={request.estimate_hours || ''} placeholder="Not estimated" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.estimate_hours = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
+          {request.status !== 'approved' && <label className={`${lbl} min-w-48`}>Weekly plan<select className={`${inputCls} mt-1 block w-full`} value={request.plan_id ?? ''} onChange={(e) => change(request.id, (x) => { x.plan_id = e.target.value ? Number(e.target.value) : null; if (x.status === 'proposed') x.status = 'capacity_review'; })}><option value="">Choose plan…</option>{availablePlans.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.start} – {p.end} · {p.status}</option>)}</select></label>}
+        </div>
+        {request.status !== 'approved' && r.plan && <div className="mt-3 rounded-lg border border-slate-200 p-3">
+          <H2>Staff capacity review · {r.plan.name}</H2>
+          <p className={`${muted} mb-2`}>Set only the hours this request needs in the selected week. The whole-project estimate remains separate. Existing plan allocations and open Taskmandu work are deducted first.</p>
+          <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
+            <b>{staff.name}</b><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
+            <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
+            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining capacity by {(requested - remaining).toFixed(1)}h.</span>}
+          </div>)}</div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Allocated this week: {r.total.toFixed(1)}h / {request.estimate_hours.toFixed(1)}h whole project</span>
+            {request.status === 'capacity_review' && <button type="button" className={btnSecondary} onClick={() => prepare(request)}>Prepare proposal</button>}
+            {request.status === 'proposed' && <button type="button" className={btnPrimary} onClick={() => approve(request)}>Approve & add to weekly plan</button>}
+          </div>
+          {request.status === 'proposed' && <Warn tone="i">Capacity was checked when this proposal was prepared. If another plan change has happened since, re-check before approval.</Warn>}
+        </div>}
+        {request.status === 'approved' && <div className="mt-3 flex flex-wrap items-center gap-2"><Warn tone="i">Approved and added to the weekly plan. Taskmandu publishing is still a separate, explicit action.</Warn>{request.project_id && <button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: request.project_id! })}>Open PM project</button>}</div>}
+      </Card>;
+    })}
     {!requests.length && <Card><p className="text-sm text-slate-500">No client requests yet. Capture an incoming request above; it will stay separate from your approved weekly plans.</p></Card>}
-    <Warn tone="i">Safety rule: changing a request to Approved records the decision only. Taskmandu project/task creation and weekly capacity allocation are deliberately not automatic in this first slice.</Warn>
+    {error && <Warn tone="r">{error}</Warn>}
   </div>;
 }
