@@ -86,10 +86,10 @@ export function workingDays(p: { start: string; end: string }): number {
   for (let d = new Date(`${p.start}T00:00:00Z`), e = new Date(`${p.end}T00:00:00Z`); d <= e; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() !== 6) n++;
   return Math.max(1, n);
 }
-export const paidCapacity = (p: Plan, s: Staff, days: number) => Math.max(0, s.hpd * days - num(p.availabilityAdjustments?.[s.id]));
+export const paidCapacity = (p: Plan, s: Staff, days: number) => Math.max(0, s.hpd * days - (Number(p.availabilityAdjustments?.[s.id]) || 0));
 export const targetCapacity = (p: Plan, s: Staff, days: number) => paidCapacity(p, s, days) * s.util / 100;
 export function loadStatus(s: Staff, h: number, days: number, unavailableHours = 0): ['Over paid hours' | 'Over target' | 'OK', 'r' | 'w' | ''] {
-  const paid = Math.max(0, s.hpd * days - num(unavailableHours)), target = paid * s.util / 100;
+  const paid = Math.max(0, s.hpd * days - (Number(unavailableHours) || 0)), target = paid * s.util / 100;
   return h > paid ? ['Over paid hours', 'r'] : h > target ? ['Over target', 'w'] : ['OK', ''];
 }
 
