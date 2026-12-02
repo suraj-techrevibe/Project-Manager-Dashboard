@@ -34,8 +34,10 @@ export function usePlanManager() {
     try {
       const [plan, list, out] = await Promise.all([pmApi.planManager(), pmApi.projects().catch(() => null), pmApi.planExternal().catch(() => null)]);
       if (out) setExt(out.data.cards);
-      docRef.current = plan.data.doc ?? null; revision.current = plan.data.revision; dirty.current = false;
-      setDoc(plan.data.doc ?? null); setLive(plan.data.live ?? {}); setSave('saved'); setSaveError(null); setLoadedAt(new Date());
+      const loadedDoc = plan.data.doc ?? null;
+      if (loadedDoc) loadedDoc.requests ??= [];
+      docRef.current = loadedDoc; revision.current = plan.data.revision; dirty.current = false;
+      setDoc(loadedDoc); setLive(plan.data.live ?? {}); setSave('saved'); setSaveError(null); setLoadedAt(new Date());
       if (list) setProjects(list.data.projects);
     } catch (e) { setLoadError(errorText(e, 'Could not load the Plan manager.')); }
     finally { setLoading(false); }
