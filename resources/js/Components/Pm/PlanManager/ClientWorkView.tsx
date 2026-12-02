@@ -48,7 +48,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
     if (request) fn(request);
   });
 
-  const review = (request: ClientRequest): { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean }[]; total: number; valid: boolean } => {
+  const review = (request: ClientRequest): { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean; unestimated: number }[]; total: number; valid: boolean } => {
     const plan = availablePlans.find((p) => p.id === request.plan_id);
     if (!plan) return { plan: null, capacity: [], total: 0, valid: false };
     const calc = calcPlan(ctx, plan);
@@ -57,17 +57,18 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
       const target = staff.hpd * staff.util / 100 * calc.days;
       const requested = Number(request.weekly_allocations?.[staff.id] ?? 0);
       const overhead = calc.overhead[staff.id] ?? 0, overheadAllowance = staff.hpd * calc.days * (1 - staff.util / 100);
-      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance };
+      const unestimated = calc.ext[staff.id]?.noEst ?? 0;
+      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance, unestimated };
     });
     const total = capacity.reduce((a, x) => a + x.requested, 0);
-    return { plan, capacity, total, valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver) };
+    return { plan, capacity, total, valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver || x.unestimated > 0) };
   };
 
   const prepare = (request: ClientRequest) => {
     const r = review(request);
     if (!request.estimate_hours || request.estimate_hours <= 0) { setError('Enter a whole-project estimate before capacity review.'); return; }
     if (!r.plan) { setError('Choose an open weekly plan for this client work.'); return; }
-    if (!r.valid) { setError('The weekly allocation must be greater than zero, no greater than the project estimate, and fit each assigned person’s remaining productive capacity.'); return; }
+    if (!r.valid) { setError('The weekly allocation must be greater than zero, no greater than the project estimate, fit each assigned person’s remaining capacity, and all existing Taskmandu work must have hour estimates.'); return; }
     change(request.id, (x) => { x.status = 'proposed'; });
     setError('');
   };
@@ -150,7 +151,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
           <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
             <b>{staff.name}</b><span className={muted}>Existing {existing.toFixed(1)}h</span><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
             <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
-            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}
+            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.unestimated ? <span className="col-span-full text-xs text-red-700">{r.capacity.find((x) => x.staff.id === staff.id)?.unestimated} existing Taskmandu task(s) have no estimate. Update those estimates before approving.</span> : null}
           </div>)}</div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">Allocated this week: {r.total.toFixed(1)}h / {request.estimate_hours.toFixed(1)}h whole project</span>
             {request.status === 'capacity_review' && <button type="button" className={btnSecondary} onClick={() => prepare(request)}>Prepare proposal</button>}
