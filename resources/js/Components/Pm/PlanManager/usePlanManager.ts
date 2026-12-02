@@ -64,7 +64,44 @@ export function usePlanManager() {
   /** Change a copy of the workspace. The mutator may add ids with `d.nid++`. */
   const update = useCallback((mutate: (d: Doc) => void) => {
     if (!docRef.current || stateRef.current === 'conflict') return;
-    const next = clone(docRef.current); mutate(next);
+    const before = docRef.current;
+    const next = clone(before); mutate(next);
+    const stamp = new Date().toISOString();
+    const taskSnapshot = (task: Doc['tasks'][number] | undefined) => task ? JSON.stringify({
+      title: task.title, description: task.desc, owner: task.who, due: task.due, priority: task.pri,
+      subtasks: task.subs.map((sub) => ({ phase: sub.phase, title: sub.title, hours: sub.hrs })),
+    }) : null;
+    const projectSnapshot = (project: Doc['projects'][number] | undefined) => project ? JSON.stringify({
+      name: project.name, type: project.kind ?? 'internal', client: project.client_name ?? '', taskmanduProject: project.taskmandu_project_id,
+      wholeProjectEstimate: project.estimate_hours ?? null, budget: project.budget, revenue: project.rev,
+      directExpenses: project.exp, service: project.svc, incomeMonth: project.month, deliveryDays: project.days,
+      preparedFor: project.to, scope: project.sum, terms: project.terms,
+    }) : null;
+    before.plans.filter((plan) => plan.status === 'approved').forEach((oldPlan) => {
+      const plan = next.plans.find((item) => item.id === oldPlan.id);
+      if (!plan || plan.status !== 'approved') return;
+      const taskIds = new Set([...oldPlan.base, ...oldPlan.tids, ...plan.tids]);
+      const projectIds = new Set<number>();
+      taskIds.forEach((taskId) => {
+        const oldTask = before.tasks.find((task) => task.id === taskId);
+        const newTask = next.tasks.find((task) => task.id === taskId);
+        if (oldTask) projectIds.add(oldTask.pid);
+        if (newTask) projectIds.add(newTask.pid);
+        const from = taskSnapshot(oldTask), to = taskSnapshot(newTask);
+        if (from !== to) {
+          plan.changes ??= [];
+          plan.changes.push({ id: next.nid++, at: stamp, task_id: taskId, field: 'task_details', from, to, reason: 'Task details changed while this weekly plan was approved' });
+        }
+      });
+      projectIds.forEach((projectId) => {
+        const from = projectSnapshot(before.projects.find((project) => project.id === projectId));
+        const to = projectSnapshot(next.projects.find((project) => project.id === projectId));
+        if (from !== to) {
+          plan.changes ??= [];
+          plan.changes.push({ id: next.nid++, at: stamp, task_id: 0, project_id: projectId, field: 'project_details', from, to, reason: 'Project scope or financial details changed while this weekly plan was approved' });
+        }
+      });
+    });
     docRef.current = next; dirty.current = true; setDoc(next); setSave('saving');
     window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { void flush(); }, 700);
   }, [flush]);
