@@ -95,10 +95,10 @@ export function loadStatus(s: Staff, h: number, days: number, unavailableHours =
 
 export type Outside = { h: number; n: number; noEst: number; items: ExtCard[] };
 const assignees = (c: ExtCard) => (c.assignee ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-/** Work a person already has in Taskmandu that falls in the plan period (overdue included), excluding tasks this plan itself sent. */
+/** Work a person already has in Taskmandu that is actively In Progress/In Review/Blocked, or otherwise due by the end of this plan (overdue included), excluding tasks this plan itself sent. */
 export function outside(c: Ctx, p: Plan, s: Staff): Outside {
   const mine = new Set(c.doc.tasks.filter((t) => p.tids.includes(t.id) && t.tmid).map((t) => String(t.tmid)));
-  const items = c.ext.filter((x) => x.due && x.due <= p.end && !mine.has(x.task_id) && assignees(x).some((n) => sameName(n, s.name)));
+  const items = c.ext.filter((x) => ((!!x.due && x.due <= p.end) || ['In Progress', 'In Review', 'Blocked'].includes(x.status ?? '')) && !mine.has(x.task_id) && assignees(x).some((n) => sameName(n, s.name)));
   const o: Outside = { h: 0, n: items.length, noEst: 0, items };
   items.forEach((x) => { o.h += num(x.hours) / Math.max(1, assignees(x).length); if (!x.hours) o.noEst++; });
   return o;
