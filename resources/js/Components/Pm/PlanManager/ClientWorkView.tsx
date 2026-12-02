@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
-import { calcPlan, type ClientRequest, type ClientRequestStatus, type Plan } from '../../../lib/pmPlan';
+import { calcPlan, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: { value: ClientRequestStatus; label: string }[] = [
@@ -48,7 +48,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
     if (request) fn(request);
   });
 
-  const review = (request: ClientRequest) => {
+  const review = (request: ClientRequest): { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean }[]; total: number; valid: boolean } => {
     const plan = availablePlans.find((p) => p.id === request.plan_id);
     if (!plan) return { plan: null, capacity: [], total: 0, valid: false };
     const calc = calcPlan(ctx, plan);
@@ -147,8 +147,8 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
         {request.status !== 'approved' && r.plan && <div className="mt-3 rounded-lg border border-slate-200 p-3">
           <H2>Staff capacity review · {r.plan.name}</H2>
           <p className={`${muted} mb-2`}>Set only the hours this request needs in the selected week. The whole-project estimate remains separate. Existing plan allocations and open Taskmandu work are deducted first.</p>
-          <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
-            <b>{staff.name}</b><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
+          <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
+            <b>{staff.name}</b><span className={muted}>Existing {existing.toFixed(1)}h</span><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
             <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
             {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}
           </div>)}</div>
