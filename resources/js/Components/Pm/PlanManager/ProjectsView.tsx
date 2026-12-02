@@ -36,7 +36,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
             <span className="flex flex-wrap items-center gap-1.5">{t.title || 'Untitled'} <StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />
               {(k === 'planned' || k === 'progress') && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => toBacklog(api, t.id)}>Send to backlog</button>}
               {k === 'backlog' && <select aria-label="Add to plan" className={`${inputCls} !py-1 text-xs`} value="" onChange={(e) => e.target.value && addToPlan(api, t.id, +e.target.value)}><option value="">Add to plan…</option>{doc.plans.filter((p) => p.status !== 'closed').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</span>
-            <span>{P?.name ?? 'Unassigned'}</span><span>{dn(t.due)}</span><span>{hr(hours(t))} · {money(cost(ctx, t))}</span></div>; })}</div></Card>;
+            <span>{P?.name ?? 'Unassigned'}</span><span>{dn(t.due)}</span><span>{hr(hours(t))} estimate{t.remaining_hours == null ? '' : ` · ${hr(t.remaining_hours)} remaining`} · {money(cost(ctx, t))}</span></div>; })}</div></Card>;
     })}
     {!doc.projects.length && <Card><p className="text-sm text-slate-500">No projects yet. Add a business from Taskmandu above.</p></Card>}
   </div>;
