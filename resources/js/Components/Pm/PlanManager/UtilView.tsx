@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { calcPlan, dn, hr, loadStatus } from '../../../lib/pmPlan';
+import { calcPlan, dn, hr, loadStatus, paidCapacity, targetCapacity } from '../../../lib/pmPlan';
 import { Card, inputCls, muted, Stat, type Props } from './shared';
 
 export default function UtilView({ ctx }: Props) {
@@ -7,8 +7,8 @@ export default function UtilView({ ctx }: Props) {
   const p = plans.find((x) => x.id === pid) ?? plans[0];
   if (!p) return <Card><p className="text-sm text-slate-500">Create a plan first.</p></Card>;
   const R = calcPlan(ctx, p);
-  const paidTotal = ctx.people.reduce((a, s) => a + s.hpd * R.days, 0);
-  const targetTotal = ctx.people.reduce((a, s) => a + s.hpd * s.util / 100 * R.days, 0);
+  const paidTotal = ctx.people.reduce((a, s) => a + paidCapacity(p, s, R.days), 0);
+  const targetTotal = ctx.people.reduce((a, s) => a + targetCapacity(p, s, R.days), 0);
   const taskTotal = ctx.people.reduce((a, s) => a + (R.staff[s.id]?.h ?? 0) + (R.ext[s.id]?.h ?? 0), 0);
   const overheadTotal = Object.values(R.overhead).reduce((a, h) => a + h, 0);
   const freeTask = targetTotal - taskTotal, freeOverhead = (paidTotal - targetTotal) - overheadTotal;
@@ -16,7 +16,7 @@ export default function UtilView({ ctx }: Props) {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><Stat label="Paid capacity" value={hr(paidTotal)} note="Configured hours for this period" /><Stat label="Target task capacity" value={hr(targetTotal)} note="After utilisation setting" /><Stat label="Task work committed" value={hr(taskTotal)} note="Plan allocations + existing Taskmandu work" /><Stat label="Operational reservations" value={hr(overheadTotal)} note={`${hr(freeOverhead)} of non-task allowance remains`} /></div>
     <Card><label className="block text-[11px] font-medium text-slate-500">Plan<select className={`${inputCls} mt-1 block w-80`} value={p.id} onChange={(e) => setPid(+e.target.value)}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <p className={`${muted} my-2`}>{dn(p.start)} – {dn(p.end)} · {R.days} working days (Sunday to Friday) · task capacity remaining: <b className={freeTask < 0 ? 'text-red-700' : 'text-slate-700'}>{freeTask < 0 ? `${hr(-freeTask)} over` : hr(freeTask)}</b></p>
-      {ctx.people.map((s) => { const q = R.staff[s.id] ?? { h: 0, t: [] }, o = R.ext[s.id], tg = s.hpd * s.util / 100 * R.days, pd = s.hpd * R.days, tot = q.h + o.h, [l, k] = loadStatus(s, tot, R.days), free = tg - tot, oh = R.overhead[s.id] ?? 0, ohLimit = pd - tg;
+      {ctx.people.map((s) => { const q = R.staff[s.id] ?? { h: 0, t: [] }, o = R.ext[s.id], tg = targetCapacity(p, s, R.days), pd = paidCapacity(p, s, R.days), tot = q.h + o.h, [l, k] = loadStatus(s, tot, R.days, p.availabilityAdjustments?.[s.id] ?? 0), free = tg - tot, oh = R.overhead[s.id] ?? 0, ohLimit = pd - tg;
         if (!q.t.length && !s.monthly && !o.n && !R.overhead[s.id]) return null;
         return <div key={s.id} className="grid grid-cols-[1.2fr_70px_130px_1fr] items-center gap-2 border-t border-slate-100 py-2 text-sm"><b>{s.name}</b><span>{hr(tot + oh)}</span>
           <span className={`w-fit rounded-full px-2 py-0.5 text-xs font-semibold ${k === 'r' ? 'bg-red-50 text-red-700' : k === 'w' ? 'bg-amber-50 text-amber-800' : 'bg-indigo-50 text-indigo-700'}`}>{l}</span>
