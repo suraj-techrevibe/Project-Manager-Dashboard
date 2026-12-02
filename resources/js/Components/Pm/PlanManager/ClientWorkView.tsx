@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { calcPlan, type ClientRequest, type ClientRequestStatus, type Plan } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, lbl, muted, type Props } from './shared';
@@ -56,10 +56,11 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
       const existing = (calc.staff[staff.id]?.h ?? 0) + (calc.ext[staff.id]?.h ?? 0);
       const target = staff.hpd * staff.util / 100 * calc.days;
       const requested = Number(request.weekly_allocations?.[staff.id] ?? 0);
-      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing) };
+      const overhead = calc.overhead[staff.id] ?? 0, overheadAllowance = staff.hpd * calc.days * (1 - staff.util / 100);
+      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance };
     });
     const total = capacity.reduce((a, x) => a + x.requested, 0);
-    return { plan, capacity, total, valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded) };
+    return { plan, capacity, total, valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver) };
   };
 
   const prepare = (request: ClientRequest) => {
@@ -72,7 +73,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
   };
 
   const approve = (request: ClientRequest) => {
-    const r = review(request);
+    const r = review(request); const newProjectId = ctx.doc.nid;
     if (request.status !== 'proposed' || !r.plan || !r.valid) { setError('Recheck the capacity review before approval.'); return; }
     api.update((d) => {
       const x = (d.requests ?? []).find((v) => v.id === request.id);
@@ -107,12 +108,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
       });
     });
     setError('');
-    if (request.project_id) go({ v: 'pedit', id: request.project_id });
-    else {
-      const created = ctx.doc.nid;
-      go({ v: 'projects' });
-      void created;
-    }
+    go({ v: 'pedit', id: request.project_id ?? newProjectId });
   };
 
   return <div className="space-y-4">
