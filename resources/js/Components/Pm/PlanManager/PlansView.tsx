@@ -13,7 +13,7 @@ function nextWeek(): { start: string; end: string } { const s = new Date(); s.se
 
 type CarryItem = { task_id: number; remaining_hours: number; allocated_hours: number };
 function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props['ctx']; plan: Plan; onCancel: () => void; onConfirm: (items: CarryItem[]) => void }) {
-  const candidates = plan.base.map((id) => ctx.doc.tasks.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t && state(ctx, t) === 'progress');
+  const candidates = plan.tids.map((id) => ctx.doc.tasks.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t && state(ctx, t) === 'progress');
   const [values, setValues] = useState<Record<string, { selected: boolean; remaining: string; allocation: string }>>({});
   const [error, setError] = useState('');
   const set = (id: number, patch: Partial<{ selected: boolean; remaining: string; allocation: string }>) => setValues((old) => { const task = candidates.find((t) => t.id === id); const current = old[String(id)] ?? { selected: false, remaining: task?.remaining_hours ? String(task.remaining_hours) : '', allocation: '' }; return { ...old, [String(id)]: { ...current, ...patch } }; });
@@ -40,7 +40,7 @@ function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props['ctx']
 
 export function PlansView({ api, ctx, go }: Props) {
   const { doc } = ctx; const [err, setErr] = useState<string | null>(null);
-  const approve = (p: Plan) => { if (!p.tids.length) { setErr(`Tick at least one task in "${p.name}" before approving it.`); return; } const overloads = capacityOverloads(ctx, p); if (overloads.length) { setErr(`Cannot approve: ${overloads.map((x) => `${x.staff.name}: task load ${hr(x.hours)}/${hr(x.target)} productive hours; operational reservations ${hr(x.overhead)}/${hr(x.overheadAllowance)} hours`).join('; ')}. Reduce allocations or move work to another week.`); return; } setErr(null); api.update((d) => { const x = d.plans.find((y) => y.id === p.id)!; x.base = [...x.tids]; x.baseAllocations = { ...(x.allocations ?? {}) }; x.status = 'approved'; x.changes = []; }); };
+  const approve = (p: Plan) => { if (!p.tids.length) { setErr(`Tick at least one task in "${p.name}" before approving it.`); return; } const overloads = capacityOverloads(ctx, p); if (overloads.length) { setErr(`Cannot approve: ${overloads.map((x) => `${x.staff.name}: task load ${hr(x.hours)}/${hr(x.target)} productive hours; operational reservations ${hr(x.overhead)}/${hr(x.overheadAllowance)} hours`).join('; ')}. Reduce allocations or move work to another week.`); return; } setErr(null); api.update((d) => { const x = d.plans.find((y) => y.id === p.id)!; x.base = [...x.tids]; x.baseAllocations = { ...(x.allocations ?? {}) }; x.baseOverhead = JSON.parse(JSON.stringify(x.overhead ?? {})); x.status = 'approved'; x.changes = []; }); };
   const [closing, setClosing] = useState<Plan | null>(null);
   const close = (p: Plan, carry: { task_id: number; remaining_hours: number; allocated_hours: number }[]) => { const sum = { ...track(ctx, p), carry: carry.length };
     api.update((d) => { const x = d.plans.find((y) => y.id === p.id)!; x.sum = sum; x.status = 'closed'; x.tids.forEach((id) => { const t = d.tasks.find((y) => y.id === id); if (!t) return; if (state(ctx, t) === 'done') t.st = 'archived'; else if (state(ctx, t) === 'progress' && !t.tmid) t.st = 'todo'; });
