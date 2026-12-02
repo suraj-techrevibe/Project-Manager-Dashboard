@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
-import { calcPlan, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
+import { calcPlan, paidCapacity, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: { value: ClientRequestStatus; label: string }[] = [
@@ -54,9 +54,9 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
     const calc = calcPlan(ctx, plan);
     const capacity = ctx.people.map((staff) => {
       const existing = (calc.staff[staff.id]?.h ?? 0) + (calc.ext[staff.id]?.h ?? 0);
-      const target = staff.hpd * staff.util / 100 * calc.days;
+      const paid = paidCapacity(plan, staff, calc.days), target = paid * staff.util / 100;
       const requested = Number(request.weekly_allocations?.[staff.id] ?? 0);
-      const overhead = calc.overhead[staff.id] ?? 0, overheadAllowance = staff.hpd * calc.days * (1 - staff.util / 100);
+      const overhead = calc.overhead[staff.id] ?? 0, overheadAllowance = paid - target;
       const unestimated = calc.ext[staff.id]?.noEst ?? 0;
       return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance, unestimated };
     });
