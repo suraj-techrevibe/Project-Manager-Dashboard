@@ -138,8 +138,6 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-sm text-slate-900">{request.project_name}</b><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{statusLabel(request.status)}</span><span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{request.urgency}</span></div>
             <p className="mt-1 text-xs text-slate-600">{request.client_name} · Captured {request.created_at}{request.deadline ? ` · Requested by ${request.deadline}` : ''}</p>
-            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{request.scope}</p>
-            {request.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">Notes: {request.notes}</p>}
           </div>
           {request.status !== 'approved' && <label className={`${lbl} min-w-40`}>Assessment status<select className={`${inputCls} mt-1 block w-full`} value={request.status} onChange={(e) => { if (e.target.value === 'proposed') { prepare(request); return; } change(request.id, (x) => { x.status = e.target.value as ClientRequestStatus; }); setError(''); }}>{STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
         </div>
