@@ -107,7 +107,7 @@ export type PlanCalc = {
   phases: Record<string, { h: number; c: number }>; staff: Record<string, { h: number; c: number; t: Task[] }>; overhead: Record<string, number>; warnings: ['w' | 'r', string][];
 };
 export function calcPlan(c: Ctx, p: Plan): PlanCalc {
-  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, overhead: {}, warnings: [] };
+  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, overhead: {}, warnings: [] };
   c.people.forEach((s) => { R.staff[s.id] = { h: 0, c: 0, t: [] }; });
   R.tasks.forEach((t) => {
     const allocated = planHours(p, t), original = hours(t), r = rate(person(c, t.who));
@@ -157,7 +157,7 @@ export function track(c: Ctx, p: Plan): Summary {
     k.add = p.tids.filter((id) => !p.base.includes(id)).length;
     k.drop = bt.filter((t) => !p.tids.includes(t.id) || state(c, t) === 'cancelled').length;
   }
-  bt.forEach((t) => { const actual = p.actuals?.[String(t.id)]; if (actual !== undefined) { k.ph += p.baseAllocations?.[String(t.id)] ?? p.allocations?.[String(t.id)] ?? hours(t); k.pa += num(actual); k.n++; return; } t.subs.forEach((u) => { if (u.act === '' || u.act == null) return; k.ph += num(u.hrs); k.pa += num(u.act); k.n++; }); });
+  bt.forEach((t) => { if (p.actuals) { const actual = p.actuals[String(t.id)]; if (actual !== undefined) { k.ph += p.baseAllocations?.[String(t.id)] ?? p.allocations?.[String(t.id)] ?? hours(t); k.pa += num(actual); k.n++; } return; } t.subs.forEach((u) => { if (u.act === '' || u.act == null) return; k.ph += num(u.hrs); k.pa += num(u.act); k.n++; }); });
   return k;
 }
 
