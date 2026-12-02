@@ -23,7 +23,7 @@ export type Staff = { id: string; employee_id: string | null; name: string; mont
 export type Expense = { id: string; name: string; amt: number };
 export type PlanStatus = 'draft' | 'approved' | 'closed';
 export type Summary = { c: number; d: number; ot: number; add: number; drop: number; ph: number; pa: number; n: number; carry: number | null };
-export type AllocationChange = { id: number; at: string; task_id: number; field: 'included' | 'hours'; from: number | boolean; to: number | boolean; reason: string };
+export type AllocationChange = { id: number; at: string; task_id: number; field: 'included' | 'hours' | 'actual' | 'overhead'; staff_id?: string; from: number | boolean; to: number | boolean; reason: string };
 export type OperationalHours = { meetings: number; qa: number; coordination: number; other: number };
 export type CarryoverRecord = { task_id: number; source_plan_id: number; remaining_hours: number; allocated_hours: number; source_actual_hours: number | null };
 export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; actuals?: Record<string, number>; overhead?: Record<string, OperationalHours>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null };
@@ -137,12 +137,12 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
 }
 
 /** Staff whose weekly allocation plus existing Taskmandu work exceeds target productive capacity. */
-export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number }[] {
+export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number; overhead: number; overheadAllowance: number }[] {
   const r = calcPlan(c, p);
   return c.people.flatMap((staff) => {
     const tasks = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0), overhead = r.overhead[staff.id] ?? 0;
     const target = staff.hpd * staff.util / 100 * r.days, paid = staff.hpd * r.days, overheadAllowance = paid - target;
-    return tasks > target || overhead > overheadAllowance || tasks + overhead > paid ? [{ staff, hours: tasks, target, paid }] : [];
+    return tasks > target || overhead > overheadAllowance || tasks + overhead > paid ? [{ staff, hours: tasks, target, paid, overhead, overheadAllowance }] : [];
   });
 }
 
