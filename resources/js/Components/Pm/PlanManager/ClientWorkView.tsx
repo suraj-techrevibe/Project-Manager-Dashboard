@@ -66,6 +66,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
 
   const prepare = (request: ClientRequest) => {
     const r = review(request);
+    if (request.status !== 'capacity_review') { setError('Move the request to Capacity review before preparing a proposal.'); return; }
     if (!request.estimate_hours || request.estimate_hours <= 0) { setError('Enter a whole-project estimate before capacity review.'); return; }
     if (!r.plan) { setError('Choose an open weekly plan for this client work.'); return; }
     if (!r.valid) { setError('The weekly allocation must be greater than zero, no greater than the project estimate, fit each assigned person’s remaining capacity, and all existing Taskmandu work must have hour estimates.'); return; }
@@ -139,7 +140,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
             <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{request.scope}</p>
             {request.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">Notes: {request.notes}</p>}
           </div>
-          {request.status !== 'approved' && <label className={`${lbl} min-w-40`}>Assessment status<select className={`${inputCls} mt-1 block w-full`} value={request.status} onChange={(e) => { change(request.id, (x) => { x.status = e.target.value as ClientRequestStatus; }); setError(''); }}>{STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
+          {request.status !== 'approved' && <label className={`${lbl} min-w-40`}>Assessment status<select className={`${inputCls} mt-1 block w-full`} value={request.status} onChange={(e) => { if (e.target.value === 'proposed') { prepare(request); return; } change(request.id, (x) => { x.status = e.target.value as ClientRequestStatus; }); setError(''); }}>{STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
           <label className={lbl}>Whole-project estimate (hours)<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-36`} value={request.estimate_hours || ''} placeholder="Not estimated" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.estimate_hours = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
@@ -147,7 +148,7 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
         </div>
         {request.status !== 'approved' && r.plan && <div className="mt-3 rounded-lg border border-slate-200 p-3">
           <H2>Staff capacity review · {r.plan.name}</H2>
-          <p className={`${muted} mb-2`}>Set only the hours this request needs in the selected week. The whole-project estimate remains separate. Existing plan allocations and open Taskmandu work are deducted first.</p>
+          <p className={`${muted} mb-2`}>Set only the hours this request needs in the selected week. The whole-project estimate remains separate. Existing plan allocations and open Taskmandu work are deducted first. To make room, reduce or move lower-priority internal allocations in Plans → Edit (approved-plan changes are logged), choose another week, or add confirmed extra capacity in the plan's availability adjustments.</p>
           <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
             <b>{staff.name}</b><span className={muted}>Existing {existing.toFixed(1)}h</span><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
             <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
