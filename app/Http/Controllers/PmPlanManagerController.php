@@ -23,6 +23,32 @@ class PmPlanManagerController extends Controller
         return response()->json($this->present(PmPlanWorkspace::current()));
     }
 
+    /**
+     * Open Taskmandu tasks (from the local mirror) that staff are already working on.
+     * The Plan manager adds these to each person's load and can import them into a plan.
+     */
+    public function external(): JsonResponse
+    {
+        $cards = PmCard::query()
+            ->whereNotNull('task_id')
+            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            ->orderBy('due_at')
+            ->limit(3000)
+            ->get(['id', 'task_id', 'project_id', 'project_name', 'title', 'assignee', 'due_at', 'estimated_hours', 'status', 'priority', 'url']);
+
+        return response()->json(['cards' => $cards->map(fn (PmCard $c) => [
+            'task_id' => (string) $c->task_id,
+            'project_id' => $c->project_id,
+            'title' => $c->title,
+            'assignee' => $c->assignee,
+            'due' => $c->due_at?->toDateString(),
+            'hours' => (float) $c->estimated_hours,
+            'status' => $c->status,
+            'priority' => $c->priority,
+            'url' => $c->url,
+        ])->values()]);
+    }
+
     /** Replaces the whole workspace. The revision the page loaded must still be current. */
     public function save(Request $request): JsonResponse
     {
@@ -79,6 +105,7 @@ class PmPlanManagerController extends Controller
                 ! $project || empty($project['taskmandu_project_id']) => 'Link the project to a Taskmandu project first.',
                 ! $person || empty($person['employee_id']) => 'This person is not in Taskmandu, so the task stays here only.',
                 empty($task['due']) => 'Choose a due date first.',
+                ! empty($task['imported']) => 'This task already exists in Taskmandu. Edit it there.',
                 in_array($task['st'] ?? 'todo', ['cancelled', 'archived'], true) => 'Cancelled and archived tasks are not sent.',
                 default => null,
             };

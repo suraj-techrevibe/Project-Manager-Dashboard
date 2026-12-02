@@ -1,3 +1,4 @@
+import ImportExisting from './ImportExisting';
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
@@ -71,7 +72,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
       <p className={muted}>{money(c)} planned for all tasks{pr.budget ? ` · ${u}% of budget` : ''}</p></Card>
     <div className="flex flex-wrap items-center gap-3"><H2>Tasks ({ts.length})</H2>
       {SHOWN_FILTERS.map(([k, l, st]) => <label key={k} className={`${muted} flex items-center gap-1.5`}><input type="checkbox" checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} />{l} ({all.filter((t) => shown(ctx, t) === st).length})</label>)}
-      <span className="ml-auto flex gap-2"><button type="button" className={btnSecondary} onClick={() => api.update((d) => { d.tasks.push(newTask(d, pr.id)); })}>+ Add task</button>
+      <span className="ml-auto flex gap-2"><ImportExisting api={api} ctx={ctx} pid={pr.id} /><button type="button" className={btnSecondary} onClick={() => api.update((d) => { d.tasks.push(newTask(d, pr.id)); })}>+ Add task</button>
         <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : `Send ${unsent.length} to Taskmandu`}</button></span></div>
     {(() => { const bare = [...new Set(live.map((t) => ctx.people.find((p) => p.id === t.who)).filter((p) => p && !p.monthly).map((p) => p!.name))]; return bare.length ? <Warn>No cost rate yet for {bare.join(', ')}, so their tasks show NPR 0. Set monthly cost in Staff rates.</Warn> : null; })()}
     {msg && <Warn tone="i">{msg}</Warn>}

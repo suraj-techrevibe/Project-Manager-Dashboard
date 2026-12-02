@@ -54,6 +54,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::post('budgets/{budget}/approve', [PmBudgetController::class, 'approve'])->name('budgets.approve');
     Route::delete('budgets/{budget}', [PmBudgetController::class, 'destroy'])->name('budgets.destroy');
     Route::get('plan-manager', [PmPlanManagerController::class, 'show'])->name('plan-manager.show');
+    Route::get('plan-manager/external', [PmPlanManagerController::class, 'external'])->name('plan-manager.external');
     Route::put('plan-manager', [PmPlanManagerController::class, 'save'])->name('plan-manager.save');
     Route::post('plan-manager/send', [PmPlanManagerController::class, 'send'])->name('plan-manager.send');
     Route::get('weekly-plans', [PmWeeklyPlanController::class, 'index'])->name('weekly-plans.index');

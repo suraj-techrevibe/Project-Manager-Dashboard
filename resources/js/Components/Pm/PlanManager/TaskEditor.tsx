@@ -59,7 +59,7 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
       <span className={muted}>Standard phases adds planning, requirements, test, QA and rework from the Build hours.</span>
       <span className="ml-auto flex flex-wrap gap-2">
         {custom && !sent && <span className={muted}>Outside person: stays here only</span>}
-        {!custom && <button type="button" className={sent ? btnSecondary : btnPrimary} disabled={busy} onClick={() => send([t.id], sent)}>{sent ? 'Update in Taskmandu' : 'Send to Taskmandu'}</button>}
+        {t.imported ? <span className="text-xs text-slate-500">Existing Taskmandu task. Edit it in Taskmandu; hours here are for planning and cost only.</span> : !custom && <button type="button" className={sent ? btnSecondary : btnPrimary} disabled={busy} onClick={() => send([t.id], sent)}>{sent ? 'Update in Taskmandu' : 'Send to Taskmandu'}</button>}
         {!sent && <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id); d.plans.forEach((p) => { p.tids = p.tids.filter((i) => i !== t.id); p.base = p.base.filter((i) => i !== t.id); }); })} />}
       </span>
     </div>

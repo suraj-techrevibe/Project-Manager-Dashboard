@@ -13,7 +13,7 @@ export type Shown = 'backlog' | 'planned' | TaskState;
 export type Sub = { id: number; phase: string; title: string; hrs: number; act: number | '' };
 export type Task = {
   id: number; pid: number; title: string; desc: string; who: string; due: string; pri: string; st: TaskState; doneOn: string;
-  subs: Sub[]; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
+  subs: Sub[]; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
 };
 export type Project = {
   id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string;
@@ -30,7 +30,9 @@ export type Doc = {
 };
 export type Live = { status: string; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; doc?: Doc };
-export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; today: string };
+/** An open task that already exists in Taskmandu (from the local mirror). */
+export type ExtCard = { task_id: string; project_id: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; priority: string | null; url: string | null };
+export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; ext: ExtCard[]; today: string };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -82,12 +84,23 @@ export function loadStatus(s: Staff, h: number, days: number): ['Over paid hours
   return h > paid ? ['Over paid hours', 'r'] : h > target ? ['Over target', 'w'] : ['OK', ''];
 }
 
+export type Outside = { h: number; n: number; noEst: number; items: ExtCard[] };
+const assignees = (c: ExtCard) => (c.assignee ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+/** Work a person already has in Taskmandu that falls in the plan period (overdue included), excluding tasks this plan itself sent. */
+export function outside(c: Ctx, p: Plan, s: Staff): Outside {
+  const mine = new Set(c.doc.tasks.filter((t) => p.tids.includes(t.id) && t.tmid).map((t) => String(t.tmid)));
+  const items = c.ext.filter((x) => x.due && x.due <= p.end && !mine.has(x.task_id) && assignees(x).some((n) => sameName(n, s.name)));
+  const o: Outside = { h: 0, n: items.length, noEst: 0, items };
+  items.forEach((x) => { o.h += num(x.hours) / Math.max(1, assignees(x).length); if (!x.hours) o.noEst++; });
+  return o;
+}
+
 export type PlanCalc = {
-  tasks: Task[]; h: number; c: number; days: number;
+  tasks: Task[]; h: number; c: number; days: number; ext: Record<string, Outside>;
   phases: Record<string, { h: number; c: number }>; staff: Record<string, { h: number; c: number; t: Task[] }>; warnings: ['w' | 'r', string][];
 };
 export function calcPlan(c: Ctx, p: Plan): PlanCalc {
-  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog'), h: 0, c: 0, days: workingDays(p), phases: {}, staff: {}, warnings: [] };
+  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, warnings: [] };
   R.tasks.forEach((t) => {
     const r = rate(person(c, t.who)); const q = (R.staff[t.who] ??= { h: 0, c: 0, t: [] }); q.t.push(t);
     t.subs.forEach((u) => { const h = num(u.hrs); R.h += h; R.c += h * r; q.h += h; q.c += h * r; const f = (R.phases[u.phase] ??= { h: 0, c: 0 }); f.h += h; f.c += h * r; });
@@ -97,9 +110,9 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
     if (t.due < p.start || t.due > p.end) R.warnings.push(['w', `${t.title || 'Untitled'}: due date is outside the plan period`]);
   });
   c.people.forEach((s) => {
-    const q = R.staff[s.id]; if (!q) return;
-    const [l, k] = loadStatus(s, q.h, R.days);
-    if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned, ${l.toLowerCase()} (target ${hr(s.hpd * s.util / 100 * R.days)}, paid ${hr(s.hpd * R.days)})`]);
+    const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id]; if (!q) return;
+    const [l, k] = loadStatus(s, q.h + o.h, R.days);
+    if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned${o.h ? ` + ${hr(o.h)} already in Taskmandu` : ''}, ${l.toLowerCase()} (target ${hr(s.hpd * s.util / 100 * R.days)}, paid ${hr(s.hpd * R.days)})`]);
   });
   c.doc.projects.forEach((pr) => {
     const total = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled').reduce((a, t) => a + cost(c, t), 0);

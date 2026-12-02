@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
-import { clone, mergePeople, today, type Ctx, type Doc, type Live } from '../../../lib/pmPlan';
+import { clone, mergePeople, today, type Ctx, type Doc, type ExtCard, type Live } from '../../../lib/pmPlan';
 import { useEmployees } from '../Projects/ui';
 import type { Project as TaskmanduProject } from '../../../types/pm';
 
@@ -16,6 +16,7 @@ export function usePlanManager() {
   const { employees } = useEmployees();
   const [doc, setDoc] = useState<Doc | null>(null);
   const [live, setLive] = useState<Record<string, Live>>({});
+  const [ext, setExt] = useState<ExtCard[]>([]);
   const [projects, setProjects] = useState<TaskmanduProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -31,7 +32,8 @@ export function usePlanManager() {
   const load = useCallback(async () => {
     setLoading(true); setLoadError(null);
     try {
-      const [plan, list] = await Promise.all([pmApi.planManager(), pmApi.projects().catch(() => null)]);
+      const [plan, list, out] = await Promise.all([pmApi.planManager(), pmApi.projects().catch(() => null), pmApi.planExternal().catch(() => null)]);
+      if (out) setExt(out.data.cards);
       docRef.current = plan.data.doc ?? null; revision.current = plan.data.revision; dirty.current = false;
       setDoc(plan.data.doc ?? null); setLive(plan.data.live ?? {}); setSave('saved'); setSaveError(null); setLoadedAt(new Date());
       if (list) setProjects(list.data.projects);
@@ -81,7 +83,7 @@ export function usePlanManager() {
   }, [flush]);
 
   const people = useMemo(() => mergePeople(doc?.staff ?? [], employees), [doc?.staff, employees]);
-  const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, today: today() } : null), [doc, people, live]);
+  const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, ext, today: today() } : null), [doc, people, live, ext]);
 
   return { ctx, update, send, reload: load, loading, loadError, save, saveError, loadedAt, employees, projects, retry: flush };
 }

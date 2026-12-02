@@ -88,6 +88,25 @@ class PmPlanManagerTest extends TestCase
         PmCard::create(['title' => 'A', 'task_id' => 'tm1', 'status' => 'In Progress', 'external_id' => 'x1']);
         $this->getJson('/pm/api/plan-manager')->assertJsonPath('live.tm1.status', 'In Progress');
     }
+
+    public function test_external_lists_open_taskmandu_tasks_only(): void
+    {
+        PmCard::create(['title' => 'Open job', 'task_id' => 't1', 'project_id' => 'p1', 'assignee' => 'Ashim', 'status' => 'In Progress', 'due_at' => '2027-01-05', 'estimated_hours' => 4, 'external_id' => 'e1']);
+        PmCard::create(['title' => 'Finished', 'task_id' => 't2', 'project_id' => 'p1', 'assignee' => 'Ashim', 'status' => 'Completed', 'external_id' => 'e2']);
+        $cards = $this->getJson('/pm/api/plan-manager/external')->assertOk()->json('cards');
+        $this->assertCount(1, $cards);
+        $this->assertEquals(4, $cards[0]['hours']);
+    }
+
+    public function test_imported_tasks_are_never_sent_back(): void
+    {
+        $this->mock(TaskmanduSync::class)->shouldReceive('run')->never();
+        $doc = $this->doc(['projects' => [['id' => 1, 'taskmandu_project_id' => 'p1', 'name' => 'A', 'to' => '', 'sum' => '', 'terms' => '', 'budget' => 0, 'svc' => '', 'rev' => 0, 'exp' => 0, 'month' => '', 'days' => 0]],
+            'tasks' => [['id' => 2, 'pid' => 1, 'title' => 'Open job', 'desc' => '', 'who' => 'e1', 'due' => '2027-01-05', 'pri' => 'Medium', 'st' => 'todo', 'doneOn' => '', 'imported' => true, 'tmid' => 't1', 'subs' => []]]]);
+        $this->putJson('/pm/api/plan-manager', ['revision' => 1, 'doc' => $doc])->assertOk();
+        $r = $this->postJson('/pm/api/plan-manager/send', ['task_ids' => [2], 'update' => true])->assertOk();
+        $this->assertFalse($r->json('results.0.ok'));
+    }
 }
 
 class PmWorkspaceDefaults
@@ -96,4 +115,5 @@ class PmWorkspaceDefaults
     {
         return PmPlanWorkspace::blank();
     }
+
 }

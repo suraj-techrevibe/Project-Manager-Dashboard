@@ -145,6 +145,7 @@ export const pmApi = {
 
   // ---- Weekly assignment plans (local PM records; approved tickets publish through the shared Taskmandu ticket publisher) ----
   // ---- Plan manager (private workspace; Send creates tasks in Taskmandu) ----
+  planExternal: () => api.get<{ cards: import('./pmPlan').ExtCard[] }>('/plan-manager/external'),
   planManager: () => api.get<import('./pmPlan').PlanResponse>('/plan-manager'),
   savePlanManager: (revision: number, doc: import('./pmPlan').Doc) => api.put<import('./pmPlan').PlanResponse>('/plan-manager', { revision, doc }),
   sendPlanManager: (task_ids: number[], update: boolean) =>
