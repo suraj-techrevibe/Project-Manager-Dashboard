@@ -16,7 +16,7 @@ use Throwable;
  */
 class PmPlanManagerController extends Controller
 {
-    private const LISTS = ['staff', 'exp', 'projects', 'tasks', 'plans'];
+    private const LISTS = ['staff', 'exp', 'projects', 'tasks', 'plans', 'requests'];
 
     public function show(): JsonResponse
     {
@@ -61,6 +61,7 @@ class PmPlanManagerController extends Controller
             'doc.exp' => 'present|array|max:100',
             'doc.projects' => 'present|array|max:300',
             'doc.tasks' => 'present|array|max:3000',
+            'doc.requests' => 'present|array|max:500',
             'doc.plans' => 'present|array|max:500',
         ]);
         abort_if(strlen(json_encode($request->input('doc'))) > 3_000_000, 413, 'This workspace is too large to save.');

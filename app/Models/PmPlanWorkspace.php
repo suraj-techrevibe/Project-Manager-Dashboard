@@ -23,6 +23,7 @@ class PmPlanWorkspace extends Model
             'exp' => [],
             'projects' => [],
             'tasks' => [],
+            'requests' => [],
             'plans' => [],
         ];
     }
