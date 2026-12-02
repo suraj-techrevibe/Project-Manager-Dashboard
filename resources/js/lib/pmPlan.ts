@@ -169,7 +169,7 @@ export type ProjectFigures = { pr: Project; h: number; l: number; rev: number; e
 export function projectFigures(c: Ctx, pr: Project): ProjectFigures {
   const ts = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled');
   const h = ts.reduce((a, t) => a + hours(t), 0), l = ts.reduce((a, t) => a + cost(c, t), 0);
-  const m = Math.min(90, num(c.doc.margin)), est = !(num(pr.rev) > 0), rev = est ? l / (1 - m / 100) : num(pr.rev), ex = num(pr.exp);
+  const m = Math.min(90, num(c.doc.margin)), est = !(num(pr.rev) > 0), ex = num(pr.exp), rev = est ? (l + ex) / (1 - m / 100) : num(pr.rev);
   return { pr, h, l, rev, est, ex, p: rev - l - ex, d: num(pr.days) };
 }
 export const quote = (c: Ctx, labour: number) => labour / (1 - Math.min(90, num(c.doc.margin)) / 100);
