@@ -16,7 +16,6 @@ export default function NeedsYouList({ summary, workload, followupOpen, onNaviga
 }) {
   const [opsApprovals, setOpsApprovals] = useState(0);
   const [opsChanges, setOpsChanges] = useState(0);
-  const [weeklyApprovals, setWeeklyApprovals] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -24,9 +23,6 @@ export default function NeedsYouList({ summary, workload, followupOpen, onNaviga
       if (!live) return;
       setOpsApprovals(data.plans.filter((p) => p.status === 'submitted_for_approval').length);
       setOpsChanges(data.plans.filter((p) => p.status === 'changes_requested').length);
-    }).catch(() => undefined);
-    pmApi.weeklyPlans().then(({ data }) => {
-      if (live) setWeeklyApprovals(data.plans.filter((p) => p.status === 'submitted_for_approval').length);
     }).catch(() => undefined);
     return () => { live = false; };
   }, []);
@@ -36,7 +32,6 @@ export default function NeedsYouList({ summary, workload, followupOpen, onNaviga
   const blocked = workload.reduce((n, w) => n + (w.blocked ?? 0), 0);
 
   const items: Item[] = ([
-    { key: 'weekly', n: weeklyApprovals, label: 'weekly plan awaiting your approval', why: 'Nothing is created in Taskmandu until you approve.', tab: 'weekly-plan', urgent: true },
     { key: 'opsplan', n: opsApprovals, label: 'operations plan awaiting approval', why: 'Submitted for your decision.', tab: 'operations', urgent: true },
     { key: 'opschanges', n: opsChanges, label: 'operations plan sent back for changes', why: 'Waiting on you to review the update.', tab: 'operations' },
     { key: 'req', n: c.requests_for_decision, label: 'client requests to decide', why: 'Approve, decline or ask for clarification.', tab: 'operations', urgent: true },

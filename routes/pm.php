@@ -12,6 +12,7 @@ use App\Http\Controllers\PmAssistantController;
 use App\Http\Controllers\PmAutomationController;
 use App\Http\Controllers\PmDraftController;
 use App\Http\Controllers\PmMeetingTicketController;
+use App\Http\Controllers\PmPlanManagerController;
 use App\Http\Controllers\PmWeeklyPlanController;
 use App\Http\Controllers\PmBudgetController;
 use App\Http\Controllers\ProjectController;
@@ -32,7 +33,8 @@ Route::middleware('auth')->prefix('pm')->name('pm.')->group(function () {
     Route::get('projects', [PmPageController::class, 'projects'])->name('page.projects');
     Route::get('minutes', [PmPageController::class, 'minutes'])->name('page.minutes');
     Route::get('brief', [PmPageController::class, 'brief'])->name('page.brief');
-    Route::get('weekly-plan', [PmPageController::class, 'weeklyPlan'])->name('page.weekly-plan');
+    Route::get('plan-manager', [PmPageController::class, 'planManager'])->name('page.plan-manager');
+    Route::redirect('weekly-plan', '/pm/plan-manager');
     Route::get('reports', [PmPageController::class, 'reports'])->name('page.reports');
     Route::get('scope', [PmPageController::class, 'scope'])->name('page.scope');
     Route::get('git', [PmPageController::class, 'git'])->name('page.git');
@@ -51,6 +53,9 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::patch('budgets/{budget}', [PmBudgetController::class, 'update'])->name('budgets.update');
     Route::post('budgets/{budget}/approve', [PmBudgetController::class, 'approve'])->name('budgets.approve');
     Route::delete('budgets/{budget}', [PmBudgetController::class, 'destroy'])->name('budgets.destroy');
+    Route::get('plan-manager', [PmPlanManagerController::class, 'show'])->name('plan-manager.show');
+    Route::put('plan-manager', [PmPlanManagerController::class, 'save'])->name('plan-manager.save');
+    Route::post('plan-manager/send', [PmPlanManagerController::class, 'send'])->name('plan-manager.send');
     Route::get('weekly-plans', [PmWeeklyPlanController::class, 'index'])->name('weekly-plans.index');
     Route::post('weekly-plans', [PmWeeklyPlanController::class, 'store'])->name('weekly-plans.store');
     Route::get('weekly-plans/{plan}', [PmWeeklyPlanController::class, 'show'])->name('weekly-plans.show');

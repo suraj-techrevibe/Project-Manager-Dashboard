@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PmCard;
+use App\Models\PmPlanWorkspace;
+use App\Services\Pm\TaskmanduSync;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Plan manager. Plans, costs and proposals are private records saved here.
+ * Nothing reaches Taskmandu until the PM presses Send, and only for people who exist in Taskmandu.
+ */
+class PmPlanManagerController extends Controller
+{
+    private const LISTS = ['staff', 'exp', 'projects', 'tasks', 'plans'];
+
+    public function show(): JsonResponse
+    {
+        return response()->json($this->present(PmPlanWorkspace::current()));
+    }
+
+    /** Replaces the whole workspace. The revision the page loaded must still be current. */
+    public function save(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'revision' => 'required|integer|min:1',
+            'doc' => 'required|array',
+            'doc.sizes' => 'required|array',
+            'doc.addon' => 'required|array',
+            'doc.staff' => 'present|array|max:300',
+            'doc.exp' => 'present|array|max:100',
+            'doc.projects' => 'present|array|max:300',
+            'doc.tasks' => 'present|array|max:3000',
+            'doc.plans' => 'present|array|max:500',
+        ]);
+        abort_if(strlen(json_encode($request->input('doc'))) > 3_000_000, 413, 'This workspace is too large to save.');
+
+        $workspace = DB::transaction(function () use ($data, $request) {
+            $row = PmPlanWorkspace::query()->lockForUpdate()->first() ?? PmPlanWorkspace::current();
+            abort_if($row->revision !== (int) $data['revision'], 409, 'This was changed somewhere else. Reload to see the latest.');
+            $row->update(['data' => $this->clean($request->input('doc')), 'revision' => $row->revision + 1]);
+
+            return $row->fresh();
+        });
+
+        return response()->json($this->present($workspace, false));
+    }
+
+    /**
+     * Creates the chosen tasks and their subtasks in Taskmandu. A task that was sent before is updated in place.
+     * Tasks for people typed in by hand, and projects not linked to Taskmandu, are reported and left alone.
+     */
+    public function send(Request $request, PmMeetingTicketController $publisher, TaskmanduSync $sync): JsonResponse
+    {
+        $data = $request->validate(['task_ids' => 'required|array|min:1|max:100', 'task_ids.*' => 'integer']);
+
+        $row = PmPlanWorkspace::current();
+        $doc = $row->data;
+        $staff = collect($doc['staff'])->keyBy('id');
+        $projects = collect($doc['projects'])->keyBy('id');
+
+        $payload = [];
+        $map = [];
+        $results = [];
+        foreach ($data['task_ids'] as $taskId) {
+            $index = collect($doc['tasks'])->search(fn ($t) => (int) $t['id'] === (int) $taskId);
+            if ($index === false) {
+                continue;
+            }
+            $task = $doc['tasks'][$index];
+            $project = $projects->get($task['pid']);
+            $person = $staff->get($task['who'] ?? '') ?? $this->employeePerson($task['who'] ?? '');
+            $why = match (true) {
+                ! trim((string) $task['title']) => 'Add a task title first.',
+                ! $project || empty($project['taskmandu_project_id']) => 'Link the project to a Taskmandu project first.',
+                ! $person || empty($person['employee_id']) => 'This person is not in Taskmandu, so the task stays here only.',
+                empty($task['due']) => 'Choose a due date first.',
+                in_array($task['st'] ?? 'todo', ['cancelled', 'archived'], true) => 'Cancelled and archived tasks are not sent.',
+                default => null,
+            };
+            if ($why) {
+                $results[] = ['task_id' => $task['id'], 'ok' => false, 'error' => $why];
+
+                continue;
+            }
+
+            $due = $task['due'];
+            $hours = collect($task['subs'])->sum(fn ($s) => (float) ($s['hrs'] ?? 0));
+            $payload[] = [
+                'title' => trim($task['title']),
+                'description' => (string) ($task['desc'] ?? ''),
+                'level' => null,
+                'estimate_hours' => $hours ?: null,
+                'priority' => $task['pri'] ?? 'Medium',
+                'assignee_employee_id' => $person['employee_id'],
+                'due_date' => $due,
+                'project_id' => $project['taskmandu_project_id'],
+                'project_name' => $project['name'],
+                'project_confirmed' => true,
+                'subtasks' => collect($task['subs'])->filter(fn ($s) => trim((string) ($s['title'] ?: $s['phase'])) !== '')->map(fn ($s) => [
+                    'title' => trim(($s['phase'] ?? '').': '.($s['title'] ?: ($s['phase'] ?? ''))),
+                    'assignee_employee_id' => $person['employee_id'],
+                    'due_date' => $due,
+                ])->values()->all(),
+            ];
+            $map[] = $index;
+        }
+
+        if ($payload) {
+            try {
+                // Refresh the local mirror first, so a task already in Taskmandu is recognised and not duplicated.
+                $sync->run();
+                $publication = $publisher->publishTickets($payload, (string) ($request->user()?->name ?? 'PM'), (bool) $request->boolean('update'));
+                foreach ($publication['results'] as $result) {
+                    $index = $map[$result['index']];
+                    $task = &$doc['tasks'][$index];
+                    if (! empty($result['ok'])) {
+                        $task['tmid'] = $result['task_id'] ?? null;
+                        $task['sent_at'] = now()->toIso8601String();
+                        $task['send_error'] = null;
+                    } else {
+                        $task['send_error'] = $result['error'] ?? 'Taskmandu refused this task.';
+                    }
+                    $results[] = ['task_id' => $task['id'], 'ok' => ! empty($result['ok']), 'error' => $result['error'] ?? null, 'action' => $result['action'] ?? null];
+                    unset($task);
+                }
+            } catch (Throwable $e) {
+                foreach ($map as $index) {
+                    $results[] = ['task_id' => $doc['tasks'][$index]['id'], 'ok' => false, 'error' => 'Taskmandu could not be reached: '.$e->getMessage()];
+                }
+            }
+        }
+
+        $row->update(['data' => $doc, 'revision' => $row->revision + 1]);
+
+        return response()->json(['results' => $results] + $this->present($row->fresh()));
+    }
+
+    /** Staff typed in by hand have ids like "c:3". Any other id is a Taskmandu employee id. */
+    private function employeePerson(string $id): ?array
+    {
+        return $id !== '' && ! str_starts_with($id, 'c:') ? ['employee_id' => $id] : null;
+    }
+
+    private function present(PmPlanWorkspace $row, bool $withDoc = true): array
+    {
+        $out = ['revision' => $row->revision, 'live' => $this->live($row->data)];
+        if ($withDoc) {
+            $out['doc'] = $row->data;
+        }
+
+        return $out;
+    }
+
+    /** Current Taskmandu status of every task that was sent, from the local mirror (refreshed every five minutes). */
+    private function live(array $doc): array
+    {
+        $ids = collect($doc['tasks'] ?? [])->pluck('tmid')->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        return PmCard::query()->whereIn('task_id', $ids)->get()->mapWithKeys(fn (PmCard $c) => [
+            (string) $c->task_id => ['status' => $c->status, 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)],
+        ])->all();
+    }
+
+    private function clean(array $doc): array
+    {
+        $out = PmPlanWorkspace::blank();
+        foreach ($doc as $key => $value) {
+            if (array_key_exists($key, $out)) {
+                $out[$key] = $value;
+            }
+        }
+        foreach (self::LISTS as $list) {
+            $out[$list] = array_values($out[$list] ?? []);
+        }
+
+        return $out;
+    }
+}

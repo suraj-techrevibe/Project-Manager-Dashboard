@@ -10,7 +10,7 @@ import NeedsYouList from '@/Components/Pm/NeedsYouList';
 import TeamWorkloadPage from '@/Components/Pm/TeamWorkloadPage';
 import TodayCommandCenter, { type CcCard, type CcAnswer, type RiskProject } from '@/Components/Pm/TodayCommandCenter';
 import BriefDrafter from '@/Components/Pm/BriefDrafter';
-import WeeklyAssignmentPlanner from '@/Components/Pm/WeeklyAssignmentPlanner';
+import PlanManagerPanel from '@/Components/Pm/PlanManagerPanel';
 import GitPanel from '@/Components/Pm/GitPanel';
 import MeetingMinutesPanel from '@/Components/Pm/StructuredMeetingMinutesPanel';
 import ProjectsPanel from '@/Components/Pm/ProjectsPanel';
@@ -29,7 +29,7 @@ import { PM_PAGES, usePmPage, visitPm, type PmPage } from '@/lib/pmNav';
 import type { PmFlag, TaskFocus, TodayData, Project } from '@/types/pm';
 
 /** Tabs whose data is loaded on mount; they are re-mounted every time you come back so they never show stale data. Their place (open project / meeting) lives in the URL, so nothing is lost. */
-const REFETCH_ON_OPEN: PmPage[] = ['operations', 'projects', 'minutes', 'weekly-plan', 'reports', 'qa-reports', 'dictionary'];
+const REFETCH_ON_OPEN: PmPage[] = ['operations', 'projects', 'minutes', 'reports', 'qa-reports', 'dictionary'];
 
 /** A tab's panel, mounted the first time you open it and then only hidden — so coming back is instant. */
 function Pane({ show, children }: { show: boolean; children: ReactNode }) {
@@ -394,7 +394,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
           <MeetingMinutesPanel key={gen.minutes ?? 0} />
         </Pane>}
         {mounted('brief') && <Pane show={page === 'brief'}><BriefDrafter /></Pane>}
-        {mounted('weekly-plan') && <Pane show={page === 'weekly-plan'}><WeeklyAssignmentPlanner key={gen['weekly-plan'] ?? 0} /></Pane>}
+        {mounted('plan-manager') && <Pane show={page === 'plan-manager'}><PlanManagerPanel /></Pane>}
         {mounted('reports') && <Pane show={page === 'reports'}><ReportsPanel key={gen.reports ?? 0} /></Pane>}
         {mounted('scope') && <Pane show={page === 'scope'}><ScopeCheck /></Pane>}
         {mounted('git') && <Pane show={page === 'git'}><GitPanel /></Pane>}

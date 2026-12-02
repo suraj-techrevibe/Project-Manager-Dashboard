@@ -16,7 +16,7 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
   projects: { icon: 'folder', blurb: 'Projects, tasks, members and documents' },
   minutes: { icon: 'clock', blurb: 'Capture meetings and turn them into work' },
   brief: { icon: 'notes', blurb: 'Draft a brief and push it to Taskmandu as tickets' },
-  'weekly-plan': { icon: 'calendar-check', blurb: 'Plan, approve and automatically release the weekly task batch' },
+  'plan-manager': { icon: 'calendar-check', blurb: 'Plan tasks and hours, see cost and profit, and build proposals' },
   reports: { icon: 'chart', blurb: 'Progress and delivery reporting' },
   scope: { icon: 'target', blurb: 'Check requests against agreed scope' },
   git: { icon: 'branch', blurb: 'Repository activity and delivery signals' },
@@ -29,7 +29,7 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
 
 const GROUPS: { title: string; keys: PmPage[] }[] = [
   { title: 'Overview', keys: ['today'] },
-  { title: 'Team', keys: ['team', 'weekly-plan'] },
+  { title: 'Team', keys: ['team', 'plan-manager'] },
   { title: 'Work', keys: ['projects', 'operations', 'minutes', 'brief'] },
   { title: 'Quality & delivery', keys: ['qa', 'qa-reports', 'scope', 'git'] },
   { title: 'Insights & setup', keys: ['reports', 'dictionary'] },

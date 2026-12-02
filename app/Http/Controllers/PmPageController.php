@@ -40,9 +40,9 @@ class PmPageController extends Controller
         return Inertia::render('Pm/App', ['page' => 'brief']);
     }
 
-    public function weeklyPlan(): Response
+    public function planManager(): Response
     {
-        return Inertia::render('Pm/App', ['page' => 'weekly-plan']);
+        return Inertia::render('Pm/App', ['page' => 'plan-manager']);
     }
 
     public function reports(): Response

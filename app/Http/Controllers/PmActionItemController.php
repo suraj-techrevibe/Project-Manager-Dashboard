@@ -12,7 +12,7 @@ class PmActionItemController extends Controller
     /** Where "Send to…" can go. Each opens that destination's create form, filled from the note. */
     public const TARGETS = [
         'task' => 'Taskmandu task', 'goal' => 'Operations goal', 'request' => 'Operations request', 'idea' => 'Operations idea',
-        'minutes' => 'Meeting minutes action', 'brief' => 'Brief to tickets', 'qa' => 'QA item', 'weekly' => 'Weekly plan',
+        'minutes' => 'Meeting minutes action', 'brief' => 'Brief to tickets', 'qa' => 'QA item',
     ];
 
     public function index(Request $request): JsonResponse

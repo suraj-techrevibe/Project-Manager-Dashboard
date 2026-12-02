@@ -1,0 +1,56 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { btnSecondary } from '../ui/kit';
+import { dn, hr, num, shown, state, type Ctx, type Shown, type Task } from '../../../lib/pmPlan';
+import type { PlanApi } from './usePlanManager';
+
+export type View = { v: 'plans' | 'edit' | 'report' | 'projects' | 'pedit' | 'proposal' | 'backlog' | 'staff' | 'util' | 'profit' | 'guide'; id?: number };
+export type Props = { api: PlanApi; ctx: Ctx; go: (v: View) => void };
+
+export const inputCls = 'rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-500';
+export const card = 'rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
+export const lbl = 'block text-[11px] font-medium text-slate-500';
+export const muted = 'text-xs text-slate-500';
+
+export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => <section className={`${card} ${className}`}>{children}</section>;
+export const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-sm font-semibold text-slate-900">{children}</h2>;
+export const Stat = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: string }) => (
+  <div className={card}><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-2xl font-semibold tabular-nums ${tone ?? 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>
+);
+export const Bar = ({ pct, color = '#4f46e5' }: { pct: number; color?: string }) => <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-2" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>;
+export const Warn = ({ tone = 'w', children }: { tone?: 'w' | 'r' | 'i'; children: ReactNode }) => (
+  <div className={`rounded-lg px-3 py-2 text-xs ${tone === 'r' ? 'bg-red-50 text-red-700' : tone === 'i' ? 'bg-indigo-50 text-slate-800' : 'bg-amber-50 text-amber-800'}`}>{children}</div>
+);
+export const Table = ({ children, min = 520 }: { children: ReactNode; min?: number }) => <div className="overflow-x-auto"><table className="w-full border-collapse text-sm" style={{ minWidth: min }}>{children}</table></div>;
+export const th = 'border-b border-slate-200 px-2 py-1.5 text-left text-xs font-semibold text-slate-600';
+export const td = 'border-b border-slate-100 px-2 py-1.5 align-top';
+
+const STATE_CLS: Record<Shown, string> = {
+  backlog: 'bg-slate-100 text-slate-600', planned: 'bg-indigo-50 text-indigo-700', progress: 'bg-amber-50 text-amber-800', done: 'bg-emerald-50 text-emerald-800',
+  cancelled: 'bg-red-50 text-red-700', archived: 'bg-slate-100 text-slate-600', todo: 'bg-slate-100 text-slate-600',
+};
+export const LABEL: Record<Shown, string> = { backlog: 'Backlog', planned: 'Planned', progress: 'In progress', done: 'Done', archived: 'Archived', cancelled: 'Cancelled', todo: 'To do' };
+export const StatePill = ({ ctx, t }: { ctx: Ctx; t: Task }) => { const k = shown(ctx, t); return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATE_CLS[k]}`}>{LABEL[k]}</span>; };
+export const SentPill = ({ ctx, t }: { ctx: Ctx; t: Task }) => {
+  if (!t.tmid) return null; const l = ctx.live[t.tmid];
+  return <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800">{l ? `Taskmandu: ${l.status}` : 'Sent to Taskmandu'}</span>;
+};
+
+/** A number box that lets you clear it and type decimals without the value jumping around. */
+export function NumField({ value, onCommit, className = '', ...rest }: { value: number | ''; onCommit: (n: number) => void; className?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>) {
+  const [s, setS] = useState(value === '' || value === 0 ? '' : String(value));
+  useEffect(() => { if (num(s) !== num(value)) setS(value === '' || value === 0 ? '' : String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <input {...rest} type="number" min="0" className={`${inputCls} ${className}`} value={s} onChange={(e) => { setS(e.target.value); onCommit(e.target.value === '' ? 0 : num(e.target.value)); }} />;
+}
+
+/** Two-step button for deleting: the first press asks, the second does it. */
+export function ConfirmButton({ label, sure = 'Sure? Delete', onConfirm, className = '' }: { label: string; sure?: string; onConfirm: () => void; className?: string }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => { if (!armed) return; const t = window.setTimeout(() => setArmed(false), 4000); return () => window.clearTimeout(t); }, [armed]);
+  return <button type="button" className={`${btnSecondary} ${armed ? '!border-red-400 !text-red-700' : ''} ${className}`} onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}>{armed ? sure : label}</button>;
+}
+
+export const dueText = (ctx: Ctx, t: Task) => {
+  const k = state(ctx, t); const late = !['done', 'archived', 'cancelled'].includes(k) && t.due && t.due < ctx.today;
+  return <span className={late ? 'font-medium text-red-700' : ''}>due {dn(t.due)}{late ? ' · overdue' : ''}</span>;
+};
+export const hrs = hr;

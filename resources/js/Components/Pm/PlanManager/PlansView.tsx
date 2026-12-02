@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { btnPrimary, btnSecondary } from '../ui/kit';
+import { PHASES, PHASE_COLOR, calcPlan, cost, dn, hours, hr, isDone, loadStatus, money, person, quote, rate, shown, state, track, type Plan } from '../../../lib/pmPlan';
+import { setState as setTaskState, toBacklog } from './actions';
+import { Bar, Card, ConfirmButton, H2, SentPill, Stat, StatePill, Table, Warn, dueText, inputCls, lbl, muted, td, th, type Props } from './shared';
+
+const STATUS: Record<Plan['status'], [string, string]> = { draft: ['Draft', 'bg-slate-100 text-slate-700'], approved: ['Approved', 'bg-indigo-50 text-indigo-700'], closed: ['Closed', 'bg-slate-100 text-slate-500'] };
+const Status = ({ p }: { p: Plan }) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[p.status][1]}`}>{STATUS[p.status][0]}</span>;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+function nextWeek(): { start: string; end: string } { const s = new Date(); s.setUTCDate(s.getUTCDate() + ((7 - s.getUTCDay()) % 7)); const e = new Date(s); e.setUTCDate(e.getUTCDate() + 5); return { start: iso(s), end: iso(e) }; }
+
+export function PlansView({ api, ctx, go }: Props) {
+  const { doc } = ctx; const [err, setErr] = useState<string | null>(null);
+  const approve = (p: Plan) => { if (!p.tids.length) { setErr(`Tick at least one task in "${p.name}" before approving it.`); return; } setErr(null); api.update((d) => { const x = d.plans.find((y) => y.id === p.id)!; x.base = [...x.tids]; x.status = 'approved'; }); };
+  const close = (p: Plan) => { const sum = { ...track(ctx, p), carry: p.base.filter((id) => { const t = doc.tasks.find((x) => x.id === id); return t && !['done', 'archived', 'cancelled'].includes(state(ctx, t)); }).length };
+    api.update((d) => { const x = d.plans.find((y) => y.id === p.id)!; x.sum = sum; x.status = 'closed'; x.tids.forEach((id) => { const t = d.tasks.find((y) => y.id === id); if (!t) return; if (t.st === 'done') t.st = 'archived'; else if (t.st === 'progress' && !t.tmid) t.st = 'todo'; }); }); };
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Plans</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
+      <button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id: d.nid++, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div>
+    {err && <Warn tone="r">{err}</Warn>}
+    {doc.plans.map((p) => { const R = calcPlan(ctx, p), k = track(ctx, p);
+      return <Card key={p.id}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b className="text-base">{p.name}</b> <Status p={p} />
+        <p className={muted}>{dn(p.start)} – {dn(p.end)} · {R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{R.warnings.length ? ` · ${R.warnings.length} warnings` : ''}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{p.status === 'closed' ? ` · carry-over ${k.carry}` : ''}</p>
+        {p.status !== 'draft' && k.c > 0 && <div className="mt-1.5 w-64"><Bar pct={k.d / k.c * 100} color="#16a34a" /></div>}</div>
+        <div className="flex flex-wrap gap-2">{p.status === 'draft' && <button type="button" className={btnPrimary} onClick={() => approve(p)}>Approve plan</button>}
+          {p.status === 'approved' && <ConfirmButton label="Close plan" sure="Sure? Archive done tasks" onConfirm={() => close(p)} />}
+          <button type="button" className={btnSecondary} onClick={() => go({ v: 'report', id: p.id })}>View report</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'edit', id: p.id })}>Edit</button>
+          <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.plans = d.plans.filter((x) => x.id !== p.id); })} /></div></div></Card>; })}
+    {!doc.plans.length && <Card><p className="text-sm text-slate-500">No plans yet.</p></Card>}
+  </div>;
+}
+
+export function PlanEdit({ api, ctx, go, id }: Props & { id: number }) {
+  const p = ctx.doc.plans.find((x) => x.id === id); const [nb, setNb] = useState(true);
+  if (!p) return <Warn>This plan no longer exists.</Warn>;
+  const edit = (fn: (x: Plan) => void) => api.update((d) => { const x = d.plans.find((y) => y.id === id); if (x) fn(x); });
+  return <div className="space-y-4">
+    <div className="flex items-start justify-between gap-2"><h2 className="text-base font-semibold text-slate-900">Edit plan <Status p={p} /></h2><button type="button" className={btnSecondary} onClick={() => go({ v: 'plans' })}>‹ Plans</button></div>
+    {p.status === 'closed' && <Warn>This plan is closed, so its tasks are locked. Start a new plan to pick from the backlog.</Warn>}
+    {p.status === 'approved' && <Warn>This plan is approved. Adding or removing tasks now counts as a scope change.</Warn>}
+    <Card><div className="flex flex-wrap gap-3"><label className={lbl}>Name<input className={`${inputCls} mt-1 block w-64`} value={p.name} onChange={(e) => edit((x) => { x.name = e.target.value; })} /></label>
+      <label className={lbl}>Start<input type="date" className={`${inputCls} mt-1 block`} value={p.start} onChange={(e) => edit((x) => { x.start = e.target.value; })} /></label>
+      <label className={lbl}>End<input type="date" className={`${inputCls} mt-1 block`} value={p.end} onChange={(e) => edit((x) => { x.end = e.target.value; })} /></label></div>
+      <label className={`${lbl} mt-3`}>Notes<textarea className={`${inputCls} mt-1 w-full`} rows={2} value={p.notes} onChange={(e) => edit((x) => { x.notes = e.target.value; })} /></label></Card>
+    <Card><div className="flex items-center justify-between"><H2>Tasks in this plan</H2><label className={`${muted} flex items-center gap-1.5`}><input type="checkbox" checked={nb} onChange={(e) => setNb(e.target.checked)} />Backlog</label></div>
+      <p className={`${muted} mb-2`}>Unticking only removes a task from this plan. It stays in its project as backlog.</p>
+      {ctx.doc.projects.map((pr) => <div key={pr.id} className="mb-3"><b className="text-sm">{pr.name}</b>
+        {ctx.doc.tasks.filter((t) => t.pid === pr.id && (p.tids.includes(t.id) || (nb ? shown(ctx, t) === 'backlog' : false) || ['planned', 'progress'].includes(shown(ctx, t)))).map((t) => {
+          const off = p.status === 'closed' || ((isDone(ctx, t) || ['cancelled', 'archived'].includes(state(ctx, t))) && !p.tids.includes(t.id));
+          return <label key={t.id} className="flex flex-wrap items-center gap-2 py-1.5 text-sm"><input type="checkbox" disabled={off} checked={p.tids.includes(t.id)} onChange={(e) => edit((x) => { x.tids = x.tids.filter((i) => i !== t.id); if (e.target.checked) x.tids.push(t.id); })} />
+            {t.title || 'Untitled'} <StatePill ctx={ctx} t={t} /><span className={muted}>· {ctx.people.find((s) => s.id === t.who)?.name ?? 'Unassigned'} · {hr(hours(t))} · due {dn(t.due)}</span></label>; })}
+        {!ctx.doc.tasks.some((t) => t.pid === pr.id) && <p className={muted}>No tasks yet</p>}</div>)}
+      {!ctx.doc.projects.length && <p className={muted}>Add a project first.</p>}</Card>
+  </div>;
+}
+
+export function PlanReport({ api, ctx, go, id }: Props & { id: number }) {
+  const p = ctx.doc.plans.find((x) => x.id === id); if (!p) return <Warn>This plan no longer exists.</Warn>;
+  const R = calcPlan(ctx, p), k = track(ctx, p), m = ctx.doc.margin, dr = p.status === 'draft', lock = p.status === 'closed';
+  const ids = [...new Set([...(dr ? [] : p.base), ...p.tids])], rows = ids.map((i) => ctx.doc.tasks.find((t) => t.id === i)).filter((t): t is NonNullable<typeof t> => !!t && shown(ctx, t) !== 'backlog');
+  const Hd = ({ n, t }: { n: number; t: string }) => <h2 className="mb-2 mt-6 text-base font-semibold text-slate-900">{n}. {t}</h2>;
+  return <div className="space-y-2">
+    <div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={btnSecondary} onClick={() => go({ v: 'plans' })}>‹ Plans</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'edit', id })}>Edit plan</button><button type="button" className={btnPrimary} onClick={() => window.print()}>Print or save as PDF</button></div>
+    <Card><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Plan review · {STATUS[p.status][0]}</p><h1 className="text-2xl font-semibold text-slate-900">{p.name}</h1>
+      <p className={muted}>{dn(p.start)} – {dn(p.end)} · {R.days} working day{R.days > 1 ? 's' : ''}</p>
+      <Hd n={1} t="Summary" /><div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Tasks" value={R.tasks.length} /><Stat label="Hours" value={hr(R.h)} /><Stat label="Labor cost" value={money(R.c)} /><Stat label={`Quote at ${m}% margin`} value={money(quote(ctx, R.c))} /></div>
+      <Hd n={2} t="Work breakdown" /><Table min={620}><thead><tr><th className={th}>Item</th><th className={th}>Person</th><th className={th}>Due</th><th className={`${th} text-right`}>Hours</th><th className={`${th} text-right`}>Cost</th></tr></thead><tbody>
+        {ctx.doc.projects.filter((pr) => R.tasks.some((t) => t.pid === pr.id)).flatMap((pr) => { const ts = R.tasks.filter((t) => t.pid === pr.id);
+          return [<tr key={`p${pr.id}`} className="bg-indigo-50 font-bold"><td className={td} colSpan={3}>{pr.name}</td><td className={`${td} text-right`}>{hr(ts.reduce((a, t) => a + hours(t), 0))}</td><td className={`${td} text-right`}>{money(ts.reduce((a, t) => a + cost(ctx, t), 0))}</td></tr>,
+            ...ts.flatMap((t) => [<tr key={`t${t.id}`} className="font-semibold"><td className={td}>{t.title}{t.desc && <div className="text-xs font-normal text-slate-500">{t.desc}</div>}</td><td className={td}>{ctx.people.find((s) => s.id === t.who)?.name ?? 'Unassigned'}</td><td className={td}>{dn(t.due)}</td><td className={`${td} text-right`}>{hr(hours(t))}</td><td className={`${td} text-right`}>{money(cost(ctx, t))}</td></tr>,
+              ...t.subs.map((u) => <tr key={`s${u.id}`} className="text-xs text-slate-500"><td className={`${td} pl-7`}>{u.phase}: {u.title}</td><td className={td} /><td className={td} /><td className={`${td} text-right`}>{hr(u.hrs)}</td><td className={`${td} text-right`}>{money(u.hrs * (rate(person(ctx, t.who))))}</td></tr>)])]; })}
+        <tr className="font-bold"><td className={td} colSpan={3}>Total</td><td className={`${td} text-right`}>{hr(R.h)}</td><td className={`${td} text-right`}>{money(R.c)}</td></tr></tbody></Table>
+      <Hd n={3} t="Cost by phase" />{PHASES.filter((x) => R.phases[x]).map((x) => <div key={x} className="grid grid-cols-[1fr_80px_120px_1fr] items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span><i className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: PHASE_COLOR[x] }} />{x}</span><span>{hr(R.phases[x].h)}</span><span>{money(R.phases[x].c)}</span><Bar pct={R.c ? R.phases[x].c / R.c * 100 : 0} color={PHASE_COLOR[x]} /></div>)}
+      <Hd n={4} t="Staff load" />{ctx.people.filter((s) => R.staff[s.id]).map((s) => { const h = R.staff[s.id].h, [l, tone] = loadStatus(s, h, R.days); return <div key={s.id} className="grid grid-cols-[1.2fr_80px_140px_1fr] items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><b>{s.name}</b><span>{hr(h)}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone === 'r' ? 'bg-red-50 text-red-700' : tone === 'w' ? 'bg-amber-50 text-amber-800' : 'bg-indigo-50 text-indigo-700'}`}>{l}</span><span className={muted}>Target {hr(s.hpd * s.util / 100 * R.days)} · paid {hr(s.hpd * R.days)}</span></div>; })}
+      <Hd n={5} t="Plan tracking" />
+      {dr ? <Warn tone="i">Approve this plan to lock the baseline. Completion, on-time rate and scope changes are measured against it.</Warn> : p.status === 'approved' ? <Warn tone="i">Run the daily work in Taskmandu. Sent tasks follow their Taskmandu status. At the end of the period, close the plan.</Warn> : null}
+      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-3"><Stat label="Committed" value={k.c} note={dr ? 'ticked so far' : 'tasks at approval'} /><Stat label="Completion" value={dr || !k.c ? '–' : `${Math.round(k.d / k.c * 100)}%`} note={`${k.d} of ${k.c} done`} />
+        <Stat label="On time" value={k.d ? `${Math.round(k.ot / k.d * 100)}%` : '–'} note={`${k.ot} of ${k.d} by due date`} /><Stat label="Scope changes" value={k.add + k.drop} note={`${k.add} added, ${k.drop} dropped`} />{lock && <Stat label="Carry-over" value={k.carry ?? 0} note="back to backlog" />}
+        <Stat label="Hours" value={k.n ? `${hr(k.pa)} actual` : '–'} note={k.n ? `vs ${hr(k.ph)} planned (${k.n} subtasks)` : 'add actual hours on subtasks'} /></div>
+      <div className="mt-3 overflow-x-auto">{rows.map((t) => { const fin = isDone(ctx, t), late = !fin && state(ctx, t) !== 'cancelled' && t.due < ctx.today;
+        return <div key={t.id} className="grid min-w-[620px] grid-cols-[2fr_1fr_1fr_1.6fr] items-center gap-2 border-t border-slate-100 py-2 text-sm"><span className="font-semibold">{t.title || 'Untitled'}{!dr && !p.base.includes(t.id) && <span className={`${muted} font-normal`}> · added mid-plan</span>}{!dr && !p.tids.includes(t.id) && <span className={`${muted} font-normal`}> · dropped</span>}</span>
+          <span>{ctx.people.find((s) => s.id === t.who)?.name ?? 'Unassigned'}</span><span>{dueText(ctx, t)}{fin && t.doneOn && <div className={muted}>done {dn(t.doneOn)}{t.doneOn <= t.due ? '' : ' (late)'}</div>}</span>
+          <span className="flex flex-wrap items-center gap-1.5"><StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />{late && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">Overdue</span>}
+            {!lock && !fin && state(ctx, t) !== 'cancelled' && <button type="button" className="text-xs text-indigo-700 underline print:hidden" onClick={() => toBacklog(api, t.id)}>To backlog</button>}
+            {!lock && !t.tmid && <select aria-label="Status" className={`${inputCls} !py-1 text-xs print:hidden`} value={t.st === 'archived' ? 'done' : t.st} onChange={(e) => setTaskState(api, t.id, e.target.value as typeof t.st)}>{[['todo', 'To do'], ['progress', 'In progress'], ['done', 'Done'], ['cancelled', 'Cancelled']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}</span></div>; })}</div>
+      <Hd n={6} t="Notes and warnings" />{p.notes && <p className="mb-2 text-sm">{p.notes}</p>}
+      <div className="space-y-1.5">{R.warnings.map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{!R.warnings.length && <p className={muted}>No warnings. The plan fits the staff hours.</p>}</div></Card>
+  </div>;
+}

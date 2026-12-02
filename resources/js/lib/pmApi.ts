@@ -144,6 +144,11 @@ export const pmApi = {
   deleteBudget: (id: number) => api.delete<{ deleted: boolean }>('/budgets/' + id),
 
   // ---- Weekly assignment plans (local PM records; approved tickets publish through the shared Taskmandu ticket publisher) ----
+  // ---- Plan manager (private workspace; Send creates tasks in Taskmandu) ----
+  planManager: () => api.get<import('./pmPlan').PlanResponse>('/plan-manager'),
+  savePlanManager: (revision: number, doc: import('./pmPlan').Doc) => api.put<import('./pmPlan').PlanResponse>('/plan-manager', { revision, doc }),
+  sendPlanManager: (task_ids: number[], update: boolean) =>
+    api.post<import('./pmPlan').PlanResponse & { results: { task_id: number; ok: boolean; error: string | null; action?: string | null }[] }>('/plan-manager/send', { task_ids, update }, { timeout: 240_000 }),
   weeklyPlans: () => api.get<{ plans: WeeklyPlan[] }>('/weekly-plans'),
   weeklyPlanUnfinished: (id: number) => api.get<{ tickets: Omit<WeeklyPlanTicketInput, 'uid' | 'due_date' | 'release_now'>[]; week_start: string }>(`/weekly-plans/${id}/unfinished`),
   weeklyPlan: (id: number) => api.get<{ plan: WeeklyPlan }>(`/weekly-plans/${id}`),

@@ -26,7 +26,7 @@ type Ev = { id: number; type: string; body: string | null; follow_up_date: strin
 
 const api = axios.create({ baseURL: '/pm/api' });
 const KINDS: Kind[] = ['Action', 'Follow-up', 'Idea', 'Note'];
-const TARGET_PAGE: Record<string, PmPage> = { task: 'projects', goal: 'operations', request: 'operations', idea: 'operations', minutes: 'minutes', brief: 'brief', qa: 'qa', weekly: 'weekly-plan' };
+const TARGET_PAGE: Record<string, PmPage> = { task: 'projects', goal: 'operations', request: 'operations', idea: 'operations', minutes: 'minutes', brief: 'brief', qa: 'qa' };
 const TARGET_LABEL: Record<string, string> = {
   task: 'Taskmandu task',
   goal: 'Operations goal', request: 'Operations request', idea: 'Operations idea', minutes: 'Meeting minutes action',
@@ -386,7 +386,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                 <button type="button" onClick={() => beginEdit(i)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white">{i.organised_at ? 'Edit' : 'Organise'}</button>
                 {isActive(i) && <button type="button" onClick={() => { setFuId(fuId === i.id ? null : i.id); setFuNote(''); setFuDate(''); }} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Followed up</button>}
                 {isActive(i) && <select aria-label={`Send ${i.title} to`} value="" onChange={(e) => void sendTo(i, e.target.value)} className="rounded-lg border border-slate-200 bg-white py-1.5 pl-2 pr-7 text-xs">
-                  <option value="">Send to…</option>{Object.entries(TARGET_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+                  <option value="">Send to…</option>{Object.entries(TARGET_LABEL).filter(([k]) => k !== 'weekly').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
                 <select aria-label={`Status for ${i.title}`} value={i.status} onChange={(e) => setStatus(i, e.target.value as Status)} className="rounded-lg border border-slate-200 bg-white py-1.5 pl-2 pr-7 text-xs"><option>Open</option><option>Waiting</option><option>Done</option><option>Archived</option></select>
                 <button type="button" onClick={() => void showHistory(i)} className="rounded-lg px-2 py-1.5 text-xs text-slate-500 hover:bg-slate-50">History</button>
                 <button type="button" onClick={() => void remove(i)} className="ml-auto rounded-lg px-2 py-1.5 text-xs text-slate-400 hover:bg-rose-50 hover:text-rose-600">Delete</button>
