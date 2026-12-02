@@ -127,10 +127,11 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
   });
   c.people.forEach((s) => {
     const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id]; const oh = p.overhead?.[s.id] ?? { meetings: 0, qa: 0, coordination: 0, other: 0 }; const overhead = num(oh.meetings) + num(oh.qa) + num(oh.coordination) + num(oh.other); R.overhead[s.id] = overhead;
+    const paid = paidCapacity(p, s, R.days), target = paid * s.util / 100, overheadAllowance = paid - target;
     const [l, k] = loadStatus(s, q.h + o.h, R.days, p.availabilityAdjustments?.[s.id] ?? 0);
     if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned${o.h ? ` + ${hr(o.h)} already in Taskmandu` : ''}, ${l.toLowerCase()} (target ${hr(target)}, paid ${hr(paid)})`]);
     if (o.noEst) R.warnings.unshift(['w', `${s.name}: ${o.noEst} open Taskmandu task(s) have no hour estimate; capacity cannot be confirmed until they are estimated`]);
-    const paid = paidCapacity(p, s, R.days), target = paid * s.util / 100, overheadAllowance = paid - target; if (overhead > overheadAllowance) R.warnings.unshift(['w', `${s.name}: operational reservations ${hr(overhead)} exceed the ${hr(overheadAllowance)} hour allowance for meetings, QA and coordination`]);
+    if (overhead > overheadAllowance) R.warnings.unshift(['w', `${s.name}: operational reservations ${hr(overhead)} exceed the ${hr(overheadAllowance)} hour allowance for meetings, QA and coordination`]);
   });
   c.doc.projects.forEach((pr) => {
     const total = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled').reduce((a, t) => a + cost(c, t), 0);
