@@ -16,7 +16,7 @@ export type Task = {
   subs: Sub[]; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
 };
 export type Project = {
-  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string;
+  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client';
   budget: number; svc: string; rev: number; exp: number; month: string; days: number;
 };
 export type Staff = { id: string; employee_id: string | null; name: string; monthly: number; hpd: number; util: number };
@@ -24,9 +24,11 @@ export type Expense = { id: string; name: string; amt: number };
 export type PlanStatus = 'draft' | 'approved' | 'closed';
 export type Summary = { c: number; d: number; ot: number; add: number; drop: number; ph: number; pa: number; n: number; carry: number | null };
 export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; sum?: Summary | null };
+export type ClientRequestStatus = 'unassessed' | 'estimating' | 'capacity_review' | 'proposed' | 'approved' | 'deferred' | 'declined';
+export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string };
 export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
-  staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; pmonth?: string;
+  staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
 export type Live = { status: string; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; doc?: Doc };
