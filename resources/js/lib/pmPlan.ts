@@ -13,7 +13,7 @@ export type Shown = 'backlog' | 'planned' | TaskState;
 export type Sub = { id: number; phase: string; title: string; hrs: number; act: number | '' };
 export type Task = {
   id: number; pid: number; title: string; desc: string; who: string; due: string; pri: string; st: TaskState; doneOn: string;
-  subs: Sub[]; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
+  subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
 };
 export type Project = {
   id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number;
