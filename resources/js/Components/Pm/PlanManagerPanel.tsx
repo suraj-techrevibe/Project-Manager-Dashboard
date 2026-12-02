@@ -8,11 +8,12 @@ import ProfitView from './PlanManager/ProfitView';
 import ProposalView from './PlanManager/ProposalView';
 import StaffView from './PlanManager/StaffView';
 import UtilView from './PlanManager/UtilView';
+import ClientWorkView from './PlanManager/ClientWorkView';
 import { Warn, type View } from './PlanManager/shared';
 import { usePlanManager } from './PlanManager/usePlanManager';
 
 const TABS: [View['v'], string, View['v'][]][] = [
-  ['plans', 'Plans', ['plans', 'edit', 'report']], ['projects', 'Projects', ['projects', 'pedit', 'proposal']], ['backlog', 'Backlog', ['backlog']],
+  ['plans', 'Plans', ['plans', 'edit', 'report']], ['projects', 'Projects', ['projects', 'pedit', 'proposal']], ['client-work', 'Client work', ['client-work']], ['backlog', 'Backlog', ['backlog']],
   ['staff', 'Staff rates', ['staff']], ['util', 'Utilization', ['util']], ['profit', 'Profit', ['profit']], ['guide', 'Hours guide', ['guide']],
 ];
 
@@ -36,6 +37,7 @@ export default function PlanManagerPanel() {
     {view.v === 'edit' && <PlanEdit {...props} id={view.id!} />}
     {view.v === 'report' && <PlanReport {...props} id={view.id!} />}
     {view.v === 'projects' && <ProjectsView {...props} />}
+    {view.v === 'client-work' && <ClientWorkView {...props} />}
     {view.v === 'pedit' && <ProjectEdit {...props} id={view.id!} />}
     {view.v === 'proposal' && <ProposalView {...props} id={view.id!} />}
     {view.v === 'backlog' && <BacklogView {...props} />}
