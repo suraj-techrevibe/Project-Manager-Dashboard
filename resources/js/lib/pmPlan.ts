@@ -16,7 +16,7 @@ export type Task = {
   subs: Sub[]; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
 };
 export type Project = {
-  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client';
+  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string;
   budget: number; svc: string; rev: number; exp: number; month: string; days: number;
 };
 export type Staff = { id: string; employee_id: string | null; name: string; monthly: number; hpd: number; util: number };
@@ -24,10 +24,11 @@ export type Expense = { id: string; name: string; amt: number };
 export type PlanStatus = 'draft' | 'approved' | 'closed';
 export type Summary = { c: number; d: number; ot: number; add: number; drop: number; ph: number; pa: number; n: number; carry: number | null };
 export type AllocationChange = { id: number; at: string; task_id: number; field: 'included' | 'hours'; from: number | boolean; to: number | boolean; reason: string };
+export type OperationalHours = { meetings: number; qa: number; coordination: number; other: number };
 export type CarryoverRecord = { task_id: number; source_plan_id: number; remaining_hours: number; allocated_hours: number; source_actual_hours: number | null };
-export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; actuals?: Record<string, number>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null };
+export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; actuals?: Record<string, number>; overhead?: Record<string, OperationalHours>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null };
 export type ClientRequestStatus = 'unassessed' | 'estimating' | 'capacity_review' | 'proposed' | 'approved' | 'deferred' | 'declined';
-export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string };
+export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string; project_id?: number | null };
 export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
@@ -103,10 +104,10 @@ export function outside(c: Ctx, p: Plan, s: Staff): Outside {
 
 export type PlanCalc = {
   tasks: Task[]; h: number; c: number; days: number; ext: Record<string, Outside>;
-  phases: Record<string, { h: number; c: number }>; staff: Record<string, { h: number; c: number; t: Task[] }>; warnings: ['w' | 'r', string][];
+  phases: Record<string, { h: number; c: number }>; staff: Record<string, { h: number; c: number; t: Task[] }>; overhead: Record<string, number>; warnings: ['w' | 'r', string][];
 };
 export function calcPlan(c: Ctx, p: Plan): PlanCalc {
-  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, warnings: [] };
+  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, overhead: {}, warnings: [] };
   c.people.forEach((s) => { R.staff[s.id] = { h: 0, c: 0, t: [] }; });
   R.tasks.forEach((t) => {
     const allocated = planHours(p, t), original = hours(t), r = rate(person(c, t.who));
@@ -123,9 +124,10 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
     if (t.due < p.start || t.due > p.end) R.warnings.push(['w', `${t.title || 'Untitled'}: due date is outside the plan period`]);
   });
   c.people.forEach((s) => {
-    const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id];
+    const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id]; const oh = p.overhead?.[s.id] ?? { meetings: 0, qa: 0, coordination: 0, other: 0 }; const overhead = num(oh.meetings) + num(oh.qa) + num(oh.coordination) + num(oh.other); R.overhead[s.id] = overhead;
     const [l, k] = loadStatus(s, q.h + o.h, R.days);
     if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned${o.h ? ` + ${hr(o.h)} already in Taskmandu` : ''}, ${l.toLowerCase()} (target ${hr(s.hpd * s.util / 100 * R.days)}, paid ${hr(s.hpd * R.days)})`]);
+    const overheadAllowance = s.hpd * R.days * (1 - s.util / 100); if (overhead > overheadAllowance) R.warnings.unshift(['w', `${s.name}: operational reservations ${hr(overhead)} exceed the ${hr(overheadAllowance)} hour allowance for meetings, QA and coordination`]);
   });
   c.doc.projects.forEach((pr) => {
     const total = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled').reduce((a, t) => a + cost(c, t), 0);
@@ -138,9 +140,9 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
 export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number }[] {
   const r = calcPlan(c, p);
   return c.people.flatMap((staff) => {
-    const allocated = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0);
-    const target = staff.hpd * staff.util / 100 * r.days, paid = staff.hpd * r.days;
-    return allocated > target ? [{ staff, hours: allocated, target, paid }] : [];
+    const tasks = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0), overhead = r.overhead[staff.id] ?? 0;
+    const target = staff.hpd * staff.util / 100 * r.days, paid = staff.hpd * r.days, overheadAllowance = paid - target;
+    return tasks > target || overhead > overheadAllowance || tasks + overhead > paid ? [{ staff, hours: tasks, target, paid }] : [];
   });
 }
 
