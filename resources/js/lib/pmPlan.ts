@@ -16,7 +16,7 @@ export type Task = {
   subs: Sub[]; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
 };
 export type Project = {
-  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string;
+  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number;
   budget: number; svc: string; rev: number; exp: number; month: string; days: number;
 };
 export type Staff = { id: string; employee_id: string | null; name: string; monthly: number; hpd: number; util: number };
@@ -28,7 +28,7 @@ export type OperationalHours = { meetings: number; qa: number; coordination: num
 export type CarryoverRecord = { task_id: number; source_plan_id: number; remaining_hours: number; allocated_hours: number; source_actual_hours: number | null };
 export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; actuals?: Record<string, number>; overhead?: Record<string, OperationalHours>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null };
 export type ClientRequestStatus = 'unassessed' | 'estimating' | 'capacity_review' | 'proposed' | 'approved' | 'deferred' | 'declined';
-export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string; project_id?: number | null };
+export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string; project_id?: number | null; plan_id?: number | null; weekly_allocations?: Record<string, number>; approved_at?: string | null };
 export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
