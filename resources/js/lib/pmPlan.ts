@@ -23,7 +23,9 @@ export type Staff = { id: string; employee_id: string | null; name: string; mont
 export type Expense = { id: string; name: string; amt: number };
 export type PlanStatus = 'draft' | 'approved' | 'closed';
 export type Summary = { c: number; d: number; ot: number; add: number; drop: number; ph: number; pa: number; n: number; carry: number | null };
-export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; sum?: Summary | null };
+export type AllocationChange = { id: number; at: string; task_id: number; field: 'included' | 'hours'; from: number | boolean; to: number | boolean; reason: string };
+export type CarryoverRecord = { task_id: number; source_plan_id: number; remaining_hours: number; allocated_hours: number; source_actual_hours: number | null };
+export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; actuals?: Record<string, number>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null };
 export type ClientRequestStatus = 'unassessed' | 'estimating' | 'capacity_review' | 'proposed' | 'approved' | 'deferred' | 'declined';
 export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string };
 export type Doc = {
@@ -60,6 +62,8 @@ export const baseRate = (s: Staff) => (s.monthly / ((s.hpd || 6) * 6 * 52 / 12))
 export const rate = (s: Staff) => baseRate(s) / ((s.util || 100) / 100);
 export const hours = (t: Task) => t.subs.reduce((a, u) => a + num(u.hrs), 0);
 export const cost = (c: Ctx, t: Task) => hours(t) * rate(person(c, t.who));
+export const planHours = (p: Plan, t: Task) => num(p.allocations?.[String(t.id)] ?? hours(t));
+export const planCost = (c: Ctx, p: Plan, t: Task) => planHours(p, t) * rate(person(c, t.who));
 
 /** Status the task really has: Taskmandu's own once it has been sent, otherwise what you set here. */
 export function state(c: Ctx, t: Task): TaskState {
@@ -103,16 +107,23 @@ export type PlanCalc = {
 };
 export function calcPlan(c: Ctx, p: Plan): PlanCalc {
   const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled' && shown(c, t) !== 'backlog'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, warnings: [] };
+  c.people.forEach((s) => { R.staff[s.id] = { h: 0, c: 0, t: [] }; });
   R.tasks.forEach((t) => {
-    const r = rate(person(c, t.who)); const q = (R.staff[t.who] ??= { h: 0, c: 0, t: [] }); q.t.push(t);
-    t.subs.forEach((u) => { const h = num(u.hrs); R.h += h; R.c += h * r; q.h += h; q.c += h * r; const f = (R.phases[u.phase] ??= { h: 0, c: 0 }); f.h += h; f.c += h * r; });
-    if (!hours(t)) R.warnings.push(['w', `${t.title || 'Untitled'}: no hours yet`]);
+    const allocated = planHours(p, t), original = hours(t), r = rate(person(c, t.who));
+    const q = (R.staff[t.who] ??= { h: 0, c: 0, t: [] }); q.t.push(t);
+    R.h += allocated; R.c += allocated * r; q.h += allocated; q.c += allocated * r;
+    t.subs.forEach((u) => {
+      const share = original > 0 ? num(u.hrs) / original : (u.phase === 'Build' ? 1 : 0);
+      const h = allocated * share; const f = (R.phases[u.phase] ??= { h: 0, c: 0 }); f.h += h; f.c += h * r;
+    });
+    if (!original) R.warnings.push(['w', `${t.title || 'Untitled'}: no whole-task estimate yet`]);
+    if (!allocated) R.warnings.push(['w', `${t.title || 'Untitled'}: no hours allocated to this week`]);
     if (!t.who) R.warnings.push(['w', `${t.title || 'Untitled'}: no person assigned`]);
     else if (r === 0) R.warnings.push(['w', `${t.title || 'Untitled'}: ${person(c, t.who).name} has no cost rate`]);
     if (t.due < p.start || t.due > p.end) R.warnings.push(['w', `${t.title || 'Untitled'}: due date is outside the plan period`]);
   });
   c.people.forEach((s) => {
-    const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id]; if (!q) return;
+    const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id];
     const [l, k] = loadStatus(s, q.h + o.h, R.days);
     if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned${o.h ? ` + ${hr(o.h)} already in Taskmandu` : ''}, ${l.toLowerCase()} (target ${hr(s.hpd * s.util / 100 * R.days)}, paid ${hr(s.hpd * R.days)})`]);
   });
@@ -121,6 +132,16 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
     if (pr.budget && total > pr.budget && R.tasks.some((t) => t.pid === pr.id)) R.warnings.push(['r', `${pr.name}: all tasks cost ${money(total)}, over budget ${money(pr.budget)}`]);
   });
   return R;
+}
+
+/** Staff whose weekly allocation plus existing Taskmandu work exceeds target productive capacity. */
+export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number }[] {
+  const r = calcPlan(c, p);
+  return c.people.flatMap((staff) => {
+    const allocated = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0);
+    const target = staff.hpd * staff.util / 100 * r.days, paid = staff.hpd * r.days;
+    return allocated > target ? [{ staff, hours: allocated, target, paid }] : [];
+  });
 }
 
 /** Completion, on-time rate and scope changes for a plan, against the tasks it held when approved. */
@@ -134,7 +155,7 @@ export function track(c: Ctx, p: Plan): Summary {
     k.add = p.tids.filter((id) => !p.base.includes(id)).length;
     k.drop = bt.filter((t) => !p.tids.includes(t.id) || state(c, t) === 'cancelled').length;
   }
-  bt.forEach((t) => t.subs.forEach((u) => { if (u.act === '' || u.act == null) return; k.ph += num(u.hrs); k.pa += num(u.act); k.n++; }));
+  bt.forEach((t) => { const actual = p.actuals?.[String(t.id)]; if (actual !== undefined) { k.ph += p.baseAllocations?.[String(t.id)] ?? p.allocations?.[String(t.id)] ?? hours(t); k.pa += num(actual); k.n++; return; } t.subs.forEach((u) => { if (u.act === '' || u.act == null) return; k.ph += num(u.hrs); k.pa += num(u.act); k.n++; }); });
   return k;
 }
 
