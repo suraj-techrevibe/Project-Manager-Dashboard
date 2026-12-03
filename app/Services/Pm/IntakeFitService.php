@@ -155,7 +155,7 @@ class IntakeFitService
         $people = [];
         foreach ($cap['people'] as $id => $c) {
             if (isset($staff[$id])) {
-                $people[] = ['id' => $id, 'name' => $c['name'], 'free' => $c['free_hours'], 'target' => $c['target_hours'], 'taskmandu' => ! empty($staff[$id]['employee_id'])];
+                $people[] = ['id' => $id, 'name' => $c['name'], 'free' => $c['free_hours'], 'target' => $c['target_hours'], 'taskmandu' => ! empty($staff[$id]['employee_id']), 'employee_id' => (string) ($staff[$id]['employee_id'] ?? '')];
             }
         }
         usort($people, fn ($a, $b) => $b['free'] <=> $a['free']);

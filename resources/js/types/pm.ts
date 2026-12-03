@@ -191,7 +191,7 @@ export interface PmIntake {
 }
 
 export interface PmAllocation { week: string; person_id: string; name: string; hours: number; task?: string }
-export interface PmFreePerson { id: string; name: string; free: number; target: number; taskmandu: boolean }
+export interface PmFreePerson { id: string; name: string; free: number; target: number; taskmandu: boolean; employee_id: string }
 export interface PmMove { week: string; source: 'plan' | 'taskmandu'; item_id: string; title: string; action: 'move' | 'defer'; from_id: string; from_name: string; to_id?: string | null; to_name?: string | null; new_due?: string | null; owner?: string; project?: string | null; old_due?: string | null; at?: string }
 export interface PmRoomItem { source: string; id: string; title: string; project_name?: string | null; hours: number; priority?: string | null; due?: string | null; status?: string | null; assumed: boolean; locked: string | null; can_defer: boolean; suggest: boolean; active: boolean }
 export interface PmRoom { week: string; new_due: string; person: { name: string; free_hours: number; target_hours: number; used_hours: number } | null; items: PmRoomItem[]; targets: { id: string; name: string; free: number; taskmandu: boolean }[] }

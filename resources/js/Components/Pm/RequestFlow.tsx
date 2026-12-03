@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
-import { visitPm } from '../../lib/pmNav';
+import { TaskComposerModal } from './TaskComposer';
 import type { PmAllocation, PmFit, PmFreePerson, PmIntake, PmMove, PmRoom, PmRoomItem, Project } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 
@@ -73,6 +73,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const [needConfirm, setNeedConfirm] = useState<PmMove[] | null>(null);
   const [tick, setTick] = useState(false);
   const [saved, setSaved] = useState<'' | 'saving' | 'saved'>('');
+  const [composing, setComposing] = useState(false);
   const creating = useRef(false);
 
   const movesKey = JSON.stringify(moves);
@@ -174,8 +175,20 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
         <div className="flex items-center justify-between"><h3 className="text-base font-semibold">{intake?.title}</h3><button type="button" className="text-sm text-slate-500" onClick={onClose}>← Back to requests</button></div>
         <div className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900"><b>Approved.</b> The hours are reserved, so everyone's free hours already show them.
           <ul className="mt-2 space-y-0.5">{(intake?.allocations ?? []).map((a, i) => <li key={i}>{a.task || 'Work'}: {a.name} · {h(a.hours)} · week of {a.week}</li>)}</ul>
+          {(intake?.task_links?.length ?? 0) > 0 && <div className="mt-2"><b>In Taskmandu ({intake?.task_links?.length})</b><ul className="mt-0.5 space-y-0.5">{intake?.task_links?.map((l) => <li key={l.id}>{l.title} · {l.status ?? 'Assigned'}{l.url ? <> · <a className="underline" href={l.url} target="_blank" rel="noreferrer">open</a></> : null}</li>)}</ul></div>}
+          {composing && intake && <TaskComposerModal heading={`Create tasks for “${intake.title}”`} intakeId={intake.id}
+            lockedProject={intake.linked_project_id ? { id: intake.linked_project_id, name: intake.linked_project_name ?? '' } : undefined}
+            initial={(intake.allocations ?? []).filter((a) => a.person_id !== 'unassigned').map((a) => {
+              const friday = new Date(`${a.week}T12:00:00`); friday.setDate(friday.getDate() + 5);
+              const due = intake.requested_due_at && intake.requested_due_at < iso(friday) ? intake.requested_due_at : iso(friday);
+              const emp = Object.values(free).flat().find((p) => p.id === a.person_id)?.employee_id ?? '';
+              return { title: a.task || intake.title, description: intake.description ?? '', estimate_hours: a.hours, priority: ({ low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' } as const)[intake.priority], assigneeId: emp, dueDate: due,
+                ...(intake.linked_project_id ? {} : { projectName: intake.project_to_create ?? '', projectNeedsConfirmation: true, projectConfirmed: Boolean(intake.project_to_create) }) };
+            })}
+            onClose={() => setComposing(false)}
+            onCreated={() => { void pmApi.intakes('request').then((r) => { const fresh = r.data.intakes.find((x) => x.id === intake.id); if (fresh) { setIntake(fresh); onSaved(fresh); } }).catch(() => undefined); }} />}
           <div className="mt-2 flex flex-wrap gap-2">
-            {intake?.linked_project_id ? <button type="button" className={btnPrimary} onClick={() => visitPm('brief', { intake: String(intake.id) })}>Create the tasks in Taskmandu →</button> : <span className="text-xs text-amber-800">Create the project "{intake?.project_to_create}" in Taskmandu first, then link it to create tasks.</span>}
+            <button type="button" className={btnPrimary} onClick={() => setComposing(true)}>Create the tasks in Taskmandu</button>
             <button type="button" className={btnSecondary} onClick={onClose}>Back to requests</button>
           </div></div>
       </div>
