@@ -264,6 +264,7 @@ class PmOperationsController extends Controller
             'allocations.*.week' => 'required|date_format:Y-m-d',
             'allocations.*.person_id' => 'required|string|max:80',
             'allocations.*.name' => 'nullable|string|max:120',
+            'allocations.*.task' => 'nullable|string|max:200',
             'allocations.*.hours' => 'required|numeric|min:0|max:1000',
             'staged_moves' => 'sometimes|nullable|array|max:100',
             'staged_moves.*.week' => 'required|date_format:Y-m-d',
@@ -354,6 +355,14 @@ class PmOperationsController extends Controller
         ]);
     }
 
+    /** Every staff member's free hours for a week (what-if staged moves applied). Used by the request page's "Assign to" lists. */
+    public function freeHours(Request $request, IntakeFitService $fit): JsonResponse
+    {
+        $data = $request->validate(['week' => 'required|date_format:Y-m-d', 'intake_id' => 'nullable|integer', 'staged_moves' => 'nullable|array|max:100']);
+
+        return response()->json($fit->freeHours($data['week'], $data['intake_id'] ?? null, $data['staged_moves'] ?? []));
+    }
+
     /** Preview the fit of this request (optionally with unsaved estimate/allocations). Nothing is saved. */
     public function fitIntake(Request $request, PmIntake $intake, IntakeFitService $fit): JsonResponse
     {
@@ -363,6 +372,7 @@ class PmOperationsController extends Controller
             'allocations.*.week' => 'required|date_format:Y-m-d',
             'allocations.*.person_id' => 'required|string|max:80',
             'allocations.*.name' => 'nullable|string|max:120',
+            'allocations.*.task' => 'nullable|string|max:200',
             'allocations.*.hours' => 'required|numeric|min:0|max:1000',
             'staged_moves' => 'nullable|array|max:100',
         ]);

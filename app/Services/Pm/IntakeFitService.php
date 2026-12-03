@@ -13,6 +13,9 @@ use Carbon\CarbonImmutable;
  */
 class IntakeFitService
 {
+    /** A task that has hours but no person yet (saved as a draft). It can never be approved. */
+    public const UNASSIGNED = 'unassigned';
+
     public function __construct(private CapacityService $capacity) {}
 
     /** Turn any date into the Sunday that starts its working week. */
@@ -31,9 +34,15 @@ class IntakeFitService
         $margin = min(90.0, max(0.0, (float) ($doc['margin'] ?? 0)));
 
         $rows = [];
+        $unassigned = 0;
         foreach ($allocations as $a) {
             $hours = max(0.0, (float) ($a['hours'] ?? 0));
             $pid = trim((string) ($a['person_id'] ?? ''));
+            if ($hours > 0 && $pid === self::UNASSIGNED) {
+                $unassigned++;
+
+                continue;
+            }
             if ($hours <= 0 || $pid === '' || empty($a['week'])) {
                 continue;
             }
@@ -101,6 +110,9 @@ class IntakeFitService
             $weeks[] = ['from' => $week, 'to' => $to, 'people' => $list];
         }
 
+        if ($unassigned > 0) {
+            $errors[] = $unassigned === 1 ? 'One task is not assigned to anyone yet.' : "{$unassigned} tasks are not assigned to anyone yet.";
+        }
         if (! $estimate || $estimate <= 0) {
             $errors[] = 'Enter a whole-request estimate in hours.';
         }
@@ -132,6 +144,24 @@ class IntakeFitService
         return $this->check($estimate ?? ($intake->estimate_hours ?: null), $allocations ?? ($intake->allocations ?? []), $intake->id, $moves ?? ($intake->staged_moves ?? []));
     }
 
+
+    /** Free hours per staff member for one week, with staged moves applied. */
+    public function freeHours(string $week, ?int $intakeId, array $moves): array
+    {
+        $doc = PmPlanWorkspace::current()->data ?? [];
+        $week = $this->weekStart($week);
+        $cap = $this->capacity->forWindow($week, CarbonImmutable::parse($week)->addDays(5)->toDateString(), [], $doc, $intakeId ?: null, $moves);
+        $staff = collect($doc['staff'] ?? [])->keyBy(fn ($s) => (string) ($s['id'] ?? ''));
+        $people = [];
+        foreach ($cap['people'] as $id => $c) {
+            if (isset($staff[$id])) {
+                $people[] = ['id' => $id, 'name' => $c['name'], 'free' => $c['free_hours'], 'target' => $c['target_hours'], 'taskmandu' => ! empty($staff[$id]['employee_id'])];
+            }
+        }
+        usort($people, fn ($a, $b) => $b['free'] <=> $a['free']);
+
+        return ['week' => $week, 'people' => $people];
+    }
 
     private function planFor(array $doc, string $date): ?array
     {

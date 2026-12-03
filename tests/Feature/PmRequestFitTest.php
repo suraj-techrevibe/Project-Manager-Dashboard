@@ -155,4 +155,23 @@ class PmRequestFitTest extends TestCase
         $this->assertSame('in_review', $i->fresh()->status);
         $this->assertSame('Ashim Rai', $card->fresh()->assignee);
     }
+
+    public function test_tasks_first_unassigned_tasks_block_approval_and_free_hours_listed(): void
+    {
+        $this->workspace();
+        $user = User::factory()->create();
+        $i = $this->intake(['estimate_hours' => 10, 'allocations' => [
+            ['week' => '2026-12-02', 'person_id' => 'E1', 'name' => 'Ashim Rai', 'hours' => 6, 'task' => 'Design'],
+            ['week' => '2026-12-02', 'person_id' => 'unassigned', 'name' => '', 'hours' => 4, 'task' => 'QA'],
+        ]]);
+        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['status' => 'approved'])->assertStatus(422);
+
+        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['allocations' => [
+            ['week' => '2026-12-02', 'person_id' => 'E1', 'name' => 'Ashim Rai', 'hours' => 6, 'task' => 'Design'],
+            ['week' => '2026-12-02', 'person_id' => 'E1', 'name' => 'Ashim Rai', 'hours' => 4, 'task' => 'QA'],
+        ], 'status' => 'approved'])->assertOk();
+
+        $free = $this->actingAs($user)->postJson('/pm/api/intake-free', ['week' => '2026-12-02'])->assertOk()->json('people');
+        $this->assertEquals(18, $free[0]['free']);            // 28 target - 10 reserved (two tasks counted separately)
+    }
 }

@@ -179,20 +179,23 @@ class CapacityService
         // ---- approved requests: hours reserved for a week, so an approved request takes room immediately
         foreach (PmIntake::query()->where('kind', 'request')->where('status', 'approved')->whereNotNull('allocations')
             ->when($excludeIntakeId, fn ($q) => $q->where('id', '!=', $excludeIntakeId))->get() as $intake) {
-            foreach ($intake->allocations ?? [] as $a) {
+            foreach ($intake->allocations ?? [] as $ai => $a) {
                 $wk = (string) ($a['week'] ?? '');
                 $h = max(0.0, (float) ($a['hours'] ?? 0));
                 if ($wk === '' || $h <= 0 || $wk > $to || CarbonImmutable::parse($wk)->addDays(5)->toDateString() < $from) {
                     continue;
                 }
                 $pid = (string) ($a['person_id'] ?? '');
+                if ($pid === IntakeFitService::UNASSIGNED) {
+                    continue;
+                }
                 if (! isset($byId[$pid])) {
                     if ($pid === '' || trim((string) ($a['name'] ?? '')) === '') {
                         continue;
                     }
                     $add(['id' => $pid, 'name' => (string) $a['name']]);
                 }
-                $put($pid, ['source' => 'request', 'id' => 'r'.$intake->id, 'title' => (string) $intake->title, 'project_id' => $intake->linked_project_id, 'hours' => $h, 'assumed' => false, 'due' => $intake->requested_due_at?->toDateString(), 'priority' => $intake->priority, 'status' => 'approved', 'url' => null]);
+                $put($pid, ['source' => 'request', 'id' => 'r'.$intake->id.'-'.$ai, 'title' => trim((string) ($a['task'] ?? '')) ?: (string) $intake->title, 'project_id' => $intake->linked_project_id, 'hours' => $h, 'assumed' => false, 'due' => $intake->requested_due_at?->toDateString(), 'priority' => $intake->priority, 'status' => 'approved', 'url' => null]);
             }
         }
 

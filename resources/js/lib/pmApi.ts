@@ -35,6 +35,7 @@ import type {
   PmMove,
   PmRoom,
   PmFit,
+  PmFreePerson,
   PmIntake,
   PmIntakeInput,
   PmIntakeKind,
@@ -193,6 +194,9 @@ export const pmApi = {
 
   updateIntake: (id: number, data: Partial<PmIntakeInput> & { status?: PmIntake['status']; clarification?: string | null; decision_notes?: string | null; confirm_taskmandu?: boolean }) =>
     api.patch<{ intake: PmIntake }>(`/intakes/${id}`, data),
+
+  intakeFree: (body: { week: string; intake_id?: number | null; staged_moves?: PmMove[] }) =>
+    api.post<{ week: string; people: PmFreePerson[] }>('/intake-free', body),
 
   intakeRoom: (id: number, body: { week: string; person_id: string; staged_moves?: PmMove[] }) =>
     api.post<PmRoom>(`/intakes/${id}/room`, body),
