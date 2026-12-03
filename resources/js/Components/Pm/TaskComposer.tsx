@@ -5,6 +5,7 @@ import { localISO } from '../../lib/meetingNotes';
 import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Employee, ExistingTitle, Project, PushResult, PushTicket } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
+import TaskForm from './TaskForm';
 
 /**
  * The one way to create Taskmandu tasks. The card is the Brief to tickets card; Brief, Projects, All tasks,
@@ -65,37 +66,33 @@ export function TicketCard({ t, index, employees, projects, lockProject, allowNe
   const today = localISO(new Date());
   const newProject = allowNewProject && !t.projectId && t.projectNeedsConfirmation;
   return (
-    <article className="rounded-xl border border-slate-200 p-3">
-      <div className="flex gap-2"><span className="pt-2 text-xs text-slate-400">#{index + 1}</span><input className={`${inputCls} flex-1`} value={t.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="Task title / Requirement" />{onRemove && <button type="button" className="text-red-600" onClick={onRemove}>Remove</button>}</div>
-      <textarea className={`${inputCls} mt-2 w-full`} value={t.description} onChange={(e) => onChange({ description: e.target.value })} placeholder="Discussion / description" />
-      <div className="mt-2 grid gap-2 md:grid-cols-4">
-        <select aria-label="Owner" className={inputCls} value={t.assigneeId} onChange={(e) => onChange({ assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select>
-        <select aria-label="Project" className={inputCls} value={newProject ? '__new__' : t.projectId} disabled={lockProject} onChange={(e) => {
-          if (e.target.value === '__new__') onChange({ projectId: '', projectName: '', projectNeedsConfirmation: true, projectConfirmed: false });
-          else { const p = projects.find((x) => x._id === e.target.value); onChange({ projectId: e.target.value, projectName: p?.name ?? '', projectConfirmed: Boolean(p), projectNeedsConfirmation: false }); }
-        }}>
-          <option value="">Standalone</option>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
-          {allowNewProject && <option value="__new__">New project…</option>}
-        </select>
-        <select aria-label="Priority" className={inputCls} value={t.priority} onChange={(e) => onChange({ priority: e.target.value as EditableTicket['priority'] })}>{TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
-        <input aria-label="Due date" className={inputCls} type="date" min={today} value={t.dueDate} onChange={(e) => onChange({ dueDate: e.target.value })} />
-      </div>
-      {newProject && <input className={`${inputCls} mt-2 w-full`} placeholder="Name of the new Taskmandu project" value={t.projectName} onChange={(e) => onChange({ projectName: e.target.value, projectConfirmed: e.target.value.trim() !== '' })} />}
-      {t.projectNeedsConfirmation && !t.projectConfirmed && !newProject && <p className="mt-2 text-xs text-amber-700">New project “{t.projectName}” requires confirmation before push.</p>}
-      {duplicate && <p className="mt-2 text-xs text-amber-700">⚠ {duplicate}</p>}
-      <div className="mt-3 rounded-lg bg-slate-50 p-3">
-        <div className="mb-2 flex justify-between"><strong className="text-sm">Subtasks ({t.subtasks.length})</strong><button type="button" className="text-sm text-indigo-600" onClick={onAddSubtask}>+ Add Subtask</button></div>
-        {t.subtasks.map((s, si) => (
-          <div key={s.uid} className="mb-2 grid gap-2 md:grid-cols-[1fr_180px_140px_auto]">
-            <input className={inputCls} value={s.title} onChange={(e) => onSubtask(si, { title: e.target.value })} placeholder="Action Item" />
-            <select className={inputCls} value={s.assigneeId || t.assigneeId} onChange={(e) => onSubtask(si, { assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select>
-            <input className={inputCls} type="date" min={today} value={s.dueDate} onChange={(e) => onSubtask(si, { dueDate: e.target.value })} />
-            <button type="button" className="text-red-600" onClick={() => onRemoveSubtask(si)}>Remove</button>
-          </div>
-        ))}
-      </div>
-      {t.state === 'failed' && <div className="mt-2 flex justify-between text-xs text-red-600"><span>{t.error}</span>{onRetry && <button type="button" onClick={onRetry} disabled={busy}>Retry</button>}</div>}
-    </article>
+    <TaskForm
+      index={index} title={t.title} onTitle={(v) => onChange({ title: v })} description={t.description} onDescription={(v) => onChange({ description: v })} onRemove={onRemove}
+      owner={<select aria-label="Owner" className={inputCls} value={t.assigneeId} onChange={(e) => onChange({ assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select>}
+      project={<select aria-label="Project" className={inputCls} value={newProject ? '__new__' : t.projectId} disabled={lockProject} onChange={(e) => {
+        if (e.target.value === '__new__') onChange({ projectId: '', projectName: '', projectNeedsConfirmation: true, projectConfirmed: false });
+        else { const p = projects.find((x) => x._id === e.target.value); onChange({ projectId: e.target.value, projectName: p?.name ?? '', projectConfirmed: Boolean(p), projectNeedsConfirmation: false }); }
+      }}>
+        <option value="">Standalone</option>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
+        {allowNewProject && <option value="__new__">New project…</option>}
+      </select>}
+      priority={<select aria-label="Priority" className={inputCls} value={t.priority} onChange={(e) => onChange({ priority: e.target.value as EditableTicket['priority'] })}>{TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
+      due={<input aria-label="Due date" className={inputCls} type="date" min={today} value={t.dueDate} onChange={(e) => onChange({ dueDate: e.target.value })} />}
+      belowGrid={newProject ? <input className={`${inputCls} mt-2 w-full`} placeholder="Name of the new Taskmandu project" value={t.projectName} onChange={(e) => onChange({ projectName: e.target.value, projectConfirmed: e.target.value.trim() !== '' })} /> : undefined}
+      notices={<>
+        {t.projectNeedsConfirmation && !t.projectConfirmed && !newProject && <p className="mt-2 text-xs text-amber-700">New project “{t.projectName}” requires confirmation before push.</p>}
+        {duplicate && <p className="mt-2 text-xs text-amber-700">⚠ {duplicate}</p>}
+      </>}
+      subtaskCols="md:grid-cols-[1fr_180px_140px_auto]"
+      onAddSubtask={onAddSubtask}
+      subtasks={t.subtasks.map((s, si) => ({ key: s.uid, cells: [
+        <input className={inputCls} value={s.title} onChange={(e) => onSubtask(si, { title: e.target.value })} placeholder="Action Item" />,
+        <select className={inputCls} value={s.assigneeId || t.assigneeId} onChange={(e) => onSubtask(si, { assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select>,
+        <input className={inputCls} type="date" min={today} value={s.dueDate} onChange={(e) => onSubtask(si, { dueDate: e.target.value })} />,
+        <button type="button" className="text-red-600" onClick={() => onRemoveSubtask(si)}>Remove</button>,
+      ] }))}
+      footer={t.state === 'failed' ? <div className="mt-2 flex justify-between text-xs text-red-600"><span>{t.error}</span>{onRetry && <button type="button" onClick={onRetry} disabled={busy}>Retry</button>}</div> : undefined}
+    />
   );
 }
 
