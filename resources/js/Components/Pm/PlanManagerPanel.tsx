@@ -14,7 +14,7 @@ import { Warn, type View } from './PlanManager/shared';
 import { usePlanManager } from './PlanManager/usePlanManager';
 
 const TABS: [View['v'], string, View['v'][]][] = [
-  ['plans', 'Plans', ['plans', 'edit', 'report']], ['projects', 'Projects', ['projects', 'pedit', 'proposal']], ['client-work', 'Client work', ['client-work']], ['backlog', 'Backlog', ['backlog']],
+  ['plans', 'Weekly plans', ['plans', 'edit', 'report']], ['projects', 'Projects', ['projects', 'pedit', 'proposal']], ['client-work', 'Client work', ['client-work']], ['backlog', 'Backlog', ['backlog']],
   ['staff', 'Staff rates', ['staff']], ['util', 'Utilization', ['util']], ['profit', 'Profit', ['profit']], ['guide', 'Hours guide', ['guide']],
 ];
 

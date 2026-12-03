@@ -219,7 +219,6 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::get('minutes/carry-over', [MeetingMinutesController::class, 'carryOver'])->name('minutes.carry-over');
     Route::post('minutes/activity-draft', [MeetingMinutesController::class, 'activityDraft'])->name('minutes.activity-draft');
     Route::get('minutes/{minute}', [MeetingMinutesController::class, 'show'])->name('minutes.show');
-    Route::post('minutes/{minute}/push', [MeetingMinutesController::class, 'pushToTaskmandu'])->name('minutes.push');
     Route::patch('minutes/{minute}', [MeetingMinutesController::class, 'update'])->name('minutes.update');
     Route::delete('minutes/{minute}', [MeetingMinutesController::class, 'destroy'])->name('minutes.destroy');
     Route::get('contacts', [EmailController::class, 'contacts'])->name('contacts.index');

@@ -339,9 +339,6 @@ export const pmApi = {
   minutesUpdate: (id: number, data: Partial<MinutesInput>) =>
     api.patch<{ minute: MeetingMinutesFull }>(`/minutes/${id}`, data),
 
-  minutesPush: (id: number) =>
-    api.post<{ minute: MeetingMinutesFull }>(`/minutes/${id}/push`),
-
   minutesDelete: (id: number) => api.delete<{ deleted: true }>(`/minutes/${id}`),
   minutesActivityDraft: (from: string, to: string) => api.post<TaskmanduActivityDraft>('/minutes/activity-draft', { from, to }),
 

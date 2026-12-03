@@ -6,12 +6,12 @@ import { visitPm } from '../../lib/pmNav';
 import RequestsIdeasPanel from './RequestsIdeasPanel';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask } from '../../types/pm';
 
-type Tab = 'overview' | 'goals' | 'plans' | 'records';
+type Tab = 'overview' | 'goals' | 'plans' | 'requests' | 'records';
 type GoalForm = PmOperationGoalInput;
 type PlanForm = PmOperationPlanInput;
 const tabs: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' }, { id: 'goals', label: 'Goals & Dates' },
-  { id: 'plans', label: 'Plans' }, { id: 'records', label: 'Records' },
+  { id: 'plans', label: 'Plans' }, { id: 'requests', label: 'Requests' }, { id: 'records', label: 'Records' },
 ];
 const goalTypes = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
 const goalTypeLabel = (v: string) => ({ business_goal: 'Business goal', event: 'Event', launch: 'Launch', marketing: 'Marketing', deadline: 'Deadline', decision: 'Decision', opportunity: 'Opportunity', other: 'Other' }[v] || v);
@@ -88,7 +88,7 @@ export default function BossOperationsWorkspace() {
   const applied = useRef('');
   useEffect(() => {
     if (!incoming || applied.current === incoming.key) return;
-    if (incoming.target !== 'goal') { applied.current = incoming.key; setGoalOpen(false); setFromNote(null); setTab('records'); return; }
+    if (incoming.target !== 'goal') { applied.current = incoming.key; setGoalOpen(false); setFromNote(null); setTab('requests'); return; }
     if (loading) return;
     applied.current = incoming.key;
     setTab('goals'); setGoalEditId(null); setError(''); setNotice('');
@@ -309,8 +309,8 @@ export default function BossOperationsWorkspace() {
           {historicalGoals.length === 0 && historicalPlans.length === 0 && <p className="py-4 text-sm text-slate-500">Historical records will appear here as goals and plans are completed, cancelled, rejected or archived.</p>}
         </div>
       </section>
-      <section className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="mb-3 text-base font-semibold">Existing boss requests & ideas</h3><RequestsIdeasPanel/></section>
     </div>}
+    {tab === 'requests' && <RequestsIdeasPanel/>}
     </>}
     {goalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-3" role="dialog" aria-modal="true" aria-label="Goal editor"><form onSubmit={saveGoal} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"><div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{goalEditId?'Edit goal or commitment':'Record boss discussion / goal'}</h3><button type="button" onClick={closeGoal} className="text-sm text-slate-500">Close</button></div>{fromNote && <div className="mt-3"><PrefillBanner action="Create goal"/></div>}<div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><label className={label}>Title *</label><input required maxLength={200} className={field} value={goalForm.title} onChange={(e)=>setGoalForm((f)=>({...f,title:e.target.value}))}/></div><div><label className={label}>Business</label><select className={field} value={goalForm.business_id??''} onChange={(e)=>setGoalForm((f)=>({...f,business_id:e.target.value?Number(e.target.value):null}))}><option value="">No business selected</option>{businesses.map((b)=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div><div><label className={label}>Type</label><select className={field} value={goalForm.goal_type} onChange={(e)=>setGoalForm((f)=>({...f,goal_type:e.target.value as GoalForm['goal_type']}))}>{goalTypes.map((v)=><option key={v} value={v}>{goalTypeLabel(v)}</option>)}</select></div><div><label className={label}>Start date</label><input type="date" className={field} value={goalForm.start_date??''} onChange={(e)=>setGoalForm((f)=>({...f,start_date:e.target.value||null}))}/></div><div><label className={label}>Target date</label><input type="date" className={field} value={goalForm.target_date??''} onChange={(e)=>setGoalForm((f)=>({...f,target_date:e.target.value||null}))}/></div><div><label className={label}>Priority</label><select className={field} value={goalForm.priority} onChange={(e)=>setGoalForm((f)=>({...f,priority:e.target.value as GoalForm['priority']}))}>{['auto','urgent','high','medium','low'].map((v)=><option key={v} value={v}>{priorityLabel(v)}</option>)}</select></div><div><label className={label}>Status</label><select className={field} value={goalForm.status} onChange={(e)=>setGoalForm((f)=>({...f,status:e.target.value as GoalForm['status']}))}>{goalStatuses.map((v)=><option key={v} value={v}>{statusLabel(v)}</option>)}</select></div><div className="sm:col-span-2"><label className={label}>Description / rough notes</label><textarea rows={3} className={field} value={goalForm.description??''} onChange={(e)=>setGoalForm((f)=>({...f,description:e.target.value}))}/></div><div className="sm:col-span-2"><label className={label}>What the boss said / source context</label><textarea rows={3} className={field} value={goalForm.source_notes??''} onChange={(e)=>setGoalForm((f)=>({...f,source_notes:e.target.value}))}/></div></div><div className="mt-5 flex justify-end gap-2"><button type="button" className={secondary} onClick={closeGoal}>Cancel</button><button disabled={saving} className={primary}>{saving?'Saving…':fromNote?'Create goal':'Save record'}</button></div></form></div>}
   </div>;
