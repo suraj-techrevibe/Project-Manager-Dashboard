@@ -47,7 +47,7 @@ class DigestTest extends TestCase
 
     public function test_over_capacity_uses_hours_due_this_week(): void
     {
-        config(['pm.weekly_capacity_hours' => 10]);
+        config(['pm.weekly_capacity_hours' => 10, 'pm.default_utilization' => 100]);
         $this->card('Big one', 'Ashim', 'In Progress', -1, 12);
 
         $svc = app(DigestService::class);

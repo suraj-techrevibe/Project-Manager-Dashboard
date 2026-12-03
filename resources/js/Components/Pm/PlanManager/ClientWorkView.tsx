@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
-import { calcPlan, paidCapacity, quote, rate, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
+import { fetchCapacity, useCapacityMap, type Capacity } from '../../../lib/pmCapacity';
+import { quote, rate, type ClientRequest, type ClientRequestStatus, type Plan, type Staff } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: { value: ClientRequestStatus; label: string }[] = [
@@ -48,36 +49,41 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
     if (request) fn(request);
   });
 
-  const review = (request: ClientRequest): { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean; unestimated: number; missingRate: boolean }[]; total: number; estimatedLaborCost: number; suggestedQuote: number; valid: boolean } => {
+  const caps = useCapacityMap(ctx, availablePlans.map((p) => ({ from: p.start, to: p.end })));
+  type Review = { plan: Plan | null; capacity: { staff: Staff; existing: number; target: number; requested: number; remaining: number; overloaded: boolean; overhead: number; overheadAllowance: number; overheadOver: boolean; assumed: number; missingRate: boolean }[]; total: number; estimatedLaborCost: number; suggestedQuote: number; valid: boolean; loaded: boolean };
+  /** Fit check. Used and free hours come from the server (one capacity number for the whole app). */
+  const reviewWith = (request: ClientRequest, cap: Capacity | null): Review => {
     const plan = availablePlans.find((p) => p.id === request.plan_id);
-    if (!plan) return { plan: null, capacity: [], total: 0, estimatedLaborCost: 0, suggestedQuote: 0, valid: false };
-    const calc = calcPlan(ctx, plan);
+    if (!plan) return { plan: null, capacity: [], total: 0, estimatedLaborCost: 0, suggestedQuote: 0, valid: false, loaded: true };
     const capacity = ctx.people.map((staff) => {
-      const existing = (calc.staff[staff.id]?.h ?? 0) + (calc.ext[staff.id]?.h ?? 0);
-      const paid = paidCapacity(plan, staff, calc.days), target = paid * staff.util / 100;
+      const c = cap?.people[staff.id];
+      const existing = c?.used_hours ?? 0, target = c?.target_hours ?? 0;
       const requested = Number(request.weekly_allocations?.[staff.id] ?? 0);
-      const overhead = calc.overhead[staff.id] ?? 0, overheadAllowance = paid - target;
-      const unestimated = calc.ext[staff.id]?.noEst ?? 0;
-      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance, unestimated, missingRate: requested > 0 && staff.monthly <= 0 };
+      const overhead = c?.overhead_hours ?? 0, overheadAllowance = c?.overhead_allowance ?? 0;
+      return { staff, existing, target, requested, remaining: Math.max(0, target - existing), overloaded: requested > Math.max(0, target - existing), overhead, overheadAllowance, overheadOver: overhead > overheadAllowance, assumed: c?.assumed_count ?? 0, missingRate: requested > 0 && staff.monthly <= 0 };
     });
     const total = capacity.reduce((a, x) => a + x.requested, 0);
     const estimatedLaborCost = request.estimate_hours > 0 && total > 0 ? capacity.reduce((sum, x) => sum + request.estimate_hours * x.requested / total * rate(x.staff), 0) : 0;
-    return { plan, capacity, total, estimatedLaborCost, suggestedQuote: quote(ctx, estimatedLaborCost), valid: total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver || x.unestimated > 0 || x.missingRate) };
+    return { plan, capacity, total, estimatedLaborCost, suggestedQuote: quote(ctx, estimatedLaborCost), loaded: !!cap, valid: !!cap && total > 0 && total <= request.estimate_hours && !capacity.some((x) => x.overloaded || x.overheadOver || x.missingRate) };
   };
+  const review = (request: ClientRequest): Review => { const plan = availablePlans.find((p) => p.id === request.plan_id); return reviewWith(request, plan ? caps[`${plan.start}|${plan.end}`] ?? null : null); };
 
   const prepare = (request: ClientRequest) => {
     const r = review(request);
     if (request.status !== 'capacity_review') { setError('Move the request to Capacity review before preparing a proposal.'); return; }
     if (!request.estimate_hours || request.estimate_hours <= 0) { setError('Enter a whole-project estimate before capacity review.'); return; }
     if (!r.plan) { setError('Choose an open weekly plan for this client work.'); return; }
-    if (!r.valid) { setError('The weekly allocation must be greater than zero, no greater than the project estimate, fit each assigned person’s remaining capacity, all existing Taskmandu work must have hour estimates, and every allocated staff member must have a cost rate.'); return; }
+    if (!r.valid) { setError('The weekly allocation must be greater than zero, no greater than the project estimate, fit each assigned person’s remaining capacity, and every allocated staff member must have a cost rate.'); return; }
     change(request.id, (x) => { x.status = 'proposed'; });
     setError('');
   };
 
-  const approve = (request: ClientRequest) => {
-    const r = review(request); const newProjectId = ctx.doc.nid;
-    if (request.status !== 'proposed' || !r.plan || !r.valid) { setError('Recheck the capacity review before approval.'); return; }
+  const approve = async (request: ClientRequest) => {
+    const plan0 = availablePlans.find((p) => p.id === request.plan_id); const newProjectId = ctx.doc.nid;
+    // Re-ask the server so approval is judged on fresh numbers, not what was on screen.
+    let fresh: Capacity | null = null; try { if (plan0) fresh = await fetchCapacity(ctx, plan0.start, plan0.end); } catch { fresh = null; }
+    const r = reviewWith(request, fresh);
+    if (request.status !== 'proposed' || !r.plan || !r.valid) { setError('Recheck the capacity review before approval. Someone would exceed their free hours, or capacity could not be calculated.'); return; }
     api.update((d) => {
       const x = (d.requests ?? []).find((v) => v.id === request.id);
       const plan = d.plans.find((v) => v.id === request.plan_id);
@@ -156,10 +162,10 @@ export default function ClientWorkView({ api, ctx, go }: Props) {
         {request.status !== 'approved' && r.plan && <div className="mt-3 rounded-lg border border-slate-200 p-3">
           <H2>Staff capacity review · {r.plan.name}</H2>
           <p className={`${muted} mb-2`}>Set only the hours this request needs in the selected week. The whole-project estimate remains separate. Existing plan allocations and open Taskmandu work are deducted first. To make room, reduce or move lower-priority internal allocations in Plans → Edit (approved-plan changes are logged), choose another week, or add confirmed extra capacity in the plan's availability adjustments.</p>
-          <div className="space-y-2">{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
+          <div className="space-y-2">{!r.loaded && <p className={muted}>Calculating free hours…</p>}{r.capacity.map(({ staff, existing, target, requested, remaining, overloaded }) => <div key={staff.id} className="grid grid-cols-[1fr_90px_90px_90px_110px] items-center gap-2 border-t border-slate-100 pt-2 text-sm">
             <b>{staff.name}</b><span className={muted}>Existing {existing.toFixed(1)}h</span><span className={muted}>Free {remaining.toFixed(1)}h</span><span className={muted}>Target {target.toFixed(1)}h</span>
             <label className={lbl}>This week<input type="number" min="0" step="0.5" className={`${inputCls} mt-1 block w-full`} value={requested || ''} placeholder="0" disabled={request.status === 'approved'} onChange={(e) => change(request.id, (x) => { x.weekly_allocations ??= {}; x.weekly_allocations[staff.id] = Math.max(0, Number(e.target.value) || 0); if (x.status === 'proposed') x.status = 'capacity_review'; })} /></label>
-            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.unestimated ? <span className="col-span-full text-xs text-red-700">{r.capacity.find((x) => x.staff.id === staff.id)?.unestimated} existing Taskmandu task(s) have no estimate. Update those estimates before approving.</span> : null}{r.capacity.find((x) => x.staff.id === staff.id)?.missingRate && <span className="col-span-full text-xs text-red-700">Set {staff.name}'s monthly cost in Staff rates before approving this estimate.</span>}
+            {overloaded && <span className="col-span-full text-xs text-red-700">{staff.name} exceeds remaining task capacity by {(requested - remaining).toFixed(1)}h.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.overheadOver && <span className="col-span-full text-xs text-red-700">Operational reservations exceed this person's non-task allowance.</span>}{r.capacity.find((x) => x.staff.id === staff.id)?.assumed ? <span className="col-span-full text-xs text-amber-700">{r.capacity.find((x) => x.staff.id === staff.id)?.assumed} existing Taskmandu task(s) have no estimate and are counted as assumed hours.</span> : null}{r.capacity.find((x) => x.staff.id === staff.id)?.missingRate && <span className="col-span-full text-xs text-red-700">Set {staff.name}'s monthly cost in Staff rates before approving this estimate.</span>}
           </div>)}</div>
           <div className="mt-3 grid gap-2 sm:grid-cols-3"><div className="rounded-lg bg-slate-50 p-3"><p className={muted}>Whole-project estimate</p><b>{request.estimate_hours.toFixed(1)}h</b></div><div className="rounded-lg bg-slate-50 p-3"><p className={muted}>Estimated labour cost</p><b>NPR {Math.round(r.estimatedLaborCost).toLocaleString('en-US')}</b></div><div className="rounded-lg bg-slate-50 p-3"><p className={muted}>Suggested quote · {ctx.doc.margin}% margin</p><b>NPR {Math.round(r.suggestedQuote).toLocaleString('en-US')}</b></div></div>
           <p className={`${muted} mt-2`}>Indicative labour-based estimate using the current staff mix and rates. On approval, the whole-project estimate is split across the selected staff in proportion to this week's hours; refine the task/phase breakdown and direct expenses in the project before issuing a client quote.</p>

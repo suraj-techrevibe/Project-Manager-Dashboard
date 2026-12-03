@@ -37,8 +37,6 @@ class DigestService
         // Oldest overdue first — those are the ones that hurt most.
         $overdue = $flags->where('type', 'overdue')->sortBy('due_at')->values()->all();
 
-        $capacity = (float) config('pm.weekly_capacity_hours', 40);
-
         return [
             'date' => now()->toDateString(),
             'metrics' => $this->flags->metrics($flags),
@@ -52,8 +50,8 @@ class DigestService
             'meeting' => $this->followUp->latest(),
             'idle' => collect($workload)->where('open', 0)->pluck('name')->values()->all(),
             'over_capacity' => collect($workload)
-                ->filter(fn ($w) => $capacity > 0 && $w['week_hours'] > $capacity)
-                ->map(fn ($w) => ['name' => $w['name'], 'hours' => $w['week_hours'], 'capacity' => $capacity])
+                ->filter(fn ($w) => ($w['target_hours'] ?? 0) > 0 && ($w['used_hours'] ?? 0) > $w['target_hours'])
+                ->map(fn ($w) => ['name' => $w['name'], 'hours' => $w['used_hours'], 'capacity' => $w['target_hours']])
                 ->values()
                 ->all(),
         ];

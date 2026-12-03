@@ -14,7 +14,12 @@ return [
         'timezone' => env('PM_ROUTINE_TIMEZONE', 'Australia/Sydney'),
         'nudge_time' => env('PM_ROUTINE_NUDGE_TIME', '17:30'),
     ],
+    // Paid hours per person per week (6 working days, Sunday to Friday).
     'weekly_capacity_hours' => (float) env('PM_WEEKLY_CAPACITY_HOURS', 40),
+    // Share of paid hours that can be booked with task work; the rest is meetings, QA and coordination.
+    'default_utilization' => (float) env('PM_DEFAULT_UTILIZATION', 70),
+    // Hours assumed for an open Taskmandu task that has no estimate (it is flagged "assumed", never counted as 0).
+    'default_task_hours' => (float) env('PM_DEFAULT_TASK_HOURS', 2),
     'automation' => [
         'idle_days' => (int) env('PM_NUDGE_IDLE_DAYS', 3),
         'block_over_capacity' => filter_var(env('PM_BLOCK_OVER_CAPACITY', false), FILTER_VALIDATE_BOOL),

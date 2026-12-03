@@ -644,8 +644,8 @@ class PmController extends Controller
             fn ($e) => $e + [
                 'open' => $load->get($e['name'])['open'] ?? 0,
                 'hours' => $load->get($e['name'])['hours'] ?? 0,
-                'week_hours' => $load->get($e['name'])['week_hours'] ?? 0,
-                'capacity' => (float) config('pm.weekly_capacity_hours', 40),
+                'week_hours' => $load->get($e['name'])['used_hours'] ?? 0,
+                'capacity' => $load->get($e['name'])['target_hours'] ?? (float) config('pm.weekly_capacity_hours', 40),
             ],
             $this->taskmandu->listEmployees()
         );

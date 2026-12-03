@@ -19,7 +19,7 @@ export type Project = {
   id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number;
   budget: number; svc: string; rev: number; exp: number; month: string; days: number;
 };
-export type Staff = { id: string; employee_id: string | null; name: string; monthly: number; hpd: number; util: number };
+export type Staff = { id: string; employee_id: string | null; name: string; monthly: number; weekly?: number; hpd?: number; util: number };
 export type Expense = { id: string; name: string; amt: number };
 export type PlanStatus = 'draft' | 'approved' | 'closed';
 export type Summary = { c: number; d: number; ot: number; add: number; drop: number; ph: number; pa: number; n: number; carry: number | null };
@@ -45,7 +45,7 @@ export const dn = (d: string): string => { const x = new Date(`${d}T00:00:00Z`);
 export const num = (v: unknown): number => Math.max(0, Number(v) || 0);
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function blankStaff(over: Partial<Staff> = {}): Staff { return { id: '', employee_id: null, name: '', monthly: 0, hpd: 6, util: 70, ...over }; }
+export function blankStaff(over: Partial<Staff> = {}): Staff { return { id: '', employee_id: null, name: '', monthly: 0, weekly: 40, util: 70, ...over }; }
 
 /** Everyone you can assign: all Taskmandu staff (rate 0 until you set one) plus people you typed in. */
 export function mergePeople(saved: Staff[], employees: Employee[]): Staff[] {
@@ -57,10 +57,13 @@ export function mergePeople(saved: Staff[], employees: Employee[]): Staff[] {
     .sort((a, b) => Number(!!a.employee_id) - Number(!!b.employee_id) || a.name.localeCompare(b.name));
 }
 
-export const person = (c: Ctx, id: string): Staff => c.people.find((s) => s.id === id) ?? { id: '', employee_id: null, name: 'Unassigned', monthly: 0, hpd: 6, util: 100 };
+export const person = (c: Ctx, id: string): Staff => c.people.find((s) => s.id === id) ?? { id: '', employee_id: null, name: 'Unassigned', monthly: 0, weekly: 40, util: 100 };
 /** Cost of one paid hour, then of one task hour (paid time is only partly spent on tasks). Team works Sunday to Friday. */
-export const baseRate = (s: Staff) => (s.monthly / ((s.hpd || 6) * 6 * 52 / 12));
-export const rate = (s: Staff) => baseRate(s) / ((s.util || 100) / 100);
+/** Paid hours per week (default 40). */
+export const weeklyOf = (s: Staff) => s.weekly || 40;
+/** Hourly cost = monthly cost / paid hours in a month. Cost is exactly hours x rate. */
+export const baseRate = (s: Staff) => (s.monthly / (weeklyOf(s) * 52 / 12));
+export const rate = (s: Staff) => baseRate(s);
 export const hours = (t: Task) => t.subs.reduce((a, u) => a + num(u.hrs), 0);
 export const cost = (c: Ctx, t: Task) => hours(t) * rate(person(c, t.who));
 export const planHours = (p: Plan, t: Task) => num(p.allocations?.[String(t.id)] ?? hours(t));
@@ -86,30 +89,12 @@ export function workingDays(p: { start: string; end: string }): number {
   for (let d = new Date(`${p.start}T00:00:00Z`), e = new Date(`${p.end}T00:00:00Z`); d <= e; d.setUTCDate(d.getUTCDate() + 1)) if (d.getUTCDay() !== 6) n++;
   return Math.max(1, n);
 }
-export const paidCapacity = (p: Plan, s: Staff, days: number) => Math.max(0, s.hpd * days - (Number(p.availabilityAdjustments?.[s.id]) || 0));
-export const targetCapacity = (p: Plan, s: Staff, days: number) => paidCapacity(p, s, days) * s.util / 100;
-export function loadStatus(s: Staff, h: number, days: number, unavailableHours = 0): ['Over paid hours' | 'Over target' | 'OK', 'r' | 'w' | ''] {
-  const paid = Math.max(0, s.hpd * days - (Number(unavailableHours) || 0)), target = paid * s.util / 100;
-  return h > paid ? ['Over paid hours', 'r'] : h > target ? ['Over target', 'w'] : ['OK', ''];
-}
-
-export type Outside = { h: number; n: number; noEst: number; items: ExtCard[] };
-const assignees = (c: ExtCard) => (c.assignee ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-/** Work a person already has in Taskmandu that is actively In Progress/In Review/Blocked, or otherwise due by the end of this plan (overdue included), excluding tasks this plan itself sent. */
-export function outside(c: Ctx, p: Plan, s: Staff): Outside {
-  const mine = new Set(c.doc.tasks.filter((t) => p.tids.includes(t.id) && t.tmid).map((t) => String(t.tmid)));
-  const items = c.ext.filter((x) => ((!!x.due && x.due <= p.end) || ['In Progress', 'In Review', 'Blocked'].includes(x.status ?? '')) && !mine.has(x.task_id) && assignees(x).some((n) => sameName(n, s.name)));
-  const o: Outside = { h: 0, n: items.length, noEst: 0, items };
-  items.forEach((x) => { o.h += num(x.hours) / Math.max(1, assignees(x).length); if (!x.hours) o.noEst++; });
-  return o;
-}
-
 export type PlanCalc = {
-  tasks: Task[]; h: number; c: number; days: number; ext: Record<string, Outside>;
-  phases: Record<string, { h: number; c: number }>; staff: Record<string, { h: number; c: number; t: Task[] }>; overhead: Record<string, number>; warnings: ['w' | 'r', string][];
+  tasks: Task[]; h: number; c: number; days: number;
+  phases: Record<string, { h: number; c: number }>; staff: Record<string, { h: number; c: number; t: Task[] }>; warnings: ['w' | 'r', string][];
 };
 export function calcPlan(c: Ctx, p: Plan): PlanCalc {
-  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled'), h: 0, c: 0, days: workingDays(p), ext: {}, phases: {}, staff: {}, overhead: {}, warnings: [] };
+  const R: PlanCalc = { tasks: c.doc.tasks.filter((t) => p.tids.includes(t.id) && state(c, t) !== 'cancelled'), h: 0, c: 0, days: workingDays(p), phases: {}, staff: {}, warnings: [] };
   c.people.forEach((s) => { R.staff[s.id] = { h: 0, c: 0, t: [] }; });
   R.tasks.forEach((t) => {
     const allocated = planHours(p, t), original = hours(t), r = rate(person(c, t.who));
@@ -125,29 +110,11 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
     else if (r === 0) R.warnings.push(['w', `${t.title || 'Untitled'}: ${person(c, t.who).name} has no cost rate`]);
     if (t.due < p.start || t.due > p.end) R.warnings.push(['w', `${t.title || 'Untitled'}: due date is outside the plan period`]);
   });
-  c.people.forEach((s) => {
-    const o = (R.ext[s.id] = outside(c, p, s)); const q = R.staff[s.id]; const oh = p.overhead?.[s.id] ?? { meetings: 0, qa: 0, coordination: 0, other: 0 }; const overhead = num(oh.meetings) + num(oh.qa) + num(oh.coordination) + num(oh.other); R.overhead[s.id] = overhead;
-    const paid = paidCapacity(p, s, R.days), target = paid * s.util / 100, overheadAllowance = paid - target;
-    const [l, k] = loadStatus(s, q.h + o.h, R.days, p.availabilityAdjustments?.[s.id] ?? 0);
-    if (k) R.warnings.unshift([k, `${s.name}: ${hr(q.h)} planned${o.h ? ` + ${hr(o.h)} already in Taskmandu` : ''}, ${l.toLowerCase()} (target ${hr(target)}, paid ${hr(paid)})`]);
-    if (o.noEst) R.warnings.unshift(['w', `${s.name}: ${o.noEst} open Taskmandu task(s) have no hour estimate; capacity cannot be confirmed until they are estimated`]);
-    if (overhead > overheadAllowance) R.warnings.unshift(['w', `${s.name}: operational reservations ${hr(overhead)} exceed the ${hr(overheadAllowance)} hour allowance for meetings, QA and coordination`]);
-  });
   c.doc.projects.forEach((pr) => {
     const total = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled').reduce((a, t) => a + cost(c, t), 0);
     if (pr.budget && total > pr.budget && R.tasks.some((t) => t.pid === pr.id)) R.warnings.push(['r', `${pr.name}: all tasks cost ${money(total)}, over budget ${money(pr.budget)}`]);
   });
   return R;
-}
-
-/** Staff whose weekly allocation plus existing Taskmandu work exceeds target productive capacity. */
-export function capacityOverloads(c: Ctx, p: Plan): { staff: Staff; hours: number; target: number; paid: number; overhead: number; overheadAllowance: number; unestimated: number }[] {
-  const r = calcPlan(c, p);
-  return c.people.flatMap((staff) => {
-    const tasks = (r.staff[staff.id]?.h ?? 0) + (r.ext[staff.id]?.h ?? 0), overhead = r.overhead[staff.id] ?? 0, unestimated = r.ext[staff.id]?.noEst ?? 0;
-    const paid = paidCapacity(p, staff, r.days), target = paid * staff.util / 100, overheadAllowance = paid - target;
-    return tasks > target || overhead > overheadAllowance || tasks + overhead > paid || unestimated > 0 ? [{ staff, hours: tasks, target, paid, overhead, overheadAllowance, unestimated }] : [];
-  });
 }
 
 /** Completion, on-time rate and scope changes for a plan, against the tasks it held when approved. */

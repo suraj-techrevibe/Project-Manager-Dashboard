@@ -33,7 +33,7 @@ export function loadHidden(): string[] {
 export function levelOf(w: WorkloadRow, overloadAt: number): Level {
   if (w.open === 0) return 'none';
   const cap = w.capacity ?? 40;
-  const week = w.week_hours ?? 0;
+  const week = w.used_hours ?? w.week_hours ?? 0;
   const known = (w.hours ?? 0) > 0;
 
   if (!known) return w.open >= overloadAt ? 'heavy' : 'balanced';
@@ -139,9 +139,9 @@ function WorkloadView({
 
   // One concrete suggestion: move the excess from the most loaded to the person with most room.
   const suggestion = useMemo(() => {
-    const from = over.find((w) => (w.week_hours ?? 0) > (w.capacity ?? 40));
+    const from = over.find((w) => (w.used_hours ?? w.week_hours ?? 0) > (w.capacity ?? 40));
     if (!from) return null;
-    const room = (w: WorkloadRow) => (w.capacity ?? 40) - (w.week_hours ?? 0);
+    const room = (w: WorkloadRow) => (w.capacity ?? 40) - (w.used_hours ?? w.week_hours ?? 0);
     const to = [...rows].filter((w) => w.name !== from.name).sort((a, b) => room(b) - room(a))[0];
     if (!to || room(to) <= 0) return null;
     const excess = (from.week_hours ?? 0) - (from.capacity ?? 40);
@@ -170,9 +170,9 @@ function WorkloadView({
       projects.filter((p) => p.tasks > 0 && p.hours.Research === 0).slice(0, 3).forEach((p) => out.push(`${p.name} has no research work planned.`));
     }
     rows
-      .filter((w) => w.open > 0 && (w.capacity ?? 40) - (w.week_hours ?? 0) >= 20)
+      .filter((w) => w.open > 0 && (w.capacity ?? 40) - (w.used_hours ?? w.week_hours ?? 0) >= 20)
       .slice(0, 2)
-      .forEach((w) => out.push(`${w.name} has about ${Math.round((w.capacity ?? 40) - (w.week_hours ?? 0))}h of spare capacity this week.`));
+      .forEach((w) => out.push(`${w.name} has about ${Math.round((w.capacity ?? 40) - (w.used_hours ?? w.week_hours ?? 0))}h of spare capacity this week.`));
     return out.slice(0, 6);
   }, [rows, mode, totals, projects, project, category]);
 
@@ -312,7 +312,7 @@ function WorkloadView({
               const level = levels.get(w.name) ?? 'balanced';
               const style = LEVELS[level];
               const cap = w.capacity ?? capacity;
-              const pct = Math.min(150, Math.round(((w.week_hours ?? 0) / cap) * 100));
+              const pct = Math.min(150, Math.round(((w.used_hours ?? w.week_hours ?? 0) / cap) * 100));
               const on = selected === w.name;
               const hasHours = (w.hours ?? 0) > 0;
               const catHours = hoursOf(w, mode);
@@ -337,7 +337,7 @@ function WorkloadView({
                         <span className="mt-0.5 block text-[11px] text-slate-500">
                           {hasHours ? (
                             <>
-                              {w.week_hours ?? 0}h of {cap}h this week · {w.hours}h open in total
+                              {w.used_hours ?? w.week_hours ?? 0}h of {cap}h this week · {w.hours}h open in total
                             </>
                           ) : w.open > 0 ? (
                             'No hour estimates on their tasks'
@@ -403,7 +403,7 @@ function WorkloadView({
           )}
 
           <p className="mt-2 text-[11px] text-slate-400">
-            Hours are Taskmandu estimates for tasks due by the end of this week (overdue included); capacity is {capacity}h/week
+            Hours = plan allocations plus open Taskmandu work due this week (overdue and in-progress included; tasks without an estimate count as an assumed default). Target capacity is {capacity}h/week
             (set PM_WEEKLY_CAPACITY_HOURS). Categories come from the Dictionary tab and are a guide, not timesheets.
             {unknown > 0 && ` ${unknown} open task${unknown === 1 ? ' has' : 's have'} no estimate, so loads may be understated.`}
             {hiddenCount > 0 && (

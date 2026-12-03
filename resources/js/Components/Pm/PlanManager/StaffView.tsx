@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { btnPrimary } from '../ui/kit';
-import { baseRate, blankStaff, money, num, rate, sameName } from '../../../lib/pmPlan';
+import { baseRate, blankStaff, money, num, sameName, weeklyOf } from '../../../lib/pmPlan';
 import { Card, ConfirmButton, H2, NumField, inputCls, muted, type Props } from './shared';
 
 export default function StaffView({ api, ctx }: Props) {
@@ -18,15 +18,15 @@ export default function StaffView({ api, ctx }: Props) {
   };
   return <div className="space-y-4">
     <div><h2 className="text-base font-semibold text-slate-900">Staff rates</h2>
-      <p className={muted}>Private. Taskmandu staff load automatically. The team works Sunday to Friday (6 days a week). Cost per paid hour = monthly cost ÷ paid hours (hours a day × 6 days × 52 ÷ 12 a month). Task rate = that ÷ utilization, because only part of paid time goes to tasks. Plans use the task rate.</p></div>
+      <p className={muted}>Private. Taskmandu staff load automatically. The team works Sunday to Friday (6 days a week). Hourly rate = monthly cost ÷ (paid hours a week × 52 ÷ 12). Plans cost hours × hourly rate. Utilization is the share of paid time planned for tasks.</p></div>
     <Card className="overflow-x-auto">
-      <div className="grid min-w-[760px] grid-cols-[1.6fr_1fr_.8fr_.8fr_.9fr_.9fr_90px] items-center gap-2 pb-1 text-xs font-semibold text-slate-600"><span>Name</span><span>Monthly cost</span><span>Hours a day</span><span>Utilization %</span><span>Per paid hour</span><span>Task rate</span><span /></div>
+      <div className="grid min-w-[760px] grid-cols-[1.6fr_1fr_.8fr_.8fr_.9fr_.9fr_90px] items-center gap-2 pb-1 text-xs font-semibold text-slate-600"><span>Name</span><span>Monthly cost</span><span>Paid hours a week</span><span>Utilization %</span><span>Hourly rate</span><span /><span /></div>
       {people.map((s) => <div key={s.id} className="grid min-w-[760px] grid-cols-[1.6fr_1fr_.8fr_.8fr_.9fr_.9fr_90px] items-center gap-2 border-t border-slate-100 py-1.5">
         <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-900">{s.name}</span><span className={muted}>{s.employee_id ? 'In Taskmandu' : 'Outside person · saved here only'}</span></span>
         <NumField aria-label={`${s.name} monthly cost`} value={s.monthly} onCommit={(n) => save(s.id, { monthly: n })} />
-        <NumField aria-label={`${s.name} hours a day`} step="0.5" value={s.hpd} onCommit={(n) => save(s.id, { hpd: Math.min(24, n || 6) })} />
+        <NumField aria-label={`${s.name} paid hours a week`} step="1" value={weeklyOf(s)} onCommit={(n) => save(s.id, { weekly: Math.min(168, n || 40) })} />
         <NumField aria-label={`${s.name} utilization`} value={s.util} onCommit={(n) => save(s.id, { util: Math.min(100, n || 70) })} />
-        <b className="text-sm">{s.monthly ? money(baseRate(s)) : '–'}</b><b className="text-sm">{s.monthly ? money(rate(s)) : '–'}</b>
+        <b className="text-sm">{s.monthly ? money(baseRate(s)) : '–'}</b><span />
         {s.employee_id ? <span /> : <ConfirmButton label="Remove" sure="Sure?" onConfirm={() => api.update((d) => { d.staff = d.staff.filter((x) => x.id !== s.id); d.tasks.forEach((t) => { if (t.who === s.id) t.who = ''; }); })} />}
       </div>)}
       {!people.length && <p className="text-sm text-slate-500">No staff loaded yet. Check the Taskmandu connection.</p>}

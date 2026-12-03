@@ -34,7 +34,7 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
   const overloadAt = useMemo(() => overloadThreshold(workload), [workload]);
   const rows = useMemo(() => {
     const visible = workload.filter((w) => showHidden || w.open > 0 || !hidden.includes(w.name));
-    const pct = (w: WorkloadRow) => (w.week_hours ?? 0) / (w.capacity ?? 40);
+    const pct = (w: WorkloadRow) => (w.used_hours ?? w.week_hours ?? 0) / (w.capacity ?? 40);
     return [...visible].sort((a, b) => (b.open > 0 ? 1 : 0) - (a.open > 0 ? 1 : 0) || pct(b) - pct(a) || b.open - a.open);
   }, [workload, hidden, showHidden]);
   const hiddenCount = workload.filter((w) => w.open === 0 && hidden.includes(w.name)).length;
@@ -42,14 +42,14 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
   const level = (w: WorkloadRow) => levelOf(w, overloadAt);
   const over = rows.filter((w) => ['over', 'heavy'].includes(level(w)));
   const nearly = rows.filter((w) => level(w) === 'full');
-  const room = (w: WorkloadRow) => Math.max(0, (w.capacity ?? 40) - (w.week_hours ?? 0));
+  const room = (w: WorkloadRow) => Math.max(0, (w.capacity ?? 40) - (w.used_hours ?? w.week_hours ?? 0));
   const hasRoom = rows.filter((w) => ['none', 'light'].includes(level(w)));
   const spare = Math.round(hasRoom.reduce((n, w) => n + room(w), 0));
   const noEstimate = workload.reduce((n, w) => n + (w.no_estimate ?? 0), 0);
   const invBy = new Map(inv.map((d) => [d.name, d]));
 
   const suggestion = useMemo(() => {
-    const from = over.find((w) => (w.week_hours ?? 0) > (w.capacity ?? 40));
+    const from = over.find((w) => (w.used_hours ?? w.week_hours ?? 0) > (w.capacity ?? 40));
     if (!from) return null;
     const to = rows.filter((w) => w.name !== from.name).sort((a, b) => room(b) - room(a))[0];
     if (!to || room(to) <= 0) return null;
@@ -124,7 +124,7 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
           {rows.map((w) => {
             const style = LEVELS[level(w)];
             const cap = w.capacity ?? 40;
-            const pct = Math.round(((w.week_hours ?? 0) / cap) * 100);
+            const pct = Math.round(((w.used_hours ?? w.week_hours ?? 0) / cap) * 100);
             const isOpen = expanded === w.name;
             const d = invBy.get(w.name);
             const week = hoursOf(w, 'week');
@@ -143,7 +143,7 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
                     {w.open === 0 ? <span className="text-xs text-slate-400">Nothing open. Available for new work.</span> : (w.hours ?? 0) > 0 ? (
                       <>
                         <span className="block h-2 overflow-hidden rounded-full bg-slate-100"><span className={`block h-full rounded-full ${style.bar}`} style={{ width: `${Math.min(100, pct)}%` }} /></span>
-                        <span className="mt-1 block text-xs text-slate-600">{fmtHours(w.week_hours ?? 0)}h of {cap}h <span className="text-slate-400">({pct}%)</span></span>
+                        <span className="mt-1 block text-xs text-slate-600">{fmtHours(w.used_hours ?? w.week_hours ?? 0)}h of {cap}h <span className="text-slate-400">({pct}%)</span></span>
                       </>
                     ) : <span className="text-xs text-slate-400">No hour estimates on their tasks</span>}
                   </span>

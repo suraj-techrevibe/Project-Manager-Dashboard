@@ -4,6 +4,7 @@ namespace App\Services\Pm;
 
 use App\Models\PmActivity;
 use App\Models\PmCard;
+use App\Models\PmPlanWorkspace;
 use App\Models\PmSubtask;
 use App\Services\Pm\Dictionary\TaskCategoryService;
 use Illuminate\Support\Carbon;
@@ -17,7 +18,7 @@ class FlagService
     /** card_id => ISO time of the last nudge, filled by all() for flag(). */
     private array $nudged = [];
 
-    public function __construct(private TaskCategoryService $categories) {}
+    public function __construct(private TaskCategoryService $categories, private CapacityService $capacity) {}
 
     public function all(): Collection
     {
@@ -200,7 +201,7 @@ class FlagService
     {
         $today = now()->startOfDay();
         $weekEnd = now()->endOfWeek()->startOfDay();
-        $capacity = (float) config('pm.weekly_capacity_hours', 40);
+        $capacityDefault = (float) config('pm.weekly_capacity_hours', 40);
         $rows = [];
         $zero = array_fill_keys(TaskCategoryService::all(), 0.0);
         $projectFilter = $filters['project_id'] ?? null;
@@ -217,7 +218,7 @@ class FlagService
             'week_hours' => 0.0,
             'no_estimate' => 0,
             'subtasks' => 0,
-            'capacity' => $capacity,
+            'capacity' => $capacityDefault,
             'category_hours' => $zero,
             'category_week_hours' => $zero,
             'category_tasks' => array_fill_keys(TaskCategoryService::all(), 0),
@@ -293,6 +294,24 @@ class FlagService
             $rows[$name] ??= $blank($name);
             $rows[$name]['designation'] = $s['designation'] ?? null;
         }
+
+        // One capacity number for everyone: week_hours stays the raw estimate (it reconciles with the category
+        // breakdown), while used/free/target hours come from CapacityService.
+        [$from, $to] = $this->capacity->week();
+        $cap = $this->capacity->forWindow($from, $to, array_map(fn ($s) => ['id' => $s['employeeId'] ?? $s['id'] ?? ('name:'.mb_strtolower((string) ($s['name'] ?? ''))), 'name' => (string) ($s['name'] ?? '')], $staff), PmPlanWorkspace::current()->data ?? [])['people'];
+        $capByName = collect($cap)->keyBy(fn ($p) => mb_strtolower($p['name']));
+        foreach ($rows as $name => &$r) {
+            $c = $capByName->get(mb_strtolower($name));
+            $r['capacity'] = $c['target_hours'] ?? $capacityDefault;
+            $r['paid_hours'] = $c['paid_hours'] ?? $capacityDefault;
+            $r['target_hours'] = $c['target_hours'] ?? $capacityDefault;
+            $r['used_hours'] = $c['used_hours'] ?? 0;
+            $r['free_hours'] = $c['free_hours'] ?? $capacityDefault;
+            $r['assumed_hours'] = $c['assumed_hours'] ?? 0;
+            $r['assumed_count'] = $c['assumed_count'] ?? 0;
+            $r['capacity_status'] = $c['status'] ?? 'ok';
+        }
+        unset($r);
 
         return collect($rows)
             ->map(fn ($r) => array_merge($r, [
