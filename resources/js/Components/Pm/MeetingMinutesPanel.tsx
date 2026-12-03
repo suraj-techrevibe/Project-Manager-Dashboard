@@ -1,3 +1,4 @@
+import { TaskComposerModal } from './TaskComposer';
 import { useEffect, useMemo, useState } from 'react';
 import PersonSelect from './ui/PersonSelect';
 import { pmApi } from '../../lib/pmApi';
@@ -502,88 +503,14 @@ function MinutesDetail({
   );
 }
 
-/** Creates one Taskmandu task per action item, on a chosen project's board. */
+/** Turns action items into Taskmandu tasks with the shared task form (same card and checks as Brief to tickets). */
 function PushActionItemsModal({ items, onClose }: { items: ActionItem[]; onClose: () => void }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [projectId, setProjectId] = useState('');
-  const [pushing, setPushing] = useState(false);
-  const [results, setResults] = useState<{ task: string; ok: boolean; error?: string }[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    pmApi.projects().then(({ data }) => {
-      setProjects(data.projects);
-      if (data.projects.length > 0) setProjectId(data.projects[0]._id);
-    }).catch((e) => setError(err(e, "Couldn't load projects."))).finally(() => setLoading(false));
-  }, []);
-
-  async function push() {
-    if (!projectId) return;
-    setPushing(true);
-    setError(null);
-    const out: { task: string; ok: boolean; error?: string }[] = [];
-    // Keep a running copy so every pushed item ends up flagged, not just the last one.
-    let working = items;
-    let markFailed = false;
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      try {
-        await pmApi.addProjectTask(projectId, {
-          title: item.task,
-          assignedByName: item.owner || undefined,
-          dueDate: item.due_date || quickDates()[3].value,
-        });
-        out.push({ task: item.task, ok: true });
-      } catch (e) {
-        out.push({ task: item.task, ok: false, error: err(e, 'Failed') });
-        continue;
-      }
-
-    }
-    if (markFailed) setError("The tasks were created, but couldn't be marked as pushed on these minutes.");
-    setResults(out);
-    setPushing(false);
-  }
-
   return (
-    <Modal title="Push action items to a project" onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-slate-600">
-          Creates one task on the chosen project's board for each action item below. Items with no due date get one two weeks out.
-        </p>
-        <ul className="list-inside list-disc text-sm text-slate-700">
-          {items.map((a, i) => <li key={i}>{a.task}{a.owner && ` — ${a.owner}`}</li>)}
-        </ul>
-        <Field label="Project">
-          {loading ? (
-            <p className="text-sm text-slate-500">Loading projects…</p>
-          ) : (
-            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputCls}>
-              {projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}
-            </select>
-          )}
-        </Field>
-        <ErrorNote message={error} />
-        {results && (
-          <ul className="flex flex-col gap-1 text-sm">
-            {results.map((r, i) => (
-              <li key={i} className={r.ok ? 'text-green-700' : 'text-red-600'}>
-                {r.ok ? '✓' : '✗'} {r.task}{!r.ok && r.error && ` — ${r.error}`}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className={ghostBtn}>{results ? 'Close' : 'Cancel'}</button>
-          {!results && (
-            <button onClick={push} disabled={pushing || loading || !projectId} className={primaryBtn}>
-              {pushing ? 'Pushing…' : `Push ${items.length} item${items.length === 1 ? '' : 's'}`}
-            </button>
-          )}
-        </div>
-      </div>
-    </Modal>
+    <TaskComposerModal
+      heading="Create tasks from action items"
+      onClose={onClose}
+      initial={items.map((a) => ({ title: a.task, description: a.owner ? `Owner in the minutes: ${a.owner}` : '', dueDate: a.due_date || quickDates()[3].value }))}
+    />
   );
 }
 

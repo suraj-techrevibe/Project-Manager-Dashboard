@@ -9,6 +9,7 @@ import type { BriefContext, PmIntake, Project, PushTicket } from '../../types/pm
 import MeetingPicker, { buildTicketsFromMeeting } from './MeetingPicker';
 import IntakePicker, { buildTicketFromIntake } from './IntakePicker';
 import { visitPm } from '../../lib/pmNav';
+import { TicketCard, pushProblem, toPushPayload } from './TaskComposer';
 import { EmptyState, PageHeader, Section, btnPrimary, btnSecondary } from './ui/kit';
 
 const inputCls = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -153,17 +154,8 @@ export default function BriefDrafter() {
 
   async function pushList(list: EditableTicket[]) {
     setAttempted(true); setPushError(null); setPushSummary(null);
-    if (list.some((t) => !t.title.trim())) return setPushError('Every ticket needs a title.');
-    if (list.some((t) => !t.assigneeId)) return setPushError('Every Task needs an owner. Select an owner before pushing.');
-    const unconfirmed = list.filter((t) => t.projectNeedsConfirmation && !t.projectConfirmed);
-    if (unconfirmed.length) return setPushError(`Confirm or change the project for: ${unconfirmed.map((t) => t.projectName).join(', ')}.`);
-    const payload: PushTicket[] = list.map((t) => ({
-      title: t.title.trim(), description: t.description.trim(), level: t.level,
-      estimate_hours: t.estimate_hours === '' ? null : Number(t.estimate_hours), priority: t.priority,
-      assignee_employee_id: t.assigneeId, due_date: t.dueDate || null,
-      project_id: t.projectId || null, project_name: t.projectName || null, project_confirmed: t.projectConfirmed,
-      subtasks: t.subtasks.filter((s) => s.title.trim()).map((s) => ({ title: s.title.trim(), description: s.description?.trim() || '', assignee_employee_id: s.assigneeId || t.assigneeId, due_date: s.dueDate || null })),
-    }));
+    const problem = pushProblem(list); if (problem) return setPushError(problem);
+    const payload: PushTicket[] = toPushPayload(list);
     setPushing(true);
     try {
       const { data } = await pmApi.pushTickets(payload, undefined, activeIntake?.id);
@@ -218,15 +210,8 @@ export default function BriefDrafter() {
     {fromNote && <PrefillBanner action="Push to Taskmandu" extra="Choose an owner first." />}
     {tickets.length ? <Section id="brief-review" title="2 · Review" count={tickets.length} subtitle={activeIntake ? 'One selected request or idea = one parent Task. Add Subtasks for the individual pieces of work.' : 'One Meeting Work Item = one parent Task. Action Items = real Subtasks.'}>
       <div className="mb-3 flex flex-wrap gap-2"><select className={inputCls} defaultValue="" onChange={(e) => assignAll(e.target.value)}><option value="">Assign all…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select><button className={btnSecondary} onClick={runAutoAssign}>Auto assign</button><button className={btnSecondary} onClick={addTicket}>Add Task</button></div>
-      <div className="space-y-3">{tickets.map((t, i) => <article key={t.uid} className="rounded-xl border border-slate-200 p-3">
-        <div className="flex gap-2"><span className="pt-2 text-xs text-slate-400">#{i + 1}</span><input className={`${inputCls} flex-1`} value={t.title} onChange={(e) => update(t.uid, { title: e.target.value })} placeholder="Task title / Requirement" /><button className="text-red-600" onClick={() => remove(t.uid)}>Remove</button></div>
-        <textarea className={`${inputCls} mt-2 w-full`} value={t.description} onChange={(e) => update(t.uid, { description: e.target.value })} placeholder="Discussion / description" />
-        <div className="mt-2 grid gap-2 md:grid-cols-4"><select className={inputCls} value={t.assigneeId} onChange={(e) => update(t.uid, { assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select><select className={inputCls} value={t.projectId} disabled={Boolean(activeIntake)} onChange={(e) => { const p = projects.find((x) => x._id === e.target.value); update(t.uid, { projectId: e.target.value, projectName: p?.name ?? '', projectConfirmed: Boolean(p), projectNeedsConfirmation: false }); }}><option value="">Standalone</option>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select><select className={inputCls} value={t.priority} onChange={(e) => update(t.uid, { priority: e.target.value as EditableTicket['priority'] })}>{TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select><input className={inputCls} type="date" min={today} value={t.dueDate} onChange={(e) => update(t.uid, { dueDate: e.target.value })} /></div>
-        {t.projectNeedsConfirmation && !t.projectConfirmed && <p className="mt-2 text-xs text-amber-700">New project “{t.projectName}” requires confirmation before push.</p>}
-        {duplicates[t.uid] && <p className="mt-2 text-xs text-amber-700">⚠ {duplicates[t.uid]}</p>}
-        <div className="mt-3 rounded-lg bg-slate-50 p-3"><div className="mb-2 flex justify-between"><strong className="text-sm">Subtasks ({t.subtasks.length})</strong><button className="text-sm text-indigo-600" onClick={() => addSubtask(t.uid)}>+ Add Subtask</button></div>{t.subtasks.map((s, si) => <div key={s.uid} className="mb-2 grid gap-2 md:grid-cols-[1fr_180px_140px_auto]"><input className={inputCls} value={s.title} onChange={(e) => updateSubtask(t.uid, si, { title: e.target.value })} placeholder="Action Item" /><select className={inputCls} value={s.assigneeId || t.assigneeId} onChange={(e) => updateSubtask(t.uid, si, { assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select><input className={inputCls} type="date" min={today} value={s.dueDate} onChange={(e) => updateSubtask(t.uid, si, { dueDate: e.target.value })} /><button className="text-red-600" onClick={() => removeSubtask(t.uid, si)}>Remove</button></div>)}</div>
-        {t.state === 'failed' && <div className="mt-2 flex justify-between text-xs text-red-600"><span>{t.error}</span><button onClick={() => pushList([t])} disabled={pushing}>Retry</button></div>}
-      </article>)}</div>
+      <div className="space-y-3">{tickets.map((t, i) => <TicketCard key={t.uid} t={t} index={i} employees={employees} projects={projects} lockProject={Boolean(activeIntake)} duplicate={duplicates[t.uid]} busy={pushing}
+        onChange={(patch) => update(t.uid, patch)} onSubtask={(si, patch) => updateSubtask(t.uid, si, patch)} onAddSubtask={() => addSubtask(t.uid)} onRemoveSubtask={(si) => removeSubtask(t.uid, si)} onRemove={() => remove(t.uid)} onRetry={() => pushList([t])} />)}</div>
     </Section> : <EmptyState title="No tickets yet">Choose a saved meeting, approved request or accepted idea above.</EmptyState>}
 
     {tickets.length > 0 && <div className="sticky bottom-2 z-10 rounded-xl shadow-lg"><Section id="brief-push" title="3 · Push to Taskmandu" subtitle={activeIntake ? `Source: ${activeIntake.title} · Project: ${activeIntake.linked_project_name}` : meeting ? `Source meeting: ${meeting.title} · ${meeting.meeting_date}` : 'Review every owner and project before pushing.'}>

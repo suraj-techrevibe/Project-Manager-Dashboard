@@ -1,3 +1,4 @@
+import { TaskComposerModal } from './TaskComposer';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import type { PmPage } from '@/lib/pmNav';
@@ -83,7 +84,6 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const toggleOpen = (id: number) => setExpanded((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [sortBy, setSortBy] = useState<'smart' | 'manual' | 'new' | 'old'>('smart');
   const [taskFor, setTaskFor] = useState<number | null>(null);
-  const [task, setTask] = useState({ project: '', assignee: '', due: '', priority: 'Medium' });
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -170,13 +170,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
 
   const sendTo = async (item: Item, target: string) => {
     if (!target) return;
-    if (target === 'task') {
-      const match = projects.find((p) => p.name.toLowerCase() === (item.project_name ?? '').toLowerCase());
-      const tomorrow = new Date(Date.now() + 86400000); const t = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
-      setTask({ project: match?.id ?? '', assignee: '', due: day(item.due_date) ?? t, priority: item.priority === 'High' ? 'High' : item.priority === 'Low' ? 'Low' : 'Medium' });
-      setTaskFor(item.id); setEditing(null); setFuId(null);
-      return;
-    }
+    if (target === 'task') { setTaskFor(item.id); setEditing(null); setFuId(null); return; }
     // Open the destination's create form, filled from the note. Nothing is created or tagged until you press Create there.
     startPrefill({
       target: target as PrefillTarget, itemId: item.id, title: item.title,
@@ -186,23 +180,13 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     onNavigate?.(TARGET_PAGE[target]);
   };
 
-  const createTask = async (item: Item) => {
-    const proj = projects.find((p) => p.id === task.project);
-    if (!proj || !task.due) { setError('Choose a project and a due date for the task.'); return; }
-    setSaving(true); setError('');
+  /** The note was turned into a real Taskmandu task by the shared task form: tag the note as sent. */
+  const taskCreated = async (item: Item, projectName: string) => {
     try {
-      await pmApi.addProjectTask(proj.id, {
-        title: item.title, description: rest(item) || item.original_text || undefined,
-        priority: task.priority as 'Low' | 'Medium' | 'High' | 'Critical', dueDate: task.due,
-        ...(task.assignee ? { assignedToId: [task.assignee] } : {}),
-      });
-    } catch { setError('Taskmandu did not accept this task, so nothing was created. Check the project and date and try again.'); setSaving(false); return; }
-    try {
-      const { data } = await api.post(`/action-items/${item.id}/send`, { target: 'task', ref: `${proj.name}: ${item.title}` });
+      const { data } = await api.post(`/action-items/${item.id}/send`, { target: 'task', ref: `${projectName || 'Standalone'}: ${item.title}` });
       replace(data.item);
     } catch { /* the task exists; only the note tag failed */ }
-    setSaving(false); setTaskFor(null);
-    flash(`Task created in Taskmandu (${proj.name}). Your note is kept and tagged.`, 'projects');
+    flash(`Task created in Taskmandu${projectName ? ` (${projectName})` : ''}. Your note is kept and tagged.`, 'projects');
   };
 
   const onDragEnd = async (e: DragEndEvent) => {
@@ -404,17 +388,12 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                 {events.map((e) => <li key={e.id}>{day(e.created_at)} · {e.type === 'sent' ? e.body : `Followed up${e.body ? `: ${e.body}` : ''}${e.follow_up_date ? ` (next ${day(e.follow_up_date)})` : ''}`}</li>)}
                 {i.original_text && i.original_text.trim() !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1 [overflow-wrap:anywhere]">Original text: {i.original_text}</li>}
               </ul>}
-              {taskFor === i.id && <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
-                <p className="text-sm font-semibold text-slate-800">Create this as a Taskmandu task</p>
-                <p className="mt-0.5 text-xs text-slate-500">Title and details come from your note. Choose where it goes, then create. It becomes a real ticket for the team.</p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  <select aria-label="Project" value={task.project} onChange={(e) => setTask({ ...task, project: e.target.value })} className={inField}><option value="">Choose project…</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-                  <select aria-label="Assign to" value={task.assignee} onChange={(e) => setTask({ ...task, assignee: e.target.value })} className={inField}><option value="">Unassigned</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-                  <label className="flex items-center gap-2 text-xs text-slate-500">Due<input type="date" value={task.due} onChange={(e) => setTask({ ...task, due: e.target.value })} className={`${inField} min-w-0 flex-1`} /></label>
-                  <select aria-label="Task priority" value={task.priority} onChange={(e) => setTask({ ...task, priority: e.target.value })} className={inField}><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
-                </div>
-                <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setTaskFor(null)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">Cancel</button><button type="button" disabled={saving || !task.project || !task.due} onClick={() => void createTask(i)} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Creating…' : 'Create in Taskmandu'}</button></div>
-              </div>}
+              {taskFor === i.id && (() => {
+                const match = projects.find((p) => p.name.toLowerCase() === (i.project_name ?? '').toLowerCase());
+                return <TaskComposerModal heading="Create a Taskmandu task from your note" onClose={() => setTaskFor(null)}
+                  initial={[{ title: i.title, description: rest(i) || i.original_text || '', priority: i.priority === 'High' ? 'High' : i.priority === 'Low' ? 'Low' : 'Medium', dueDate: day(i.due_date) ?? '', ...(match ? { projectId: match.id, projectName: match.name, projectConfirmed: true } : {}) }]}
+                  maxTasks={1} onCreated={({ results, tickets }) => { if (results[0]?.ok) void taskCreated(i, tickets[0]?.projectName ?? ''); }} />;
+              })()}
               {editing === i.id && <form onSubmit={saveEdit} className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
                 <div className="flex gap-1.5">{KINDS.map((k) => <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${form.kind === k ? 'bg-white text-indigo-700 ring-1 ring-indigo-300' : 'bg-white/60 text-slate-500'}`}>{k}</button>)}</div>
                 <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} aria-label="Title" className={`${inField} mt-2 w-full`} />

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { setUrlParams, useUrlParam } from '../../../lib/urlState';
+import { TaskComposerModal } from '../TaskComposer';
 import { pmApi } from '../../../lib/pmApi';
 import type { Employee, NewTaskInput, Project, ProjectTask, TaskPriority, TaskStatus } from '../../../types/pm';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../../../types/pm';
@@ -181,15 +182,11 @@ export default function TasksTab({
       )}
 
       {createStatus && (
-        <NewTaskModal
-          employees={employees}
-          defaultStatus={createStatus}
+        <TaskComposerModal
+          lockedProject={{ id: project._id, name: project.name }}
+          heading={`New task in ${project.name}`}
           onClose={() => setCreateStatus(null)}
-          onSubmit={async (input) => {
-            const { data } = await pmApi.addProjectTask(project._id, input);
-            onChanged(data.project);
-            setCreateStatus(null);
-          }}
+          onCreated={() => { void pmApi.project(project._id).then(({ data }) => onChanged(data.project)).catch(() => undefined); }}
         />
       )}
     </div>
@@ -319,114 +316,3 @@ function TaskList({
   );
 }
 
-export function NewTaskModal({
-  employees,
-  defaultStatus,
-  onClose,
-  onSubmit,
-  projects,
-}: {
-  employees: Employee[];
-  defaultStatus: TaskStatus;
-  onClose: () => void;
-  onSubmit: (input: NewTaskInput, projectName?: string) => Promise<void>;
-  /** When supplied, show the project picker used by All Tasks. */
-  projects?: Project[];
-}) {
-  const [title, setTitle] = useState('');
-  const [projectName, setProjectName] = useState('');
-  const [description, setDescription] = useState('');
-  const [assignedToId, setAssignedToId] = useState<string[]>([]);
-  const [priority, setPriority] = useState<TaskPriority>('Medium');
-  const [dueDate, setDueDate] = useState(today());
-  const [estimatedHours, setEstimatedHours] = useState(4);
-  const [status, setStatus] = useState<TaskStatus>(defaultStatus);
-  const [tags, setTags] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    if (!title.trim() || !dueDate) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await onSubmit({
-        title: title.trim(),
-        description: description.trim() || undefined,
-        assignedToId,
-        priority,
-        dueDate,
-        estimatedHours: estimatedHours || 0,
-        status,
-        tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
-      }, projects ? projectName.trim() : undefined);
-    } catch (e) {
-      setError(err(e, "Couldn't create that task."));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal title="Add task" onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        <Field label="Title">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={inputCls} autoFocus />
-        </Field>
-        {projects && (
-          <Field label="Business / project">
-            <input
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              list="pm-all-task-project-options"
-              placeholder="Select an existing project or type a new name"
-              maxLength={200}
-              className={inputCls}
-              required
-            />
-            <datalist id="pm-all-task-project-options">
-              {projects.map((project) => <option key={project._id} value={project.name} />)}
-            </datalist>
-            <p className="mt-1 text-xs text-slate-500">An existing name links the task to that project. A new name creates the project automatically before adding the task.</p>
-          </Field>
-        )}
-        <Field label="Description">
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={5000} className={inputCls} />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Due date (required)">
-            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={inputCls} />
-          </Field>
-          <Field label="Estimated hours">
-            <input type="number" min={0} max={1000} value={estimatedHours} onChange={(e) => setEstimatedHours(Number(e.target.value))} className={inputCls} />
-          </Field>
-          <Field label="Priority">
-            <select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} className={inputCls}>
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Status">
-            <select value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)} className={inputCls}>
-              {TASK_STATUSES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        <Field label="Tags (comma separated)">
-          <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Feature, Code" className={inputCls} />
-        </Field>
-        <Field label="Assignees">
-          <AssigneePicker employees={employees} value={assignedToId} onChange={setAssignedToId} />
-        </Field>
-        <ErrorNote message={error} />
-        <div className="flex justify-end gap-2">
-          <button onClick={onClose} className={ghostBtn}>Cancel</button>
-          <button onClick={submit} disabled={saving || !title.trim() || !dueDate || (Boolean(projects) && !projectName.trim())} className={primaryBtn}>{saving ? 'Saving…' : 'Create task'}</button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
