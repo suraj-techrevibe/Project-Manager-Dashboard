@@ -144,6 +144,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::delete('businesses/{business}/projects/{projectId}', [PmOperationsController::class, 'removeProject'])->where('projectId', '[0-9a-fA-F]{24}')->name('businesses.projects.destroy');
     Route::get('intakes', [PmOperationsController::class, 'intakes'])->name('intakes.index');
     Route::post('intakes', [PmOperationsController::class, 'storeIntake'])->name('intakes.store');
+    Route::post('intakes/{intake}/fit', [PmOperationsController::class, 'fitIntake'])->name('intakes.fit');
     Route::patch('intakes/{intake}', [PmOperationsController::class, 'updateIntake'])->name('intakes.update');
     Route::delete('intakes/{intake}', [PmOperationsController::class, 'deleteIntake'])->name('intakes.destroy');
     Route::get('employees', [PmController::class, 'employees'])->name('employees');

@@ -3,6 +3,7 @@
 namespace App\Services\Pm;
 
 use App\Models\PmCard;
+use App\Models\PmIntake;
 use App\Models\PmPlanWorkspace;
 use Carbon\CarbonImmutable;
 
@@ -49,7 +50,7 @@ class CapacityService
      * @param  array|null  $doc  Plan Manager document (staff, plans, tasks). Defaults to the saved one.
      * @return array{from: string, to: string, days: int, default_task_hours: float, people: array<string, array>}
      */
-    public function forWindow(string $from, string $to, array $people = [], ?array $doc = null): array
+    public function forWindow(string $from, string $to, array $people = [], ?array $doc = null, ?int $excludeIntakeId = null): array
     {
         $doc ??= PmPlanWorkspace::current()->data ?? [];
         $days = $this->workingDays($from, $to);
@@ -175,6 +176,26 @@ class CapacityService
             }
         }
 
+        // ---- approved requests: hours reserved for a week, so an approved request takes room immediately
+        foreach (PmIntake::query()->where('kind', 'request')->where('status', 'approved')->whereNotNull('allocations')
+            ->when($excludeIntakeId, fn ($q) => $q->where('id', '!=', $excludeIntakeId))->get() as $intake) {
+            foreach ($intake->allocations ?? [] as $a) {
+                $wk = (string) ($a['week'] ?? '');
+                $h = max(0.0, (float) ($a['hours'] ?? 0));
+                if ($wk === '' || $h <= 0 || $wk > $to || CarbonImmutable::parse($wk)->addDays(5)->toDateString() < $from) {
+                    continue;
+                }
+                $pid = (string) ($a['person_id'] ?? '');
+                if (! isset($byId[$pid])) {
+                    if ($pid === '' || trim((string) ($a['name'] ?? '')) === '') {
+                        continue;
+                    }
+                    $add(['id' => $pid, 'name' => (string) $a['name']]);
+                }
+                $put($pid, ['source' => 'request', 'id' => 'r'.$intake->id, 'title' => (string) $intake->title, 'project_id' => $intake->linked_project_id, 'hours' => $h, 'assumed' => false, 'due' => $intake->requested_due_at?->toDateString(), 'priority' => $intake->priority, 'status' => 'approved', 'url' => null]);
+            }
+        }
+
         // ---- per person
         $out = [];
         foreach ($byId as $id => $p) {
@@ -192,7 +213,8 @@ class CapacityService
             $planH = $sum(fn ($i) => $i['source'] === 'plan' ? $i['hours'] : 0);
             $tmH = $sum(fn ($i) => $i['source'] === 'taskmandu' ? $i['hours'] : 0);
             $assumedH = $sum(fn ($i) => $i['assumed'] ? $i['hours'] : 0);
-            $used = $planH + $tmH;
+            $reqH = $sum(fn ($i) => $i['source'] === 'request' ? $i['hours'] : 0);
+            $used = $planH + $tmH + $reqH;
             $out[$id] = [
                 'id' => $id,
                 'name' => $p['name'],
@@ -205,6 +227,7 @@ class CapacityService
                 'overhead_allowance' => round($paid - $target, 2),
                 'plan_hours' => round($planH, 2),
                 'taskmandu_hours' => round($tmH, 2),
+                'request_hours' => round($reqH, 2),
                 'assumed_hours' => round($assumedH, 2),
                 'assumed_count' => count(array_filter($items, fn ($i) => $i['assumed'])),
                 'used_hours' => round($used, 2),

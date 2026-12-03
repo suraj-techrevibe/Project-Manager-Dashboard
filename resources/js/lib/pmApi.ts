@@ -31,6 +31,8 @@ import type {
   MeetingMinutesFull,
   MinutesDraft,
   MinutesInput,
+  PmAllocation,
+  PmFit,
   PmIntake,
   PmIntakeInput,
   PmIntakeKind,
@@ -189,6 +191,9 @@ export const pmApi = {
 
   updateIntake: (id: number, data: Partial<PmIntakeInput> & { status?: PmIntake['status']; clarification?: string | null; decision_notes?: string | null }) =>
     api.patch<{ intake: PmIntake }>(`/intakes/${id}`, data),
+
+  fitIntake: (id: number, body: { estimate_hours?: number | null; allocations?: PmAllocation[] }) =>
+    api.post<{ fit: PmFit }>(`/intakes/${id}/fit`, body),
 
   deleteIntake: (id: number) => api.delete<{ deleted: true }>(`/intakes/${id}`),
 

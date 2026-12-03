@@ -175,10 +175,22 @@ export interface PmIntake {
   linked_project_id: string | null;
   linked_project_name: string | null;
   linked_task_id: string | null;
+  client_name?: string | null;
+  project_to_create?: string | null;
+  estimate_hours?: number | null;
+  allocations?: PmAllocation[];
+  fit_status?: string | null;
+  fit_checked_at?: string | null;
+  legacy?: boolean;
+  legacy_key?: string | null;
   task_links: PmIntakeTaskLink[];
   created_at: string | null;
   updated_at: string | null;
 }
+
+export interface PmAllocation { week: string; person_id: string; name: string; hours: number }
+export interface PmFitPerson { person_id: string; name: string; requested: number; used: number; target: number; paid: number; free: number; paid_free: number; over_by: number; assumed_count: number; rate: number }
+export interface PmFit { ok: boolean; errors: string[]; warnings: string[]; estimate_hours: number; allocated_hours: number; weeks: { from: string; to: string; people: PmFitPerson[] }[]; labour_cost: number; margin: number; suggested_quote: number }
 
 export interface PmIntakeInput {
   kind: PmIntakeKind;
@@ -191,6 +203,10 @@ export interface PmIntakeInput {
   source_name?: string | null;
   priority?: PmIntakePriority;
   requested_due_at?: string | null;
+  client_name?: string | null;
+  project_to_create?: string | null;
+  estimate_hours?: number | null;
+  allocations?: PmAllocation[] | null;
 }
 
 export type AssistantActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';

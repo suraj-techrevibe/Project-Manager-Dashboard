@@ -14,6 +14,9 @@ class PmIntake extends Model
 
     protected $casts = [
         'requested_due_at' => 'date:Y-m-d',
+        'allocations' => 'array',
+        'estimate_hours' => 'float',
+        'fit_checked_at' => 'datetime',
     ];
 
     public function business(): BelongsTo

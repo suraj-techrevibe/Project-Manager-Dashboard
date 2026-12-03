@@ -6,6 +6,7 @@ use App\Models\PmBusiness;
 use App\Models\PmBusinessProjectLink;
 use App\Models\PmIntake;
 use App\Models\PmIntakeTaskLink;
+use App\Services\Pm\IntakeFitService;
 use App\Services\Pm\TaskmanduSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -219,6 +220,9 @@ class PmOperationsController extends Controller
             'requested_due_at' => 'nullable|date_format:Y-m-d',
             'linked_project_id' => ['nullable', 'regex:/^[0-9a-fA-F]{24}$/'],
             'linked_project_name' => 'nullable|required_with:linked_project_id|string|max:200',
+            'client_name' => 'nullable|string|max:200',
+            'project_to_create' => 'nullable|string|max:200',
+            'estimate_hours' => 'nullable|numeric|min:0|max:100000',
         ]);
 
         $data['title'] = trim($data['title']);
@@ -236,7 +240,7 @@ class PmOperationsController extends Controller
         return response()->json(['intake' => $this->presentIntake($intake)], 201);
     }
 
-    public function updateIntake(Request $request, PmIntake $intake): JsonResponse
+    public function updateIntake(Request $request, PmIntake $intake, IntakeFitService $fit): JsonResponse
     {
         $statuses = $intake->kind === 'request' ? self::REQUEST_STATUSES : self::IDEA_STATUSES;
 
@@ -253,6 +257,14 @@ class PmOperationsController extends Controller
             'clarification' => 'sometimes|nullable|string|max:5000',
             'decision_notes' => 'sometimes|nullable|string|max:5000',
             'status' => ['sometimes', Rule::in($statuses)],
+            'client_name' => 'sometimes|nullable|string|max:200',
+            'project_to_create' => 'sometimes|nullable|string|max:200',
+            'estimate_hours' => 'sometimes|nullable|numeric|min:0|max:100000',
+            'allocations' => 'sometimes|nullable|array|max:200',
+            'allocations.*.week' => 'required|date_format:Y-m-d',
+            'allocations.*.person_id' => 'required|string|max:80',
+            'allocations.*.name' => 'nullable|string|max:120',
+            'allocations.*.hours' => 'required|numeric|min:0|max:1000',
         ]);
 
         $hasLinkedTasks = $intake->taskLinks()->exists();
@@ -275,12 +287,60 @@ class PmOperationsController extends Controller
             $data['linked_project_name'] = trim($data['linked_project_name']);
         }
 
+        if (isset($data['allocations'])) {
+            $data['allocations'] = array_values(array_filter($data['allocations'], fn ($a) => (float) $a['hours'] > 0));
+            foreach ($data['allocations'] as &$a) {
+                $a['week'] = $fit->weekStart($a['week']);
+            }
+            unset($a);
+        }
+
+        // One front door, one rule: a request is only approved (or stays approved after an edit)
+        // while everyone assigned to it has the free hours for it.
+        $willBe = $data['status'] ?? $intake->status;
+        if ($intake->kind === 'request' && $willBe === 'approved') {
+            $merged = clone $intake;
+            $merged->fill(array_intersect_key($data, array_flip(['estimate_hours', 'allocations', 'linked_project_id', 'project_to_create'])));
+            // Hours reserved for people are what the check protects. Approving with nobody assigned reserves nothing.
+            $reserves = collect($merged->allocations ?? [])->contains(fn ($a) => (float) ($a['hours'] ?? 0) > 0);
+        }
+        if ($intake->kind === 'request' && $willBe === 'approved' && ($reserves ?? false)) {
+            if (! $merged->linked_project_id && ! trim((string) $merged->project_to_create)) {
+                abort(422, 'Choose a Taskmandu project, or name the project to be created, before approving.');
+            }
+            $result = $fit->checkIntake($merged);
+            if (! $result['ok']) {
+                return response()->json(['message' => 'Cannot approve: '.implode(' ', $result['errors']), 'fit' => $result], 422);
+            }
+            $data['fit_status'] = 'ok';
+            $data['fit_checked_at'] = now();
+        }
+
         $data['updated_by'] = $request->user()?->id;
         $intake->fill($data)->save();
 
         return response()->json([
             'intake' => $this->presentIntake($intake->fresh()->load(['business:id,name,slug', 'taskLinks.card'])),
         ]);
+    }
+
+    /** Preview the fit of this request (optionally with unsaved estimate/allocations). Nothing is saved. */
+    public function fitIntake(Request $request, PmIntake $intake, IntakeFitService $fit): JsonResponse
+    {
+        $data = $request->validate([
+            'estimate_hours' => 'nullable|numeric|min:0|max:100000',
+            'allocations' => 'nullable|array|max:200',
+            'allocations.*.week' => 'required|date_format:Y-m-d',
+            'allocations.*.person_id' => 'required|string|max:80',
+            'allocations.*.name' => 'nullable|string|max:120',
+            'allocations.*.hours' => 'required|numeric|min:0|max:1000',
+        ]);
+
+        return response()->json(['fit' => $fit->checkIntake(
+            $intake,
+            array_key_exists('estimate_hours', $data) ? (float) $data['estimate_hours'] : null,
+            array_key_exists('allocations', $data) ? $data['allocations'] : null,
+        )]);
     }
 
     public function deleteIntake(PmIntake $intake): JsonResponse
@@ -337,6 +397,14 @@ class PmOperationsController extends Controller
             'linked_project_id' => $intake->linked_project_id,
             'linked_project_name' => $intake->linked_project_name,
             'linked_task_id' => $intake->linked_task_id,
+            'client_name' => $intake->client_name,
+            'project_to_create' => $intake->project_to_create,
+            'estimate_hours' => $intake->estimate_hours,
+            'allocations' => $intake->allocations ?? [],
+            'fit_status' => $intake->fit_status,
+            'fit_checked_at' => $intake->fit_checked_at?->toIso8601String(),
+            'legacy' => $intake->legacy_key !== null,
+            'legacy_key' => $intake->legacy_key,
             'task_links' => $intake->taskLinks
                 ->map(fn (PmIntakeTaskLink $link) => [
                     'id' => $link->id,
