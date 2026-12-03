@@ -240,7 +240,7 @@ class PmOperationsController extends Controller
         return response()->json(['intake' => $this->presentIntake($intake)], 201);
     }
 
-    public function updateIntake(Request $request, PmIntake $intake, IntakeFitService $fit): JsonResponse
+    public function updateIntake(Request $request, PmIntake $intake, IntakeFitService $fit, TaskmanduSync $taskmanduSync): JsonResponse
     {
         $statuses = $intake->kind === 'request' ? self::REQUEST_STATUSES : self::IDEA_STATUSES;
 
@@ -265,6 +265,17 @@ class PmOperationsController extends Controller
             'allocations.*.person_id' => 'required|string|max:80',
             'allocations.*.name' => 'nullable|string|max:120',
             'allocations.*.hours' => 'required|numeric|min:0|max:1000',
+            'staged_moves' => 'sometimes|nullable|array|max:100',
+            'staged_moves.*.week' => 'required|date_format:Y-m-d',
+            'staged_moves.*.source' => 'required|in:plan,taskmandu',
+            'staged_moves.*.item_id' => 'required|string|max:80',
+            'staged_moves.*.title' => 'nullable|string|max:300',
+            'staged_moves.*.action' => 'required|in:move,defer',
+            'staged_moves.*.from_id' => 'required|string|max:80',
+            'staged_moves.*.from_name' => 'nullable|string|max:120',
+            'staged_moves.*.to_id' => 'required_if:staged_moves.*.action,move|nullable|string|max:80',
+            'staged_moves.*.to_name' => 'nullable|string|max:120',
+            'staged_moves.*.new_due' => 'required_if:staged_moves.*.action,defer|nullable|date_format:Y-m-d',
         ]);
 
         $hasLinkedTasks = $intake->taskLinks()->exists();
@@ -300,9 +311,9 @@ class PmOperationsController extends Controller
         $willBe = $data['status'] ?? $intake->status;
         if ($intake->kind === 'request' && $willBe === 'approved') {
             $merged = clone $intake;
-            $merged->fill(array_intersect_key($data, array_flip(['estimate_hours', 'allocations', 'linked_project_id', 'project_to_create'])));
+            $merged->fill(array_intersect_key($data, array_flip(['estimate_hours', 'allocations', 'staged_moves', 'linked_project_id', 'project_to_create'])));
             // Hours reserved for people are what the check protects. Approving with nobody assigned reserves nothing.
-            $reserves = collect($merged->allocations ?? [])->contains(fn ($a) => (float) ($a['hours'] ?? 0) > 0);
+            $reserves = collect($merged->allocations ?? [])->contains(fn ($a) => (float) ($a['hours'] ?? 0) > 0) || ! empty($merged->staged_moves);
         }
         if ($intake->kind === 'request' && $willBe === 'approved' && ($reserves ?? false)) {
             if (! $merged->linked_project_id && ! trim((string) $merged->project_to_create)) {
@@ -314,6 +325,25 @@ class PmOperationsController extends Controller
             }
             $data['fit_status'] = 'ok';
             $data['fit_checked_at'] = now();
+
+            if (! empty($merged->staged_moves)) {
+                $changes = $fit->describeMoves($merged->staged_moves);
+                $remote = array_values(array_filter($changes, fn ($c) => $c['owner'] === 'taskmandu'));
+                if ($remote && ! $request->boolean('confirm_taskmandu')) {
+                    return response()->json(['message' => 'These Taskmandu tasks will change. Confirm to apply them.', 'needs_confirmation' => true, 'changes' => $changes], 422);
+                }
+                $data['staged_moves'] = null;
+                $data['updated_by'] = $request->user()?->id;
+                try {
+                    $fit->applyMoves($merged, $taskmanduSync, (string) ($request->user()?->name ?? 'PM Dashboard'), function (array $applied) use ($intake, $data, $merged) {
+                        $intake->fill($data + ['applied_moves' => array_merge($merged->applied_moves ?? [], $applied)])->save();
+                    });
+                } catch (\RuntimeException $e) {
+                    return response()->json(['message' => $e->getMessage()], 422);
+                }
+
+                return response()->json(['intake' => $this->presentIntake($intake->fresh()->load(['business:id,name,slug', 'taskLinks.card']))]);
+            }
         }
 
         $data['updated_by'] = $request->user()?->id;
@@ -334,13 +364,27 @@ class PmOperationsController extends Controller
             'allocations.*.person_id' => 'required|string|max:80',
             'allocations.*.name' => 'nullable|string|max:120',
             'allocations.*.hours' => 'required|numeric|min:0|max:1000',
+            'staged_moves' => 'nullable|array|max:100',
         ]);
 
         return response()->json(['fit' => $fit->checkIntake(
             $intake,
             array_key_exists('estimate_hours', $data) ? (float) $data['estimate_hours'] : null,
             array_key_exists('allocations', $data) ? $data['allocations'] : null,
+            array_key_exists('staged_moves', $data) ? ($data['staged_moves'] ?? []) : null,
         )]);
+    }
+
+    /** One person's work for a week, with the staged moves applied, and who has room for each item. */
+    public function intakeRoom(Request $request, PmIntake $intake, IntakeFitService $fit): JsonResponse
+    {
+        $data = $request->validate([
+            'week' => 'required|date_format:Y-m-d',
+            'person_id' => 'required|string|max:80',
+            'staged_moves' => 'nullable|array|max:100',
+        ]);
+
+        return response()->json($fit->room($data['week'], $data['person_id'], $intake->id, $data['staged_moves'] ?? $intake->staged_moves ?? []));
     }
 
     public function deleteIntake(PmIntake $intake): JsonResponse
@@ -401,6 +445,8 @@ class PmOperationsController extends Controller
             'project_to_create' => $intake->project_to_create,
             'estimate_hours' => $intake->estimate_hours,
             'allocations' => $intake->allocations ?? [],
+            'staged_moves' => $intake->staged_moves ?? [],
+            'applied_moves' => $intake->applied_moves ?? [],
             'fit_status' => $intake->fit_status,
             'fit_checked_at' => $intake->fit_checked_at?->toIso8601String(),
             'legacy' => $intake->legacy_key !== null,

@@ -9,6 +9,28 @@ import { StatTile } from '../ui/kit';
 
 type UnestimatedTask = { card_id: number; title: string; assignee: string | null; url: string | null; project_name: string | null; status: string | null; due_at: string | null };
 
+/** This week's work for one person, from the shared capacity number. Moving work is staged from a request's "Fit into plan" panel. */
+function WeekWork({ name }: { name: string }) {
+  const [items, setItems] = useState<{ source: string; id: string; title: string; project_name?: string | null; hours: number; priority?: string | null; due?: string | null; assumed: boolean }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    pmApi.capacity({}).then((r) => { const p = Object.values(r.data.people).find((x) => x.name.toLowerCase() === name.toLowerCase()); if (live) setItems((p?.items ?? []) as never); }).catch(() => live && setItems([]));
+    return () => { live = false; };
+  }, [name]);
+  if (!items) return <p className="text-xs text-slate-500">Loading this week's work…</p>;
+  if (!items.length) return null;
+  const order = ['low', 'medium', 'normal', 'high', 'critical', 'urgent'];
+  const sorted = [...items].sort((a, b) => order.indexOf((a.priority ?? 'medium').toLowerCase()) - order.indexOf((b.priority ?? 'medium').toLowerCase()));
+  return (
+    <div>
+      <div className="mb-1 text-xs font-medium text-slate-600">This week's work (lowest priority first). To move or defer, use Fit into plan on a request.</div>
+      <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-xs">
+        {sorted.map((i) => <li key={i.source + i.id} className="flex flex-wrap gap-x-3 px-2 py-1"><b className="min-w-40 flex-1">{i.title}</b><span className="text-slate-500">{i.project_name ?? i.source} · {fmtHours(i.hours)}h{i.assumed ? ' assumed' : ''} · {i.priority ?? 'no priority'}{i.due ? ` · due ${i.due}` : ''}</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
 /** "Who can take more work?" One row per person, one bar: this week's estimated hours against capacity. */
 export default function CapacityView({ workload, onOpenInvestigations }: { workload: WorkloadRow[]; onOpenInvestigations: () => void }) {
   const [hidden, setHidden] = useState<string[]>(loadHidden);
@@ -167,6 +189,7 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
                         <div><div className="mb-1 text-xs font-medium text-slate-600">Kind of work, all open tasks</div><CategoryBar hours={all} /></div>
                       </div>
                     )}
+                    <WeekWork name={w.name} />
                     <div className="flex flex-wrap items-center gap-3 text-xs">
                       {d && <button onClick={onOpenInvestigations} className="font-medium text-indigo-700 hover:underline">{d.active} active investigation{d.active === 1 ? '' : 's'}: {d.projects.join(', ')}</button>}
                       {w.open === 0 && <button onClick={() => hide(w.name)} className="text-slate-500 underline hover:text-slate-800">Not on my team. Hide</button>}

@@ -32,6 +32,8 @@ import type {
   MinutesDraft,
   MinutesInput,
   PmAllocation,
+  PmMove,
+  PmRoom,
   PmFit,
   PmIntake,
   PmIntakeInput,
@@ -189,10 +191,13 @@ export const pmApi = {
   createIntake: (data: PmIntakeInput) =>
     api.post<{ intake: PmIntake }>('/intakes', data),
 
-  updateIntake: (id: number, data: Partial<PmIntakeInput> & { status?: PmIntake['status']; clarification?: string | null; decision_notes?: string | null }) =>
+  updateIntake: (id: number, data: Partial<PmIntakeInput> & { status?: PmIntake['status']; clarification?: string | null; decision_notes?: string | null; confirm_taskmandu?: boolean }) =>
     api.patch<{ intake: PmIntake }>(`/intakes/${id}`, data),
 
-  fitIntake: (id: number, body: { estimate_hours?: number | null; allocations?: PmAllocation[] }) =>
+  intakeRoom: (id: number, body: { week: string; person_id: string; staged_moves?: PmMove[] }) =>
+    api.post<PmRoom>(`/intakes/${id}/room`, body),
+
+  fitIntake: (id: number, body: { estimate_hours?: number | null; allocations?: PmAllocation[]; staged_moves?: PmMove[] }) =>
     api.post<{ fit: PmFit }>(`/intakes/${id}/fit`, body),
 
   deleteIntake: (id: number) => api.delete<{ deleted: true }>(`/intakes/${id}`),

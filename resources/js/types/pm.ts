@@ -179,6 +179,8 @@ export interface PmIntake {
   project_to_create?: string | null;
   estimate_hours?: number | null;
   allocations?: PmAllocation[];
+  staged_moves?: PmMove[];
+  applied_moves?: PmMove[];
   fit_status?: string | null;
   fit_checked_at?: string | null;
   legacy?: boolean;
@@ -189,6 +191,9 @@ export interface PmIntake {
 }
 
 export interface PmAllocation { week: string; person_id: string; name: string; hours: number }
+export interface PmMove { week: string; source: 'plan' | 'taskmandu'; item_id: string; title: string; action: 'move' | 'defer'; from_id: string; from_name: string; to_id?: string | null; to_name?: string | null; new_due?: string | null; owner?: string; project?: string | null; old_due?: string | null; at?: string }
+export interface PmRoomItem { source: string; id: string; title: string; project_name?: string | null; hours: number; priority?: string | null; due?: string | null; status?: string | null; assumed: boolean; locked: string | null; can_defer: boolean; suggest: boolean; active: boolean }
+export interface PmRoom { week: string; new_due: string; person: { name: string; free_hours: number; target_hours: number; used_hours: number } | null; items: PmRoomItem[]; targets: { id: string; name: string; free: number; taskmandu: boolean }[] }
 export interface PmFitPerson { person_id: string; name: string; requested: number; used: number; target: number; paid: number; free: number; paid_free: number; over_by: number; assumed_count: number; rate: number }
 export interface PmFit { ok: boolean; errors: string[]; warnings: string[]; estimate_hours: number; allocated_hours: number; weeks: { from: string; to: string; people: PmFitPerson[] }[]; labour_cost: number; margin: number; suggested_quote: number }
 
@@ -207,6 +212,7 @@ export interface PmIntakeInput {
   project_to_create?: string | null;
   estimate_hours?: number | null;
   allocations?: PmAllocation[] | null;
+  staged_moves?: PmMove[] | null;
 }
 
 export type AssistantActionStatus = 'pending' | 'running' | 'done' | 'failed' | 'cancelled';

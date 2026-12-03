@@ -15,6 +15,8 @@ class PmIntake extends Model
     protected $casts = [
         'requested_due_at' => 'date:Y-m-d',
         'allocations' => 'array',
+        'staged_moves' => 'array',
+        'applied_moves' => 'array',
         'estimate_hours' => 'float',
         'fit_checked_at' => 'datetime',
     ];

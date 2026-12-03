@@ -50,7 +50,7 @@ class CapacityService
      * @param  array|null  $doc  Plan Manager document (staff, plans, tasks). Defaults to the saved one.
      * @return array{from: string, to: string, days: int, default_task_hours: float, people: array<string, array>}
      */
-    public function forWindow(string $from, string $to, array $people = [], ?array $doc = null, ?int $excludeIntakeId = null): array
+    public function forWindow(string $from, string $to, array $people = [], ?array $doc = null, ?int $excludeIntakeId = null, array $moves = []): array
     {
         $doc ??= PmPlanWorkspace::current()->data ?? [];
         $days = $this->workingDays($from, $to);
@@ -193,6 +193,29 @@ class CapacityService
                     $add(['id' => $pid, 'name' => (string) $a['name']]);
                 }
                 $put($pid, ['source' => 'request', 'id' => 'r'.$intake->id, 'title' => (string) $intake->title, 'project_id' => $intake->linked_project_id, 'hours' => $h, 'assumed' => false, 'due' => $intake->requested_due_at?->toDateString(), 'priority' => $intake->priority, 'status' => 'approved', 'url' => null]);
+            }
+        }
+
+        // ---- what-if: staged moves / deferrals (nothing is saved by this; it only changes the numbers)
+        foreach ($moves as $m) {
+            $from = (string) ($m['from_id'] ?? '');
+            $key = (string) ($m['source'] ?? '').':'.(string) ($m['item_id'] ?? '');
+            foreach ($ledger[$from] ?? [] as $k => $item) {
+                if ($item['source'].':'.$item['id'] !== $key) {
+                    continue;
+                }
+                if (($m['action'] ?? '') === 'move' && ! empty($m['to_id'])) {
+                    unset($ledger[$from][$k]);
+                    $dest = (string) $m['to_id'];
+                    if (! isset($byId[$dest])) {
+                        $add(['id' => $dest, 'name' => (string) ($m['to_name'] ?? $dest)]);
+                    }
+                    $put($dest, $item);
+                } elseif (($m['action'] ?? '') === 'defer' && ! empty($m['new_due']) && $to < (string) $m['new_due']
+                    && ! in_array((string) ($item['status'] ?? ''), self::ACTIVE_STATUSES, true)) {
+                    unset($ledger[$from][$k]);
+                }
+                break;
             }
         }
 

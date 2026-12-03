@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PmCard;
 use App\Models\PmIntake;
 use App\Models\PmPlanWorkspace;
 use App\Models\User;
@@ -97,5 +98,61 @@ class PmRequestFitTest extends TestCase
         $this->assertSame('2026-11-29', $web->allocations[0]['week']);
         $this->assertNull(PmIntake::where('legacy_key', 'client:6')->first()->allocations);   // already in plan tasks, never counted twice
         $this->assertEquals($before, PmPlanWorkspace::current()->data);
+    }
+
+    private function twoPeopleWithWork(): array
+    {
+        $this->workspace([
+            'staff' => [
+                ['id' => 'E1', 'name' => 'Ashim Rai', 'employee_id' => 'E1', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 70],
+                ['id' => 'E2', 'name' => 'Bina Rai', 'employee_id' => 'E2', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 70],
+            ],
+            'plans' => [
+                ['id' => 1, 'name' => 'W1', 'start' => '2026-11-29', 'end' => '2026-12-04', 'status' => 'approved', 'tids' => [10, 11], 'allocations' => ['10' => 14, '11' => 10]],
+                ['id' => 2, 'name' => 'W2', 'start' => '2026-12-06', 'end' => '2026-12-11', 'status' => 'draft', 'tids' => [], 'allocations' => []],
+            ],
+            'tasks' => [
+                ['id' => 10, 'pid' => 1, 'title' => 'Big job', 'who' => 'E1', 'due' => '2026-12-03', 'pri' => 'High', 'st' => 'todo', 'subs' => [['hrs' => 14]]],
+                ['id' => 11, 'pid' => 1, 'title' => 'Small job', 'who' => 'E1', 'due' => '2026-12-03', 'pri' => 'Low', 'st' => 'todo', 'subs' => [['hrs' => 10]]],
+            ],
+        ]);
+
+        return [User::factory()->create(), $this->intake(['estimate_hours' => 10, 'allocations' => [['week' => '2026-11-29', 'person_id' => 'E1', 'name' => 'Ashim Rai', 'hours' => 10]]])];
+    }
+
+    public function test_staged_move_makes_room_and_apply_changes_the_plan_once(): void
+    {
+        [$user, $i] = $this->twoPeopleWithWork();   // E1: 24 used of 28 -> 10 more does not fit
+
+        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['status' => 'approved'])->assertStatus(422);
+
+        $move = ['week' => '2026-11-29', 'source' => 'plan', 'item_id' => '11', 'title' => 'Small job', 'action' => 'move', 'from_id' => 'E1', 'from_name' => 'Ashim Rai', 'to_id' => 'E2', 'to_name' => 'Bina Rai'];
+        $this->actingAs($user)->postJson("/pm/api/intakes/{$i->id}/fit", ['staged_moves' => [$move]])->assertOk()->assertJsonPath('fit.ok', true);
+        $this->assertSame('E1', PmPlanWorkspace::current()->data['tasks'][1]['who']);   // staged only, nothing saved
+
+        $room = $this->actingAs($user)->postJson("/pm/api/intakes/{$i->id}/room", ['week' => '2026-11-29', 'person_id' => 'E1'])->assertOk()->json();
+        $this->assertSame('11', $room['items'][0]['id']);                 // lowest priority first
+        $this->assertTrue($room['items'][0]['suggest']);
+        $this->assertFalse(collect($room['items'])->firstWhere('id', '10')['suggest']);   // High is never suggested
+
+        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['staged_moves' => [$move], 'status' => 'approved'])->assertOk();
+        $this->assertSame('E2', PmPlanWorkspace::current()->data['tasks'][1]['who']);
+        $fresh = $i->fresh();
+        $this->assertSame('approved', $fresh->status);
+        $this->assertNull($fresh->staged_moves);
+        $this->assertCount(1, $fresh->applied_moves);
+    }
+
+    public function test_taskmandu_changes_need_a_confirmation_and_nothing_is_written_without_it(): void
+    {
+        [$user, $i] = $this->twoPeopleWithWork();
+        $card = PmCard::create(['external_id' => 'x9', 'task_id' => 'T9', 'project_id' => 'P9', 'project_name' => 'Proj', 'title' => 'Live task', 'assignee' => 'Ashim Rai', 'status' => 'Assigned', 'due_at' => '2026-12-03', 'estimated_hours' => 8, 'review_status' => 'NONE', 'priority' => 'Low']);
+        $move = ['week' => '2026-11-29', 'source' => 'taskmandu', 'item_id' => 'T9', 'title' => 'Live task', 'action' => 'move', 'from_id' => 'E1', 'from_name' => 'Ashim Rai', 'to_id' => 'E2', 'to_name' => 'Bina Rai'];
+        $i->update(['allocations' => [['week' => '2026-11-29', 'person_id' => 'E1', 'name' => 'Ashim Rai', 'hours' => 4]], 'estimate_hours' => 4]);
+
+        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['staged_moves' => [$move], 'status' => 'approved'])
+            ->assertStatus(422)->assertJsonPath('needs_confirmation', true)->assertJsonPath('changes.0.owner', 'taskmandu');
+        $this->assertSame('in_review', $i->fresh()->status);
+        $this->assertSame('Ashim Rai', $card->fresh()->assignee);
     }
 }
