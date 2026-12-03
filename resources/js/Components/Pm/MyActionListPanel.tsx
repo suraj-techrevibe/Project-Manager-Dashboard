@@ -26,7 +26,7 @@ type Ev = { id: number; type: string; body: string | null; follow_up_date: strin
 
 const api = axios.create({ baseURL: '/pm/api' });
 const KINDS: Kind[] = ['Action', 'Follow-up', 'Idea', 'Note'];
-const TARGET_PAGE: Record<string, PmPage> = { task: 'projects', goal: 'operations', request: 'operations', idea: 'operations', minutes: 'minutes', brief: 'brief', qa: 'qa' };
+const TARGET_PAGE: Record<string, PmPage> = { task: 'projects', goal: 'operations', request: 'plan-manager', idea: 'operations', minutes: 'minutes', brief: 'brief', qa: 'qa' };
 const TARGET_LABEL: Record<string, string> = {
   task: 'Taskmandu task',
   goal: 'Operations goal', request: 'Operations request', idea: 'Operations idea', minutes: 'Meeting minutes action',

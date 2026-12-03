@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import FitIntoPlanPanel from './FitIntoPlanPanel';
 import PrefillBanner from './PrefillBanner';
 import { cancelPrefill, completePrefill, revealPrefill, sameName, usePrefill, type Prefill } from '../../lib/pmPrefill';
 import { pmApi } from '../../lib/pmApi';
@@ -619,7 +618,6 @@ export default function RequestsIdeasPanel() {
                       {overdue && <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">Overdue</span>}
                     </div>
                     <p className="mt-1 text-sm text-slate-600">{item.description || 'No description provided.'}</p>
-                    {item.kind === 'request' && !['rejected', 'planned'].includes(item.status) && <FitIntoPlanPanel key={item.id + ':' + item.status} item={item} onChange={(next) => setIntakes((items) => items.map((x) => (x.id === next.id ? next : x)))} />}
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                       <span>{item.linked_project_name || item.business?.name || 'No Taskmandu project matched'}</span>
                       <span>Source: {item.source_name || item.source_type}</span>

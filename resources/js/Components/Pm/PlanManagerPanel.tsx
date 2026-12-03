@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { btnSecondary } from './ui/kit';
 import { PlanEdit, PlanReport, PlansView } from './PlanManager/PlansView';
 import { ProjectEdit, ProjectsView } from './PlanManager/ProjectsView';
@@ -8,7 +8,8 @@ import ProfitView from './PlanManager/ProfitView';
 import ProposalView from './PlanManager/ProposalView';
 import StaffView from './PlanManager/StaffView';
 import UtilView from './PlanManager/UtilView';
-import RequestsIdeasPanel from './RequestsIdeasPanel';
+import RequestsHome from './RequestsHome';
+import { usePrefill } from '../../lib/pmPrefill';
 import { Warn, type View } from './PlanManager/shared';
 import { usePlanManager } from './PlanManager/usePlanManager';
 
@@ -21,6 +22,8 @@ const TABS: [View['v'], string, View['v'][]][] = [
 export default function PlanManagerPanel() {
   const api = usePlanManager(); const [view, setView] = useState<View>({ v: 'plans' });
   const { ctx, save, saveError, loading, loadError } = api;
+  const incomingRequest = usePrefill(['request']);
+  useEffect(() => { if (incomingRequest) setView({ v: 'requests' }); }, [incomingRequest?.key]);
   const go = (v: View) => { setView(v); window.scrollTo({ top: 0 }); };
   const saveText = { saved: 'All changes saved', saving: 'Saving…', error: saveError ?? 'Could not save', conflict: saveError ?? 'Changed somewhere else' }[save];
   if (loading && !ctx) return <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">Loading Plan manager…</div>;
@@ -37,7 +40,7 @@ export default function PlanManagerPanel() {
     {view.v === 'edit' && <PlanEdit {...props} id={view.id!} />}
     {view.v === 'report' && <PlanReport {...props} id={view.id!} />}
     {view.v === 'projects' && <ProjectsView {...props} />}
-    {view.v === 'requests' && <RequestsIdeasPanel />}
+    {view.v === 'requests' && <RequestsHome />}
     {view.v === 'pedit' && <ProjectEdit {...props} id={view.id!} />}
     {view.v === 'proposal' && <ProposalView {...props} id={view.id!} />}
     {view.v === 'backlog' && <BacklogView {...props} />}
