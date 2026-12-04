@@ -53,8 +53,8 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
     subtasks={t.subs.map((u) => ({ key: u.id, cells: [
       <select aria-label="Phase" className={`${inputCls} w-full`} value={u.phase} onChange={(e) => subEdit(u.id, (s) => { s.phase = e.target.value; })}>{PHASES.map((p) => <option key={p}>{p}</option>)}</select>,
       <input aria-label="Subtask" className={`${inputCls} w-full`} placeholder="Subtask" value={u.title} onChange={(e) => subEdit(u.id, (s) => { s.title = e.target.value; })} />,
-      <NumField aria-label="Planned hours" step="0.25" value={u.hrs} onCommit={(n) => subEdit(u.id, (s) => { s.hrs = n; })} />,
-      <NumField aria-label="Actual hours" step="0.25" placeholder="Actual" value={u.act === '' ? '' : u.act} onCommit={(n) => subEdit(u.id, (s) => { s.act = n || ''; })} />,
+      <NumField className="w-full" aria-label="Planned hours" step="0.25" value={u.hrs} onCommit={(n) => subEdit(u.id, (s) => { s.hrs = n; })} />,
+      <NumField className="w-full" aria-label="Actual hours" step="0.25" placeholder="Actual" value={u.act === '' ? '' : u.act} onCommit={(n) => subEdit(u.id, (s) => { s.act = n || ''; })} />,
       <button type="button" className={`${btnSecondary} !px-0`} aria-label="Remove subtask" onClick={() => edit((x) => { x.subs = x.subs.filter((y) => y.id !== u.id); })}>×</button>,
     ] }))}
     footer={<>
