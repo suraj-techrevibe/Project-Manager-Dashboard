@@ -3,8 +3,9 @@ import { pmApi } from '../../lib/pmApi';
 import { TaskComposerModal } from './TaskComposer';
 import type { PmAllocation, PmFit, PmFreePerson, PmIntake, PmMove, PmRoom, PmRoomItem, Project } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
+import TaskForm from './TaskForm';
 
-type Row = { key: number; task: string; hours: number; week: string; person_id: string; name: string; custom?: boolean };
+type Row = { key: number; task: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; hours: number; week: string; person_id: string; name: string; custom?: boolean };
 export type Draft = { title: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; source: PmIntake['source_type']; linked_project_id: string; project_to_create: string };
 export const blankDraft = (): Draft => ({ title: '', description: '', priority: 'medium', due: '', source: 'boss', linked_project_id: '', project_to_create: '' });
 
@@ -61,7 +62,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const keyN = useRef(1);
   const [rows, setRows] = useState<Row[]>(() => {
     const a = initial?.allocations ?? [];
-    return a.length ? a.map((x) => ({ key: keyN.current++, task: x.task ?? '', hours: x.hours, week: x.week, person_id: x.person_id === 'unassigned' ? '' : x.person_id, name: x.name, custom: x.person_id.startsWith('name:') })) : [{ key: keyN.current++, task: '', hours: 0, week: thisWeek, person_id: '', name: '' }];
+    return a.length ? a.map((x) => ({ key: keyN.current++, task: x.task ?? '', description: x.description ?? '', priority: x.priority ?? 'medium', due: x.due ?? '', hours: x.hours, week: x.week, person_id: x.person_id === 'unassigned' ? '' : x.person_id, name: x.name, custom: x.person_id.startsWith('name:') })) : [{ key: keyN.current++, task: '', description: '', priority: 'medium', due: '', hours: 0, week: thisWeek, person_id: '', name: '' }];
   });
   const [moves, setMoves] = useState<PmMove[]>(initial?.staged_moves ?? []);
   const [free, setFree] = useState<Record<string, PmFreePerson[]>>({});
@@ -86,7 +87,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   }, [intake?.id, movesKey]);
 
   const worked = rows.filter((r) => r.hours > 0);
-  const allocations: PmAllocation[] = useMemo(() => worked.map((r) => ({ week: r.week, person_id: r.person_id || 'unassigned', name: r.person_id ? r.name : '', hours: r.hours, task: r.task.trim() || undefined })), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allocations: PmAllocation[] = useMemo(() => worked.map((r) => ({ week: r.week, person_id: r.person_id || 'unassigned', name: r.person_id ? r.name : '', hours: r.hours, task: r.task.trim() || undefined, description: r.description.trim() || undefined, priority: r.priority, due: r.due || undefined })), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = worked.reduce((a, r) => a + r.hours, 0);
   const project = projects.find((p) => p._id === draft.linked_project_id);
   const fields = () => ({ title: draft.title.trim(), description: draft.description.trim() || null, priority: draft.priority, requested_due_at: draft.due || null, source_type: draft.source, linked_project_id: project?._id ?? null, linked_project_name: project?.name ?? null, project_to_create: project ? null : (draft.project_to_create.trim() || null) });
@@ -182,7 +183,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
               const friday = new Date(`${a.week}T12:00:00`); friday.setDate(friday.getDate() + 5);
               const due = intake.requested_due_at && intake.requested_due_at < iso(friday) ? intake.requested_due_at : iso(friday);
               const emp = Object.values(free).flat().find((p) => p.id === a.person_id)?.employee_id ?? '';
-              return { title: a.task || intake.title, description: intake.description ?? '', estimate_hours: a.hours, priority: ({ low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' } as const)[intake.priority], assigneeId: emp, dueDate: due,
+              return { title: a.task || intake.title, description: a.description || intake.description || '', estimate_hours: a.hours, priority: ({ low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' } as const)[a.priority ?? intake.priority], assigneeId: emp, dueDate: a.due || due,
                 ...(intake.linked_project_id ? {} : { projectName: intake.project_to_create ?? '', projectNeedsConfirmation: true, projectConfirmed: Boolean(intake.project_to_create) }) };
             })}
             onClose={() => setComposing(false)}
@@ -222,37 +223,47 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
           const anyRoom = r.hours > 0 && cands.some((c) => c.rem >= r.hours);
           const rem = r.person_id && !r.person_id.startsWith('name:') ? remaining(r.person_id, r.week, r.key) - r.hours : null;
           return (
-            <div key={r.key} className={`rounded-lg border p-2 ${r.hours > 0 && !r.person_id && !anyRoom ? 'border-amber-300 bg-amber-50' : 'border-slate-200'}`}>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-5 text-xs text-slate-400">{i + 1}.</span>
-                <input aria-label="Task" placeholder="Task, e.g. Design booking page" className={`${box} min-w-48 flex-1`} value={r.task} onChange={(e) => patch(r.key, { task: e.target.value })} />
-                <input aria-label="Hours" type="number" min="0" step="0.5" placeholder="hours" className={`${box} w-20`} value={r.hours || ''} onChange={(e) => patch(r.key, { hours: Math.max(0, Number(e.target.value) || 0) })} />
-                <select aria-label="Week" className={box} value={r.week} onChange={(e) => patch(r.key, { week: e.target.value, person_id: '', name: '', custom: false })}><option value={thisWeek}>This week</option><option value={nextWeek}>Next week</option></select>
-                <select aria-label="Assign to" className={box} value={r.custom && !r.person_id ? '__custom' : r.person_id} onChange={(e) => {
-                  if (e.target.value === '__custom') patch(r.key, { person_id: '', name: '', custom: true });
-                  else { const p = cands.find((x) => x.id === e.target.value); patch(r.key, { person_id: e.target.value, name: p?.name ?? '', custom: false }); }
-                }}>
-                  <option value="">Assign to…</option>
-                  {cands.map((p) => { const fits = p.rem >= r.hours || p.id === r.person_id; return <option key={p.id} value={p.id} disabled={!fits}>{fits ? `${p.name} · ${h(Math.max(0, p.rem))} free` : `${p.name} · no room (${h(Math.max(0, p.rem))} free)`}</option>; })}
-                  <option value="__custom">Someone not in the list…</option>
-                </select>
-                {r.custom && <input autoFocus placeholder="Name" className={`${box} w-32`} value={r.name} onChange={(e) => { const n = e.target.value; patch(r.key, { name: n, person_id: n.trim() ? `name:${n.trim().toLowerCase()}` : '' }); }} />}
-                <button type="button" className="text-xs text-slate-400 hover:text-rose-600" onClick={() => setRows((c) => (c.length > 1 ? c.filter((x) => x.key !== r.key) : [{ ...r, task: '', hours: 0, person_id: '', name: '' }]))}>Remove</button>
-              </div>
-              {rem !== null && <p className={`mt-1 pl-7 text-xs ${rem < 0 ? 'font-semibold text-red-700' : 'text-emerald-700'}`}>{rem < 0 ? `${r.name} is ${h(-rem)} short for this` : `OK · ${r.name} has ${h(rem)} left after this`}</p>}
-              {r.hours > 0 && !r.person_id && !anyRoom && (
-                <div className="mt-1 flex flex-wrap items-center gap-2 pl-7 text-xs text-amber-900">
-                  <span>Nobody has {h(r.hours)} free {r.week === thisWeek ? 'this' : 'next'} week.</span>
-                  {r.week === thisWeek && <button type="button" className="rounded border border-amber-400 bg-white px-2 py-0.5 font-medium" onClick={() => patch(r.key, { week: nextWeek })}>Try next week</button>}
-                  <button type="button" className="rounded border border-amber-400 bg-white px-2 py-0.5 font-medium" onClick={() => { if (!intake) { setErr('Add a title and project first, so the draft can be saved.'); return; } setRoomFor({ week: r.week, person_id: cands[0]?.id ?? '' }); }}>Make room</button>
-                </div>
-              )}
+            <div key={r.key} className={r.hours > 0 && !r.person_id && !anyRoom ? 'rounded-xl ring-2 ring-amber-300' : ''}>
+              <TaskForm
+                index={i}
+                title={r.task} onTitle={(v) => patch(r.key, { task: v })}
+                onRemove={() => setRows((c) => (c.length > 1 ? c.filter((x) => x.key !== r.key) : [{ ...r, task: '', description: '', hours: 0, person_id: '', name: '' }]))}
+                description={r.description} onDescription={(v) => patch(r.key, { description: v })}
+                owner={<div className="flex gap-1">
+                  <select aria-label="Assign to" className={`${box} min-w-0 flex-1`} value={r.custom && !r.person_id ? '__custom' : r.person_id} onChange={(e) => {
+                    if (e.target.value === '__custom') patch(r.key, { person_id: '', name: '', custom: true });
+                    else { const p = cands.find((x) => x.id === e.target.value); patch(r.key, { person_id: e.target.value, name: p?.name ?? '', custom: false }); }
+                  }}>
+                    <option value="">Owner…</option>
+                    {cands.map((p) => { const fits = p.rem >= r.hours || p.id === r.person_id; return <option key={p.id} value={p.id} disabled={!fits}>{fits ? `${p.name} · ${h(Math.max(0, p.rem))} free` : `${p.name} · no room (${h(Math.max(0, p.rem))} free)`}</option>; })}
+                    <option value="__custom">Someone not in the list…</option>
+                  </select>
+                  {r.custom && <input autoFocus placeholder="Name" className={`${box} w-28`} value={r.name} onChange={(e) => { const n = e.target.value; patch(r.key, { name: n, person_id: n.trim() ? `name:${n.trim().toLowerCase()}` : '' }); }} />}
+                </div>}
+                project={<input aria-label="Project" className={`${box} w-full`} disabled readOnly value={project?.name ?? (draft.project_to_create || 'New project')} />}
+                priority={<select aria-label="Priority" className={`${box} w-full`} value={r.priority} onChange={(e) => patch(r.key, { priority: e.target.value as Row['priority'] })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select>}
+                due={<input aria-label="Due date" type="date" className={`${box} w-full`} value={r.due} onChange={(e) => patch(r.key, { due: e.target.value })} />}
+                toolbar={<>
+                  <label className="flex items-center gap-1 text-xs text-slate-500">Hours <input aria-label="Hours" type="number" min="0" step="0.5" className={`${box} w-20`} value={r.hours || ''} onChange={(e) => patch(r.key, { hours: Math.max(0, Number(e.target.value) || 0) })} /></label>
+                  <label className="flex items-center gap-1 text-xs text-slate-500">Week <select aria-label="Week" className={box} value={r.week} onChange={(e) => patch(r.key, { week: e.target.value, person_id: '', name: '', custom: false })}><option value={thisWeek}>This week</option><option value={nextWeek}>Next week</option></select></label>
+                </>}
+                notices={<>
+                  {rem !== null && <p className={`mt-2 text-xs ${rem < 0 ? 'font-semibold text-red-700' : 'text-emerald-700'}`}>{rem < 0 ? `${r.name} is ${h(-rem)} short for this` : `OK · ${r.name} has ${h(rem)} left after this`}</p>}
+                  {r.hours > 0 && !r.person_id && !anyRoom && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-900">
+                      <span>Nobody has {h(r.hours)} free {r.week === thisWeek ? 'this' : 'next'} week.</span>
+                      {r.week === thisWeek && <button type="button" className="rounded border border-amber-400 bg-white px-2 py-0.5 font-medium" onClick={() => patch(r.key, { week: nextWeek })}>Try next week</button>}
+                      <button type="button" className="rounded border border-amber-400 bg-white px-2 py-0.5 font-medium" onClick={() => { if (!intake) { setErr('Add a title and project first, so the draft can be saved.'); return; } setRoomFor({ week: r.week, person_id: cands[0]?.id ?? '' }); }}>Make room</button>
+                    </div>
+                  )}
+                </>}
+              />
             </div>
           );
         })}
       </div>
       <div className="mt-2 flex flex-wrap gap-3">
-        <button type="button" className="text-sm font-medium text-indigo-700" onClick={() => setRows((c) => [...c, { key: keyN.current++, task: '', hours: 0, week: c[c.length - 1]?.week ?? thisWeek, person_id: '', name: '' }])}>+ Add task</button>
+        <button type="button" className="text-sm font-medium text-indigo-700" onClick={() => setRows((c) => [...c, { key: keyN.current++, task: '', description: '', priority: 'medium', due: '', hours: 0, week: c[c.length - 1]?.week ?? thisWeek, person_id: '', name: '' }])}>+ Add task</button>
         <button type="button" className="text-sm font-medium text-indigo-700" onClick={autoAssign}>Auto-assign free people</button>
       </div>
 

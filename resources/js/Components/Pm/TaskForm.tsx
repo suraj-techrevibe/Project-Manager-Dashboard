@@ -12,14 +12,14 @@ export type SubtaskRow = { key: string | number; cells: ReactNode[] };
 export default function TaskForm({
   index, title, onTitle, titleDisabled, titleHint, onRemove, description, onDescription,
   owner, project, priority, due, belowGrid, toolbar, notices,
-  subtasks, subtaskCols, subtaskHeaders, onAddSubtask, subtaskActions, footer,
+  subtasks = [], subtaskCols = '', subtaskHeaders, onAddSubtask, subtaskActions, footer,
 }: {
   index?: number;
   title: string; onTitle: (v: string) => void; titleDisabled?: boolean; titleHint?: string; onRemove?: () => void;
   description: string; onDescription: (v: string) => void;
   owner: ReactNode; project?: ReactNode; priority: ReactNode; due: ReactNode;
   belowGrid?: ReactNode; toolbar?: ReactNode; notices?: ReactNode;
-  subtasks: SubtaskRow[]; subtaskCols: string; subtaskHeaders?: string[]; onAddSubtask: () => void; subtaskActions?: ReactNode;
+  subtasks?: SubtaskRow[]; subtaskCols?: string; subtaskHeaders?: string[]; onAddSubtask?: () => void; subtaskActions?: ReactNode;
   footer?: ReactNode;
 }) {
   return (
@@ -34,13 +34,13 @@ export default function TaskForm({
       {belowGrid}
       {toolbar && <div className="mt-2 flex flex-wrap items-center gap-2">{toolbar}</div>}
       {notices}
-      <div className="mt-3 rounded-lg bg-slate-50 p-3">
+      {onAddSubtask && <div className="mt-3 rounded-lg bg-slate-50 p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Subtasks ({subtasks.length})</strong><span className="flex gap-3">{subtaskActions}<button type="button" className="text-sm text-indigo-600" onClick={onAddSubtask}>+ Add Subtask</button></span></div>
         <div className="overflow-x-auto">
           {subtaskHeaders && subtasks.length > 0 && <div className={`mb-1 hidden gap-2 text-xs text-slate-500 md:grid ${subtaskCols}`}>{subtaskHeaders.map((h, i) => <span key={i}>{h}</span>)}</div>}
           {subtasks.map((s) => <div key={s.key} className={`mb-2 grid gap-2 ${subtaskCols}`}>{s.cells.map((c, i) => <div key={i} className="min-w-0">{c}</div>)}</div>)}
         </div>
-      </div>
+      </div>}
       {footer}
     </article>
   );
