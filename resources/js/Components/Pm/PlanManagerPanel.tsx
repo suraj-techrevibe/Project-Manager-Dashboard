@@ -4,6 +4,8 @@ import { PlanEdit, PlanReport, PlansView } from './PlanManager/PlansView';
 import { ProjectEdit, ProjectsView } from './PlanManager/ProjectsView';
 import BacklogView from './PlanManager/BacklogView';
 import GuideView from './PlanManager/GuideView';
+import { GuideButton } from './PageGuide';
+import { PLAN_MANAGER_TAB_GUIDES } from './pageGuides';
 import ProfitView from './PlanManager/ProfitView';
 import ProposalView from './PlanManager/ProposalView';
 import StaffView from './PlanManager/StaffView';
@@ -29,13 +31,14 @@ export default function PlanManagerPanel() {
   if (loading && !ctx) return <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">Loading Plan manager…</div>;
   if (!ctx) return <Warn tone="r">{loadError ?? 'Could not load the Plan manager.'} <button type="button" className="underline" onClick={() => void api.reload()}>Try again</button></Warn>;
   const props = { api, ctx, go };
+  const tabGuide = PLAN_MANAGER_TAB_GUIDES[view.v] ?? (view.v === 'report' ? PLAN_MANAGER_TAB_GUIDES.plans : view.v === 'proposal' ? PLAN_MANAGER_TAB_GUIDES.projects : undefined);
   return <div className="flex flex-col gap-4">
     <div className="print:hidden"><div className="flex flex-wrap items-center justify-between gap-2"><div>
       <p className="max-w-2xl text-xs text-slate-500">Plan tasks, hours and cost, build proposals, then send tasks to Taskmandu. Staff and projects load from Taskmandu. Nothing is created there until you press Send.</p></div>
       <div className="flex items-center gap-2"><span role="status" className={`text-xs ${save === 'saved' ? 'text-slate-500' : save === 'saving' ? 'text-slate-500' : 'font-medium text-red-700'}`}>{saveText}</span>
         {(save === 'conflict' || save === 'error') && <button type="button" className={btnSecondary} onClick={() => void (save === 'conflict' ? api.reload() : api.retry())}>{save === 'conflict' ? 'Reload' : 'Retry'}</button>}
         <button type="button" className={btnSecondary} onClick={() => void api.reload()} disabled={save === 'saving'} title="Reload the workspace and Taskmandu status">Refresh{api.loadedAt ? ` · ${api.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</button></div></div>
-      <div className="mt-3 flex flex-wrap gap-2" role="tablist">{TABS.map(([v, label, group]) => <button key={v} type="button" role="tab" aria-selected={group.includes(view.v)} onClick={() => go({ v })} className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${group.includes(view.v) ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}</div></div>
+      <div className="mt-3 flex flex-wrap gap-2" role="tablist">{TABS.map(([v, label, group]) => <button key={v} type="button" role="tab" aria-selected={group.includes(view.v)} onClick={() => go({ v })} className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${group.includes(view.v) ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div></div>
     {view.v === 'plans' && <PlansView {...props} />}
     {view.v === 'edit' && <PlanEdit {...props} id={view.id!} />}
     {view.v === 'report' && <PlanReport {...props} id={view.id!} />}

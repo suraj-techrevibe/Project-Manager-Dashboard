@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PmPage } from '@/lib/pmNav';
-import { PAGE_GUIDES } from './pageGuides';
+import { PAGE_GUIDES, type PageGuideContent } from './pageGuides';
 
 /** A "?" button for the page header. Opens a short plain-language guide to the current page. */
 export default function PageGuide({ page, title }: { page: PmPage; title: string }) {
+  return <GuideButton guide={PAGE_GUIDES[page]} title={title} />;
+}
+
+/** The same "?" button for any guide content (used for each Plan Manager sub-tab). */
+export function GuideButton({ guide, title }: { guide: PageGuideContent | undefined; title: string }) {
   const [open, setOpen] = useState(false);
-  const guide = PAGE_GUIDES[page];
 
   useEffect(() => {
     if (!open) return;
