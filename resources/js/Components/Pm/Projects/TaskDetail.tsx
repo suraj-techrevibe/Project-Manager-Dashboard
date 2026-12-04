@@ -4,8 +4,8 @@ import { pmApi } from '../../../lib/pmApi';
 import { keepTasksIfEmpty } from '../../../lib/normalizeProject';
 import type { Employee, NewSubTaskInput, NewTaskInput, Project, ProjectComment, ProjectTask, SubTask, TaskPriority, TaskStatus } from '../../../types/pm';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../../../types/pm';
+import TaskForm, { type SubtaskRow } from '../TaskForm';
 import {
-  AssigneePicker,
   Avatar,
   Badge,
   ConfirmModal,
@@ -55,18 +55,12 @@ export default function TaskDetail({
   // The 15s poll lives across renders; read the freshest project through a ref.
   const projectRef = useRef(project);
   projectRef.current = project;
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(task.title);
-  const [editingDesc, setEditingDesc] = useState(false);
-  const [descDraft, setDescDraft] = useState(task.description);
   const [commentText, setCommentText] = useState('');
-  const [hours, setHours] = useState(String(task.estimatedHours ?? 0));
-  const [tags, setTags] = useState((task.tags ?? []).join(', '));
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // Inline edit mode: the whole page becomes editable and Save applies every change in one go.
-  const [editing, setEditing] = useState(false);
+  // The form is always open. Nothing is sent until Save; `touched` guards the draft from the 15s refresh.
+  const [touched, setTouched] = useState(false);
   const [d, setD] = useState<TaskDraft>(() => taskDraft(task));
-  const [subD, setSubD] = useState<Record<string, SubDraft>>({});
+  const [subD, setSubD] = useState<Record<string, SubDraft>>(() => Object.fromEntries(task.subTasks.map((x) => [x._id, subDraft(x)])));
   const [newSubs, setNewSubs] = useState<NewSub[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -105,18 +99,6 @@ export default function TaskDetail({
   const update = (patch: Parameters<typeof pmApi.updateProjectTask>[2], key = 'task') =>
     run(key, () => pmApi.updateProjectTask(project._id, task._id, patch), "Couldn't update that task.");
 
-  async function saveTitle() {
-    const t = titleDraft.trim();
-    if (!t) return;
-    if (t !== task.title && !(await update({ title: t }))) return;
-    setEditingTitle(false);
-  }
-
-  async function saveDesc() {
-    if (descDraft !== task.description && !(await update({ description: descDraft }))) return;
-    setEditingDesc(false);
-  }
-
   async function addComment() {
     const text = commentText.trim();
     if (!text) return;
@@ -124,31 +106,21 @@ export default function TaskDetail({
     if (ok) setCommentText('');
   }
 
-  function commitHours() {
-    const n = Math.max(0, Number(hours) || 0);
-    setHours(String(n));
-    if (n !== task.estimatedHours) update({ estimatedHours: n });
-  }
-
-  function commitTags() {
-    const next = tags.split(',').map((t) => t.trim()).filter(Boolean);
-    if (next.join(', ') !== (task.tags ?? []).join(', ')) update({ tags: next });
-  }
-
-  function startEdit() {
+  function resetDraft() {
     setD(taskDraft(task));
     setSubD(Object.fromEntries(task.subTasks.map((x) => [x._id, subDraft(x)])));
     setNewSubs([]);
-    setFormError(null);
-    setEditingTitle(false);
-    setEditingDesc(false);
-    setEditing(true);
+    setTouched(false);
   }
 
   function cancelEdit() {
     setFormError(null);
-    setEditing(false);
+    resetDraft();
   }
+
+  // Follow Taskmandu while the person has not started typing; never overwrite their draft.
+  const baseKey = JSON.stringify([taskDraft(task), task.subTasks.map(subDraft)]);
+  useEffect(() => { if (!touched) resetDraft(); }, [task._id, baseKey]);
 
   /** Save the task, then each changed sub-task, removed sub-task and new sub-task. Only what changed is sent. */
   async function saveAll() {
@@ -190,7 +162,8 @@ export default function TaskDetail({
       if (!(await run('new', () => pmApi.addSubTask(project._id, task._id, { title: n.title.trim(), assignedToId: n.assignees }), "Couldn't add a sub-task."))) return;
       setNewSubs((list) => list.filter((v) => v.key !== n.key)); // already saved: a retry must not add it twice
     }
-    setEditing(false);
+    setNewSubs([]);
+    setTouched(false);
   }
 
   async function removeTask() {
@@ -198,165 +171,105 @@ export default function TaskDetail({
     if (ok) onBack();
   }
 
+  const touch = <T,>(fn: (v: T) => void) => (v: T) => { setTouched(true); fn(v); };
+  const ownerSel = (ids: string[], on: (ids: string[]) => void, label: string) => (
+    <select aria-label={label} className={inputCls} value={ids[0] ?? ''} onChange={(e) => on(e.target.value ? [e.target.value] : [])}>
+      <option value="">{label}…</option>
+      {ids[0] && !employees.some((x) => x.employeeId === ids[0]) && <option value={ids[0]}>{nameFor(ids[0])}</option>}
+      {employees.map((x) => <option key={x.employeeId} value={x.employeeId}>{x.name}</option>)}
+    </select>
+  );
+  const patchRow = (x: SubTask, p: Partial<SubDraft>) => { setTouched(true); setSubD((m) => ({ ...m, [x._id]: { ...(m[x._id] ?? subDraft(x)), ...p } })); };
+  const patchNew = (key: string, p: Partial<NewSub>) => { setTouched(true); setNewSubs((list) => list.map((v) => (v.key === key ? { ...v, ...p } : v))); };
+  const statusSel = (v: TaskStatus, on: (s: TaskStatus) => void, disabled = false) => (
+    <select aria-label="Status" className={inputCls} value={v} disabled={disabled} onChange={(e) => on(e.target.value as TaskStatus)}>
+      {TASK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+    </select>
+  );
+
+  const subRows: SubtaskRow[] = [
+    ...task.subTasks.map((x) => {
+      const row = subD[x._id] ?? subDraft(x);
+      return {
+        key: x._id,
+        cells: [
+          <input key="t" aria-label="Subtask title" className={`${inputCls} ${row.remove ? 'line-through opacity-50' : ''}`} value={row.title} disabled={row.remove} maxLength={200} onChange={(e) => patchRow(x, { title: e.target.value })} />,
+          ownerSel(row.assignees, (ids) => patchRow(x, { assignees: ids }), 'Owner'),
+          statusSel(row.status, (s) => patchRow(x, { status: s }), row.remove),
+          <button key="r" type="button" className="text-xs text-red-600" onClick={() => patchRow(x, { remove: !row.remove })}>{row.remove ? 'Undo' : 'Remove'}</button>,
+        ],
+      };
+    }),
+    ...newSubs.map((n) => ({
+      key: n.key,
+      cells: [
+        <input key="t" aria-label="Subtask title" className={inputCls} value={n.title} maxLength={200} placeholder="New subtask" onChange={(e) => patchNew(n.key, { title: e.target.value })} />,
+        ownerSel(n.assignees, (ids) => patchNew(n.key, { assignees: ids }), 'Owner'),
+        <span key="s" className="text-xs text-slate-400">New</span>,
+        <button key="r" type="button" className="text-xs text-red-600" onClick={() => { setTouched(true); setNewSubs((list) => list.filter((v) => v.key !== n.key)); }}>Remove</button>,
+      ],
+    })),
+  ];
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         {showBackButton ? <button onClick={onBack} className="text-sm text-slate-500 hover:text-slate-700">← Back to {project.name}</button> : <span className="text-xs text-slate-500">{project.name}</span>}
-        <div className="flex gap-2">
-          {editing ? (
-            <>
-              <button onClick={cancelEdit} disabled={busy !== null} className={ghostBtn}>Cancel</button>
-              <button onClick={saveAll} disabled={busy !== null || !d.title.trim()} className={primaryBtn}>{busy !== null ? 'Saving…' : 'Save changes'}</button>
-            </>
-          ) : (
-            <>
-              <button onClick={startEdit} className={ghostBtn}>Edit</button>
-              <button onClick={() => setConfirmDelete(true)} className={dangerBtn}>Delete task</button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-500">{taskKey}</span>
-          <Badge className={priorityColors[task.priority]}>{task.priority}</Badge>
           <Badge className={taskStatusColors[task.status]}>{task.status}</Badge>
+          <span className="text-slate-400">Created {formatTimestamp(task.createdAt)}{task.assignedByName && ` · by ${task.assignedByName}`}</span>
         </div>
-
-        {editing ? (
-          <input value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} maxLength={200} placeholder="Task title" className={`${inputCls} mt-2 text-base font-medium`} autoFocus />
-        ) : editingTitle ? (
-          <div className="mt-2 flex gap-2">
-            <input value={titleDraft} onChange={(e) => setTitleDraft(e.target.value)} maxLength={200} className={inputCls} autoFocus />
-            <button onClick={saveTitle} disabled={busy === 'task' || !titleDraft.trim()} className={primaryBtn}>Save</button>
-            <button onClick={() => { setTitleDraft(task.title); setEditingTitle(false); }} className={ghostBtn}>Cancel</button>
-          </div>
-        ) : (
-          <h3 className="mt-1 flex items-center gap-2 text-lg font-medium text-slate-900">
-            {task.title}
-            <button onClick={() => { setTitleDraft(task.title); setEditingTitle(true); }} className="text-xs font-normal text-slate-400 hover:text-slate-700">Edit</button>
-          </h3>
-        )}
-        <p className="mt-1 text-xs text-slate-400">
-          {project.name} · Created {formatTimestamp(task.createdAt)}
-          {task.assignedByName && ` · Assigned by ${task.assignedByName}`}
-        </p>
       </div>
 
       <ErrorNote message={formError ?? error} />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Main column */}
-        <div className="flex flex-col gap-4 lg:col-span-2">
-          <Section title="Description" action={!editing && !editingDesc && <button onClick={() => { setDescDraft(task.description); setEditingDesc(true); }} className="text-xs text-slate-500 hover:text-slate-800">Edit</button>}>
-            {editing ? (
-              <textarea value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} rows={6} maxLength={5000} placeholder="Describe the task…" className={inputCls} />
-            ) : editingDesc ? (
-              <div className="flex flex-col gap-2">
-                <textarea value={descDraft} onChange={(e) => setDescDraft(e.target.value)} rows={6} maxLength={5000} className={inputCls} autoFocus />
-                <div className="flex gap-2">
-                  <button onClick={saveDesc} disabled={busy === 'task'} className={primaryBtn}>Save</button>
-                  <button onClick={() => setEditingDesc(false)} className={ghostBtn}>Cancel</button>
-                </div>
-              </div>
-            ) : (
-              <p className="whitespace-pre-wrap text-sm text-slate-700">{task.description || <span className="text-slate-400">No description provided.</span>}</p>
-            )}
-          </Section>
-
-          <Section title={`Sub-tasks (${sub.done}/${sub.total})`}>
-            {editing ? (
-              <SubTaskEditor task={task} employees={employees} subD={subD} setSubD={setSubD} newSubs={newSubs} setNewSubs={setNewSubs} />
-            ) : (
-              <SubTasks project={project} task={task} employees={employees} nameFor={nameFor} onChanged={onChanged} />
-            )}
-          </Section>
-
-          <Section title={`Comments (${task.comments.length})`}>
-            <CommentList comments={task.comments} />
-            <div className="mt-3 flex gap-2">
-              <input
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && addComment()}
-                maxLength={2000}
-                placeholder="Write a comment…"
-                className={inputCls}
-              />
-              <button onClick={addComment} disabled={busy === 'comment' || !commentText.trim()} className={primaryBtn}>Post</button>
+      <TaskForm
+        title={d.title}
+        onTitle={touch((v: string) => setD((p) => ({ ...p, title: v })))}
+        description={d.description}
+        onDescription={touch((v: string) => setD((p) => ({ ...p, description: v })))}
+        owner={ownerSel(d.assignees, touch((ids: string[]) => setD((p) => ({ ...p, assignees: ids }))), 'Owner')}
+        project={<input aria-label="Project" className={inputCls} value={project.name} disabled readOnly />}
+        priority={<select aria-label="Priority" className={inputCls} value={d.priority} onChange={(e) => { setTouched(true); setD((p) => ({ ...p, priority: e.target.value as TaskPriority })); }}>{TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
+        due={<input aria-label="Due date" className={inputCls} type="date" value={d.dueDate} onChange={(e) => { setTouched(true); setD((p) => ({ ...p, dueDate: e.target.value })); }} />}
+        toolbar={
+          <>
+            <label className="flex items-center gap-1 text-xs text-slate-500">Status {statusSel(d.status, (s) => { setTouched(true); setD((p) => ({ ...p, status: s })); })}</label>
+            <label className="flex items-center gap-1 text-xs text-slate-500">Hours <input aria-label="Estimated hours" className={`${inputCls} w-20`} type="number" min={0} max={1000} value={d.hours} onChange={(e) => { setTouched(true); setD((p) => ({ ...p, hours: e.target.value })); }} /></label>
+            {isOverdue(task) && <span className="text-xs text-red-600">Overdue</span>}
+          </>
+        }
+        notices={task.assignedToId.length > 1 && sameIds(d.assignees, task.assignedToId) ? <p className="mt-2 text-xs text-slate-500">This task has {task.assignedToId.length} owners in Taskmandu; picking an owner here replaces them with one.</p> : undefined}
+        subtasks={subRows}
+        subtaskCols="md:grid-cols-[1fr_160px_130px_70px]"
+        subtaskHeaders={['Title', 'Owner', 'Status', '']}
+        onAddSubtask={() => { setTouched(true); setNewSubs((list) => [...list, { key: `${Date.now()}-${list.length}`, title: '', assignees: [] }]); }}
+        footer={
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={() => setConfirmDelete(true)} className={dangerBtn}>Delete task</button>
+            <div className="flex gap-2">
+              <button type="button" onClick={cancelEdit} disabled={!touched || busy !== null} className={ghostBtn}>Discard changes</button>
+              <button type="button" onClick={saveAll} disabled={!touched || busy !== null || !d.title.trim()} className={primaryBtn}>{busy !== null ? 'Saving…' : 'Save changes'}</button>
             </div>
-          </Section>
-        </div>
+          </div>
+        }
+      />
 
-        {/* Sidebar */}
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 self-start">
-          {editing ? (
-            <>
-          <Field label="Status">
-            <select value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as TaskStatus })} className={inputCls}>
-              {TASK_STATUSES.map((v) => (
-                <option key={v} value={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Priority">
-            <select value={d.priority} onChange={(e) => setD({ ...d, priority: e.target.value as TaskPriority })} className={inputCls}>
-              {TASK_PRIORITIES.map((v) => (
-                <option key={v} value={v}>{v}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Due date">
-            <input type="date" value={d.dueDate} onChange={(e) => setD({ ...d, dueDate: e.target.value })} className={inputCls} />
-          </Field>
-          <Field label="Estimated hours">
-            <input type="number" min={0} max={1000} value={d.hours} onChange={(e) => setD({ ...d, hours: e.target.value })} className={inputCls} />
-          </Field>
-          <Field label="Tags (comma separated)">
-            <input value={d.tags} onChange={(e) => setD({ ...d, tags: e.target.value })} className={inputCls} />
-          </Field>
-          <Field label={`Assignees (${d.assignees.length})`}>
-            <AssigneePicker employees={employees} value={d.assignees} onChange={(ids) => setD({ ...d, assignees: ids })} />
-          </Field>
-            </>
-          ) : (
-            <>
-          <Field label="Status">
-            <select value={task.status} onChange={(e) => update({ status: e.target.value as TaskStatus })} disabled={busy === 'task'} className={inputCls}>
-              {TASK_STATUSES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Priority">
-            <select value={task.priority} onChange={(e) => update({ priority: e.target.value as TaskPriority })} disabled={busy === 'task'} className={inputCls}>
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label={isOverdue(task) ? 'Due date (overdue)' : 'Due date'}>
-            <input
-              type="date"
-              value={task.dueDate}
-              onChange={(e) => e.target.value && update({ dueDate: e.target.value })}
-              className={`${inputCls} ${isOverdue(task) ? 'border-red-300 text-red-600' : ''}`}
-            />
-          </Field>
-          <Field label="Estimated hours">
-            <input type="number" min={0} max={1000} value={hours} onChange={(e) => setHours(e.target.value)} onBlur={commitHours} className={inputCls} />
-          </Field>
-          <Field label="Tags (comma separated)">
-            <input value={tags} onChange={(e) => setTags(e.target.value)} onBlur={commitTags} className={inputCls} />
-          </Field>
-          <Field label={`Assignees (${task.assignedToId.length})`}>
-            <AssigneePicker employees={employees} value={task.assignedToId} onChange={(ids) => update({ assignedToId: ids })} />
-          </Field>
-            </>
-          )}
+      <Section title={`Comments (${task.comments.length})`}>
+        <CommentList comments={task.comments} />
+        <div className="mt-3 flex gap-2">
+          <input
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addComment()}
+            maxLength={2000}
+            placeholder="Write a comment…"
+            className={inputCls}
+          />
+          <button onClick={addComment} disabled={busy === 'comment' || !commentText.trim()} className={primaryBtn}>Post</button>
         </div>
-      </div>
+      </Section>
 
       {confirmDelete && (
         <ConfirmModal
@@ -367,75 +280,6 @@ export default function TaskDetail({
           onClose={() => setConfirmDelete(false)}
         />
       )}
-    </div>
-  );
-}
-
-/** Sub-tasks while the page is in edit mode: title, status, assignees, remove, and add — all saved by the page's Save button. */
-function SubTaskEditor({
-  task,
-  employees,
-  subD,
-  setSubD,
-  newSubs,
-  setNewSubs,
-}: {
-  task: Pick<ProjectTask, 'subTasks'>;
-  employees: Employee[];
-  subD: Record<string, SubDraft>;
-  setSubD: React.Dispatch<React.SetStateAction<Record<string, SubDraft>>>;
-  newSubs: NewSub[];
-  setNewSubs: React.Dispatch<React.SetStateAction<NewSub[]>>;
-}) {
-  const rowOf = (x: SubTask) => subD[x._id] ?? subDraft(x);
-  const patchRow = (x: SubTask, p: Partial<SubDraft>) => setSubD((m) => ({ ...m, [x._id]: { ...rowOf(x), ...p } }));
-  const patchNew = (key: string, p: Partial<NewSub>) => setNewSubs((list) => list.map((v) => (v.key === key ? { ...v, ...p } : v)));
-
-  return (
-    <div className="flex flex-col gap-2">
-      {task.subTasks.length === 0 && newSubs.length === 0 && <p className="text-sm text-slate-400">No sub-tasks yet.</p>}
-
-      {task.subTasks.map((x) => {
-        const row = rowOf(x);
-        return (
-          <div key={x._id} className={`rounded-lg border p-2 ${row.remove ? 'border-red-200 bg-red-50' : 'border-slate-200'}`}>
-            <div className="flex gap-2">
-              <input value={row.title} onChange={(e) => patchRow(x, { title: e.target.value })} disabled={row.remove} maxLength={200} placeholder="Sub-task title" className={`${inputCls} ${row.remove ? 'line-through opacity-60' : ''}`} />
-              <select value={row.status} onChange={(e) => patchRow(x, { status: e.target.value as TaskStatus })} disabled={row.remove} className="shrink-0 rounded-md border border-slate-200 px-1.5 py-1 text-xs">
-                {TASK_STATUSES.map((v) => (
-                  <option key={v} value={v}>{v}</option>
-                ))}
-              </select>
-              <button onClick={() => patchRow(x, { remove: !row.remove })} className="shrink-0 text-xs text-slate-400 hover:text-red-600" title={row.remove ? 'Keep this sub-task' : 'Remove this sub-task'}>
-                {row.remove ? 'Undo' : '✕'}
-              </button>
-            </div>
-            {row.remove ? (
-              <p className="mt-1 text-xs text-red-600">Will be deleted when you save.</p>
-            ) : (
-              <div className="mt-2">
-                <AssigneePicker employees={employees} value={row.assignees} onChange={(ids) => patchRow(x, { assignees: ids })} />
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      {newSubs.map((n) => (
-        <div key={n.key} className="rounded-lg border border-dashed border-indigo-300 p-2">
-          <div className="flex gap-2">
-            <input value={n.title} onChange={(e) => patchNew(n.key, { title: e.target.value })} maxLength={200} placeholder="New sub-task title" className={inputCls} autoFocus />
-            <button onClick={() => setNewSubs((list) => list.filter((v) => v.key !== n.key))} className="shrink-0 text-xs text-slate-400 hover:text-red-600" title="Discard">✕</button>
-          </div>
-          <div className="mt-2">
-            <AssigneePicker employees={employees} value={n.assignees} onChange={(ids) => patchNew(n.key, { assignees: ids })} />
-          </div>
-        </div>
-      ))}
-
-      <button onClick={() => setNewSubs((list) => [...list, { key: `${Date.now()}-${list.length}`, title: '', assignees: [] }])} className="self-start text-xs text-indigo-600 hover:text-indigo-800">
-        + Add sub-task
-      </button>
     </div>
   );
 }
@@ -473,156 +317,6 @@ function CommentList({ comments }: { comments: ProjectComment[] }) {
   );
 }
 
-function SubTasks({
-  project,
-  task,
-  employees,
-  nameFor,
-  onChanged,
-}: {
-  project: Project;
-  task: ProjectTask;
-  employees: Employee[];
-  nameFor: (employeeId: string) => string;
-  onChanged: (p: Project) => void;
-}) {
-  const { busy, error, run } = useRunner(onChanged);
-  const [title, setTitle] = useState('');
-  const [assignees, setAssignees] = useState<string[]>([]);
-  const [showAssignees, setShowAssignees] = useState(false);
-  // The expanded sub-task is in the URL (?sub=<id>).
-  const openSub = useUrlParam('sub');
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [deleting, setDeleting] = useState<SubTask | null>(null);
-
-  async function add() {
-    const t = title.trim();
-    if (!t) return;
-    const ok = await run('new', () => pmApi.addSubTask(project._id, task._id, { title: t, assignedToId: assignees }), "Couldn't add that sub-task.");
-    if (ok) {
-      setTitle('');
-      setAssignees([]);
-      setShowAssignees(false);
-    }
-  }
-
-  // Same toggle Taskmandu uses: done ↔ in progress.
-  const toggle = (s: SubTask) => {
-    const completed = s.status !== 'Completed';
-    return run(s._id, () => pmApi.updateSubTask(project._id, task._id, s._id, {
-      status: completed ? 'Completed' : 'In Progress',
-      completedAt: completed ? new Date().toISOString() : null,
-    }), "Couldn't update that sub-task.");
-  };
-
-  const setStatus = (s: SubTask, status: TaskStatus) =>
-    run(s._id, () => pmApi.updateSubTask(project._id, task._id, s._id, {
-      status,
-      completedAt: status === 'Completed' ? new Date().toISOString() : null,
-    }), "Couldn't update that sub-task.");
-
-  async function comment(s: SubTask) {
-    const text = (drafts[s._id] ?? '').trim();
-    if (!text) return;
-    const ok = await run(`c-${s._id}`, () => pmApi.addSubTaskComment(project._id, task._id, s._id, text), "Couldn't add that comment.");
-    if (ok) setDrafts((d) => ({ ...d, [s._id]: '' }));
-  }
-
-  async function confirmDelete() {
-    if (!deleting) return;
-    const ok = await run(deleting._id, () => pmApi.deleteSubTask(project._id, task._id, deleting._id), "Couldn't delete that sub-task.");
-    if (ok) setDeleting(null);
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <ErrorNote message={error} />
-
-      {task.subTasks.length === 0 && <p className="text-sm text-slate-400">No sub-tasks yet.</p>}
-
-      {task.subTasks.map((s) => {
-        const displayedStatus = s.status;
-        const done = displayedStatus === 'Completed';
-        const open = openSub === s._id;
-        return (
-          <div key={s._id} className="rounded-lg border border-slate-100 p-2">
-            <div className="flex items-start gap-2">
-              <input type="checkbox" checked={done} onChange={() => toggle(s)} disabled={busy === s._id} className="mt-1" />
-              <div className="min-w-0 flex-1">
-                <div
-                  className={`text-sm ${done ? 'text-slate-400' : 'text-slate-800'}`}
-                  style={{ textDecoration: done ? 'line-through' : 'none' }}
-                >{s.title}</div>
-                {s.assignedToId.length > 0 && <div className="text-xs text-slate-400">{s.assignedToId.map(nameFor).join(', ')}</div>}
-              </div>
-              <select
-                value={displayedStatus}
-                onChange={(e) => setStatus(s, e.target.value as TaskStatus)}
-                disabled={busy === s._id}
-                className={`shrink-0 rounded border-0 px-1.5 py-0.5 text-xs ${taskStatusColors[displayedStatus]}`}
-              >
-                {TASK_STATUSES.map((st) => (
-                  <option key={st} value={st}>{st}</option>
-                ))}
-              </select>
-              <button onClick={() => setUrlParams({ sub: open ? null : s._id })} className="shrink-0 text-xs text-slate-400 hover:text-slate-700" title="Comments">
-                💬 {s.comments.length}
-              </button>
-              <button onClick={() => setDeleting(s)} disabled={busy === s._id} className="shrink-0 text-xs text-slate-300 hover:text-red-600 disabled:opacity-50" title="Delete sub-task">✕</button>
-            </div>
-
-            {open && (
-              <div className="ml-6 mt-2 flex flex-col gap-2 border-l border-slate-100 pl-3">
-                <CommentList comments={s.comments} />
-                <div className="flex gap-2">
-                  <input
-                    value={drafts[s._id] ?? ''}
-                    onChange={(e) => setDrafts((d) => ({ ...d, [s._id]: e.target.value }))}
-                    onKeyDown={(e) => e.key === 'Enter' && comment(s)}
-                    maxLength={2000}
-                    placeholder="Comment…"
-                    className="min-w-0 flex-1 rounded border border-slate-200 px-2 py-1 text-xs"
-                  />
-                  <button onClick={() => comment(s)} disabled={busy === `c-${s._id}` || !(drafts[s._id] ?? '').trim()} className="rounded bg-indigo-600 px-2 py-1 text-xs text-white disabled:opacity-50">
-                    Post
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      <div className="mt-1 flex flex-col gap-2 rounded-lg border border-slate-200 p-2">
-        <div className="flex gap-2">
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
-            maxLength={200}
-            placeholder="Add a sub-task…"
-            className={inputCls}
-          />
-          <button onClick={add} disabled={busy === 'new' || !title.trim()} className={primaryBtn}>Add</button>
-        </div>
-        <button onClick={() => setShowAssignees((v) => !v)} className="self-start text-xs text-slate-500 hover:text-slate-800">
-          {showAssignees ? '▾' : '▸'} Assignees{assignees.length > 0 && ` (${assignees.length})`}
-        </button>
-        {showAssignees && <AssigneePicker employees={employees} value={assignees} onChange={setAssignees} />}
-      </div>
-
-      {deleting && (
-        <ConfirmModal
-          title="Delete sub-task"
-          message={`Delete "${deleting.title}" and all its comments?`}
-          busy={busy === deleting._id}
-          onConfirm={confirmDelete}
-          onClose={() => setDeleting(null)}
-        />
-      )}
-    </div>
-  );
-}
 
 
 const NEW_PROJECT = '__new_project__';
