@@ -3,7 +3,7 @@ import { pmApi } from './pmApi';
 import { hr, weeklyOf, type Ctx } from './pmPlan';
 
 /** One open task counted against a person. */
-export type CapItem = { source: 'plan' | 'taskmandu'; id: string; card_id?: number; title: string; project_id: string | number | null; project_name?: string | null; hours: number; assumed: boolean; due: string | null; priority: string | null; status: string | null; url: string | null };
+export type CapItem = { source: 'plan' | 'taskmandu' | 'request'; id: string; card_id?: number; title: string; project_id: string | number | null; project_name?: string | null; hours: number; assumed: boolean; due: string | null; priority: string | null; status: string | null; url: string | null };
 /** What the server says about one person for a window. This is the only capacity maths in the app. */
 export type PersonCap = {
   id: string; name: string; weekly_hours: number; utilization: number;
