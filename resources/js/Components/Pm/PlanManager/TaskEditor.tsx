@@ -71,3 +71,17 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
     </>}
   /></div>;
 }
+
+
+/** The standard "add task" popup used on every Plan Manager screen: the same form as editing, in a dialog. */
+export function NewTaskModal({ api, ctx, projectName, id, onClose, send, busy }: { api: PlanApi; ctx: Ctx; pid: number; projectName: string; id: number | null; onClose: () => void; send: (ids: number[], update: boolean) => void; busy: boolean }) {
+  if (id === null) return null;
+  const nt = ctx.doc.tasks.find((x) => x.id === id);
+  if (!nt) return null;
+  const discard = () => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== id); }); onClose(); };
+  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4"><div className="w-full max-w-4xl rounded-2xl bg-white p-4 shadow-xl">
+    <div className="flex items-center justify-between"><h3 className="text-base font-semibold">New task in {projectName}</h3><button type="button" className="text-sm text-slate-500" onClick={discard}>Discard</button></div>
+    <TaskEditor api={api} ctx={ctx} task={nt} send={send} busy={busy} />
+    <div className="mt-3 flex justify-end"><button type="button" className={btnPrimary} disabled={!nt.title.trim()} onClick={onClose}>{nt.title.trim() ? 'Add task' : 'Give the task a title'}</button></div>
+  </div></div>;
+}

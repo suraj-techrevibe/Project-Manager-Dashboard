@@ -4,7 +4,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
 import { addToPlan, newTask, toBacklog } from './actions';
 import { Card, ConfirmButton, H2, NumField, SentPill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
-import TaskEditor from './TaskEditor';
+import TaskEditor, { NewTaskModal } from './TaskEditor';
 
 const SHOWN_FILTERS = [['nb', 'Backlog', 'backlog'], ['fa', 'Archived', 'archived'], ['fc', 'Cancelled', 'cancelled']] as const;
 
@@ -78,7 +78,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
     {(() => { const bare = [...new Set(live.map((t) => ctx.people.find((p) => p.id === t.who)).filter((p) => p && !p.monthly).map((p) => p!.name))]; return bare.length ? <Warn>No cost rate yet for {bare.join(', ')}, so their tasks show NPR 0. Set monthly cost in Staff rates.</Warn> : null; })()}
     {pr.kind === 'client' && !pr.taskmandu_project_id && <Warn tone="i">This client project is saved in PM only. Link an existing Taskmandu project above before publishing its tasks.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
-    {adding !== null && (() => { const nt = ctx.doc.tasks.find((x) => x.id === adding); if (!nt) return null; return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4"><div className="w-full max-w-4xl rounded-2xl bg-white p-4 shadow-xl"><div className="flex items-center justify-between"><h3 className="text-base font-semibold">New task in {pr.name}</h3><button type="button" className="text-sm text-slate-500" onClick={() => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== adding); }); setAdding(null); }}>Discard</button></div><TaskEditor api={api} ctx={ctx} task={nt} send={send} busy={busy} /><div className="mt-3 flex justify-end"><button type="button" className={btnPrimary} disabled={!nt.title.trim()} onClick={() => setAdding(null)}>{nt.title.trim() ? 'Add task' : 'Give the task a title'}</button></div></div></div>; })()}
+    <NewTaskModal api={api} ctx={ctx} pid={pr.id} projectName={pr.name} id={adding} onClose={() => setAdding(null)} send={send} busy={busy} />
     {ts.filter((t) => t.id !== adding).map((t) => <TaskEditor key={t.id} api={api} ctx={ctx} task={t} send={send} busy={busy} />)}
     {!ts.length && <Card><p className="text-sm text-slate-500">No tasks to show. Add a task, or tick Backlog or Archived above.</p></Card>}
   </div>;
