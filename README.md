@@ -285,8 +285,7 @@ since-yesterday counts, who has no tasks, who is over capacity, and how many don
 
 ## Media (images, video, PDF) on tasks and sub-tasks — Cloudflare R2
 
-Files are uploaded from the dashboard to a Cloudflare R2 bucket (`POST /pm/api/media`); the task / sub-task then
-stores only the `{ name, size, url }` pointer, which is sent to Taskmandu in `attachments`, so Taskmandu shows the same files.
+Paste (Ctrl/Cmd+V) or drag a screenshot / image / PDF into ANY text box in the dashboard — task descriptions, comments, notes, minutes. It uploads to a Cloudflare R2 bucket (`POST /pm/api/media`) and a Markdown link `![name](url)` is inserted at the cursor. On save, image links found in a task description are also sent to Taskmandu as `attachments` `{ name, size, url }`.
 
 1. Cloudflare dashboard → R2 → create a bucket.
 2. Bucket → Settings → Public access: enable the `r2.dev` URL or connect a custom domain (this is `R2_PUBLIC_URL`).

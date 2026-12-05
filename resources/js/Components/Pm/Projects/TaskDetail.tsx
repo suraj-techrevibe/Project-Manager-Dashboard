@@ -5,7 +5,8 @@ import { keepTasksIfEmpty } from '../../../lib/normalizeProject';
 import type { Employee, NewSubTaskInput, NewTaskInput, Project, ProjectComment, ProjectTask, SubTask, TaskPriority, TaskStatus } from '../../../types/pm';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../../../types/pm';
 import TaskForm, { type SubtaskRow } from '../TaskForm';
-import { MediaAttachments } from './MediaAttachments';
+import { MediaPreview } from './MediaPreview';
+import { mergeAttachments } from '../../../lib/pasteMedia';
 import {
   Avatar,
   Badge,
@@ -135,7 +136,11 @@ export default function TaskDetail({
     const patch: Partial<NewTaskInput> = {};
     const hrs = Math.max(0, Number(d.hours) || 0);
     if (title !== task.title) patch.title = title;
-    if (d.description !== task.description) patch.description = d.description;
+    if (d.description !== task.description) {
+      patch.description = d.description;
+      const att = mergeAttachments(task.attachments, d.description);
+      if (att) patch.attachments = att;
+    }
     if (d.status !== task.status) patch.status = d.status;
     if (d.priority !== task.priority) patch.priority = d.priority;
     if (d.dueDate !== task.dueDate) patch.dueDate = d.dueDate;
@@ -242,6 +247,7 @@ export default function TaskDetail({
           </>
         }
         notices={task.assignedToId.length > 1 && sameIds(d.assignees, task.assignedToId) ? <p className="mt-2 text-xs text-slate-500">This task has {task.assignedToId.length} owners in Taskmandu; picking an owner here replaces them with one.</p> : undefined}
+        media={<MediaPreview text={d.description} />}
         subtasks={subRows}
         subtaskCols="md:grid-cols-[1fr_160px_130px_70px]"
         subtaskHeaders={['Title', 'Owner', 'Status', '']}
@@ -256,25 +262,6 @@ export default function TaskDetail({
           </div>
         }
       />
-
-      <Section title={`Images & files (${(task.attachments ?? []).length})`}>
-        <MediaAttachments value={task.attachments ?? []} disabled={busy === 'media'} onChange={(next) => update({ attachments: next }, 'media')} />
-        {task.subTasks.length > 0 && (
-          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3">
-            {task.subTasks.map((x) => (
-              <div key={x._id}>
-                <div className="mb-1 truncate text-xs font-medium text-slate-600">Sub-task: {x.title}</div>
-                <MediaAttachments
-                  compact
-                  value={x.attachments ?? []}
-                  disabled={busy === `m-${x._id}`}
-                  onChange={(next) => run(`m-${x._id}`, () => pmApi.updateSubTask(project._id, task._id, x._id, { attachments: next }), "Couldn't update that sub-task's files.")}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </Section>
 
       <Section title={`Comments (${task.comments.length})`}>
         <CommentList comments={task.comments} />
@@ -329,7 +316,8 @@ function CommentList({ comments }: { comments: ProjectComment[] }) {
               <span className="font-medium text-slate-700">{c.authorName || 'Unknown'}</span>
               {c.authorRole && ` · ${c.authorRole}`} · {formatTimestamp(c.createdAt)}
             </div>
-            <p className="whitespace-pre-wrap text-sm text-slate-700">{c.text}</p>
+            <p className="whitespace-pre-wrap text-sm text-slate-700">{c.text.replace(/!\[[^\]]*\]\(https?:[^)\s]+\)/g, '')}</p>
+            <MediaPreview text={c.text} />
           </div>
         </div>
       ))}

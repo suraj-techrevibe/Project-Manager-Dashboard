@@ -5,6 +5,7 @@ import ScrollToTop from '@/Components/ScrollToTop';
 import AssistantBubble from '@/Components/Pm/AssistantBubble';
 import { Icon } from '@/Components/Pm/ui/kit';
 import { PM_PAGES, visitPm, type PmPage } from '@/lib/pmNav';
+import { installPasteMedia } from '@/lib/pasteMedia';
 import { setOpen as setAssistantOpen, useAssistant } from '@/lib/assistantStore';
 
 /** Sidebar icons + the one-line description shown under each page title. */
@@ -186,6 +187,7 @@ function UserCard({ name, email }: { name: string; email: string }) {
  * menu on phones/tablets, and a sticky page header (title, search, shortcut) over the content.
  */
 export default function PmShell({ page, attention = 0, onOpenSearch, businesses = [], businessId = 'all', onBusinessChange, renderSheet, children }: Props) {
+  useEffect(() => installPasteMedia(), []); // paste / drop images into any text box
   const user = usePage().props.auth.user;
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState<DockSheet | null>(null);
