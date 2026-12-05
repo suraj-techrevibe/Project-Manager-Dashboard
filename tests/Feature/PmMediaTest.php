@@ -48,6 +48,25 @@ class PmMediaTest extends TestCase
         });
     }
 
+    public function test_storage_failure_says_which_setting_to_fix(): void
+    {
+        $this->r2();
+        Http::fake(['*' => Http::response('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403)]);
+
+        $res = $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->image('a.png')])->assertStatus(502);
+        $this->assertStringContainsString('R2_SECRET_ACCESS_KEY', $res->json('message'));
+    }
+
+    public function test_full_s3_url_pasted_as_account_id_still_works(): void
+    {
+        $this->r2();
+        config(['services.r2.account_id' => ' https://acc.r2.cloudflarestorage.com/media ', 'services.r2.bucket' => 'media ']);
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->image('a.png')])->assertCreated();
+        Http::assertSent(fn (Request $r) => str_starts_with($r->url(), 'https://acc.r2.cloudflarestorage.com/media/pm/'));
+    }
+
     public function test_not_configured_is_a_clear_503_and_bad_types_rejected(): void
     {
         config(['services.r2.bucket' => null]);

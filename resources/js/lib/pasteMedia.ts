@@ -66,6 +66,7 @@ async function insertFiles(el: Field, files: File[]) {
   toast(files.length > 1 ? `Uploading ${files.length} files…` : 'Uploading…', 15000);
 
   let ok = 0;
+  let failed = false;
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     let replacement = '';
@@ -76,12 +77,13 @@ async function insertFiles(el: Field, files: File[]) {
       replacement = f.type.startsWith('image/') ? `![${label}](${data.url})` : `[${label}](${data.url})`;
       ok++;
     } catch (e: any) {
-      toast(e?.response?.data?.message ?? e?.response?.data?.errors?.file?.[0] ?? "Couldn't upload that file.", 6000);
+      toast(e?.response?.data?.message ?? e?.response?.data?.errors?.file?.[0] ?? "Couldn't upload that file.", 15000);
+      failed = true;
     }
     // The text may have moved on while uploading: swap the placeholder wherever it is now.
     if (el.value.includes(marks[i])) setValue(el, replacement ? el.value.replace(marks[i], replacement) : el.value.replace(marks[i] + '\n', '').replace(marks[i], ''));
   }
-  if (ok) toast(ok > 1 ? `${ok} files added` : 'Added', 1500);
+  if (ok && !failed) toast(ok > 1 ? `${ok} files added` : 'Added', 1500);
 }
 
 export function installPasteMedia(): () => void {

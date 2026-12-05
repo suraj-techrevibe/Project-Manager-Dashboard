@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Pm\R2Client;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -44,7 +45,11 @@ class PmMediaController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return response()->json(['message' => "Couldn't upload that file to storage."], 502);
+            $reason = $e instanceof ConnectionException
+                ? 'could not connect to R2, check R2_ACCOUNT_ID (and R2_ENDPOINT if set).'
+                : $e->getMessage();
+
+            return response()->json(['message' => "Couldn't upload that file to storage. $reason"], 502);
         }
 
         return response()->json([

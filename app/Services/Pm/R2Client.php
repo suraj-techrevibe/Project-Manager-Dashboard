@@ -14,7 +14,7 @@ class R2Client
     public function configured(): bool
     {
         foreach (['account_id', 'access_key_id', 'secret_access_key', 'bucket', 'public_url'] as $k) {
-            if (! config("services.r2.$k")) {
+            if ($this->setting($k) === '') {
                 return false;
             }
         }
@@ -24,14 +24,14 @@ class R2Client
 
     public function publicUrl(string $key): string
     {
-        return rtrim((string) config('services.r2.public_url'), '/').'/'.$this->encodePath($key);
+        return rtrim($this->setting('public_url'), '/').'/'.$this->encodePath($key);
     }
 
     public function put(string $key, string $body, string $contentType): void
     {
         $res = $this->send('PUT', $key, $body, ['content-type' => $contentType]);
         if ($res->failed()) {
-            throw new RuntimeException("R2 upload failed ({$res->status()}): ".substr($res->body(), 0, 300));
+            throw new RuntimeException($this->explain($res->status(), $res->body()));
         }
     }
 
@@ -49,9 +49,9 @@ class R2Client
             throw new RuntimeException('Cloudflare R2 is not configured — set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET and R2_PUBLIC_URL in .env');
         }
 
-        $endpoint = rtrim(config('services.r2.endpoint') ?: 'https://'.config('services.r2.account_id').'.r2.cloudflarestorage.com', '/');
+        $endpoint = $this->endpoint();
         $host = parse_url($endpoint, PHP_URL_HOST).(($port = parse_url($endpoint, PHP_URL_PORT)) ? ":$port" : '');
-        $path = '/'.config('services.r2.bucket').'/'.$this->encodePath($key);
+        $path = '/'.$this->setting('bucket').'/'.$this->encodePath($key);
 
         $signed = $this->sign($method, $host, $path, $body, $headers, gmdate('Ymd\THis\Z'));
 
@@ -84,16 +84,50 @@ class R2Client
         $scope = "$date/$region/s3/aws4_request";
         $toSign = implode("\n", ['AWS4-HMAC-SHA256', $amzDate, $scope, hash('sha256', $canonical)]);
 
-        $k = hash_hmac('sha256', $date, 'AWS4'.config('services.r2.secret_access_key'), true);
+        $k = hash_hmac('sha256', $date, 'AWS4'.$this->setting('secret_access_key'), true);
         foreach ([$region, 's3', 'aws4_request'] as $part) {
             $k = hash_hmac('sha256', $part, $k, true);
         }
         $signature = hash_hmac('sha256', $toSign, $k);
 
-        $h['authorization'] = 'AWS4-HMAC-SHA256 Credential='.config('services.r2.access_key_id')."/$scope, SignedHeaders=$signedHeaders, Signature=$signature";
+        $h['authorization'] = 'AWS4-HMAC-SHA256 Credential='.$this->setting('access_key_id')."/$scope, SignedHeaders=$signedHeaders, Signature=$signature";
         unset($h['host']);
 
         return $h;
+    }
+
+    /** Env value without the stray spaces / quotes that come with copy-pasting into a hosting dashboard. */
+    private function setting(string $key): string
+    {
+        return trim((string) config("services.r2.$key"), " \t\n\r\"'");
+    }
+
+    /** Accepts a bare account ID, or the full S3 API URL (with or without /bucket) pasted into either variable. */
+    private function endpoint(): string
+    {
+        $raw = $this->setting('endpoint') ?: $this->setting('account_id');
+        if (! str_contains($raw, '.') && ! str_contains($raw, '://')) {
+            return "https://$raw.r2.cloudflarestorage.com";
+        }
+        $url = parse_url(str_contains($raw, '://') ? $raw : "https://$raw");
+
+        return ($url['scheme'] ?? 'https').'://'.($url['host'] ?? '').(isset($url['port']) ? ':'.$url['port'] : '');
+    }
+
+    /** Turns R2's XML error into something that says which setting to fix. Never echoes keys. */
+    private function explain(int $status, string $body): string
+    {
+        $code = preg_match('~<Code>(\w+)</Code>~', $body, $m) ? $m[1] : '';
+        $hint = match (true) {
+            $code === 'NoSuchBucket' => 'bucket not found, check R2_BUCKET and R2_ACCOUNT_ID',
+            $code === 'SignatureDoesNotMatch' => 'R2_SECRET_ACCESS_KEY is wrong (use the "Secret Access Key", not the "Token value")',
+            $code === 'InvalidAccessKeyId', $status === 401 => 'R2_ACCESS_KEY_ID is not recognised, check the key pair and account',
+            $code === 'InvalidArgument' => 'R2 rejected the credentials format, R2_ACCESS_KEY_ID should be 32 characters',
+            $status === 403 => 'access denied, the API token needs "Object Read & Write" on this bucket',
+            default => 'check the R2_* values',
+        };
+
+        return "R2 upload failed ($status".($code ? " $code" : '')."): $hint.";
     }
 
     private function encodePath(string $key): string
