@@ -3,7 +3,7 @@ import { btnSecondary } from '../ui/kit';
 import { dn, hr, num, shown, state, type Ctx, type Shown, type Task } from '../../../lib/pmPlan';
 import type { PlanApi } from './usePlanManager';
 
-export type View = { v: 'plans' | 'edit' | 'report' | 'projects' | 'pedit' | 'proposal' | 'requests' | 'backlog' | 'staff' | 'util' | 'profit' | 'guide'; id?: number };
+export type View = { v: 'plans' | 'edit' | 'projects' | 'pedit' | 'proposal' | 'requests' | 'backlog' | 'staff' | 'util' | 'profit' | 'guide'; id?: number };
 export type Props = { api: PlanApi; ctx: Ctx; go: (v: View) => void };
 
 export const inputCls = 'rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-500';

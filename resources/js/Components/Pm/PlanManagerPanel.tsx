@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { btnSecondary } from './ui/kit';
-import { PlanEdit, PlanReport, PlansView } from './PlanManager/PlansView';
+import { PlanEdit, PlansView } from './PlanManager/PlansView';
 import { ProjectEdit, ProjectsView } from './PlanManager/ProjectsView';
 import BacklogView from './PlanManager/BacklogView';
 import GuideView from './PlanManager/GuideView';
@@ -16,7 +16,7 @@ import { Warn, type View } from './PlanManager/shared';
 import { usePlanManager } from './PlanManager/usePlanManager';
 
 const TABS: [View['v'], string, View['v'][]][] = [
-  ['plans', 'Weekly plans', ['plans', 'edit', 'report']], ['projects', 'Backlog tasks', ['projects', 'pedit', 'proposal']], ['requests', 'Requests', ['requests']], ['backlog', 'Weekly backlog', ['backlog']],
+  ['plans', 'Weekly plans', ['plans', 'edit']], ['projects', 'Backlog tasks', ['projects', 'pedit', 'proposal']], ['requests', 'Requests', ['requests']], ['backlog', 'Weekly backlog', ['backlog']],
   ['staff', 'Staff rates', ['staff']], ['util', 'Utilization', ['util']], ['profit', 'Profit', ['profit']], ['guide', 'Hours guide', ['guide']],
 ];
 
@@ -31,7 +31,7 @@ export default function PlanManagerPanel() {
   if (loading && !ctx) return <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">Loading Plan manager…</div>;
   if (!ctx) return <Warn tone="r">{loadError ?? 'Could not load the Plan manager.'} <button type="button" className="underline" onClick={() => void api.reload()}>Try again</button></Warn>;
   const props = { api, ctx, go };
-  const tabGuide = PLAN_MANAGER_TAB_GUIDES[view.v] ?? (view.v === 'report' ? PLAN_MANAGER_TAB_GUIDES.plans : view.v === 'proposal' ? PLAN_MANAGER_TAB_GUIDES.projects : undefined);
+  const tabGuide = PLAN_MANAGER_TAB_GUIDES[view.v] ?? (view.v === 'proposal' ? PLAN_MANAGER_TAB_GUIDES.projects : undefined);
   return <div className="flex flex-col gap-4">
     <div className="print:hidden"><div className="flex flex-wrap items-center justify-between gap-2"><div>
       <p className="max-w-2xl text-xs text-slate-500">Plan tasks, hours and cost, build proposals, then send tasks to Taskmandu. Staff and projects load from Taskmandu. Nothing is created there until you press Send.</p></div>
@@ -41,7 +41,6 @@ export default function PlanManagerPanel() {
       <div className="mt-3 flex flex-wrap gap-2" role="tablist">{TABS.map(([v, label, group]) => <button key={v} type="button" role="tab" aria-selected={group.includes(view.v)} onClick={() => go({ v })} className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${group.includes(view.v) ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div></div>
     {view.v === 'plans' && <PlansView {...props} />}
     {view.v === 'edit' && <PlanEdit {...props} id={view.id!} />}
-    {view.v === 'report' && <PlanReport {...props} id={view.id!} />}
     {view.v === 'projects' && <ProjectsView {...props} />}
     {view.v === 'requests' && <RequestsHome />}
     {view.v === 'pedit' && <ProjectEdit {...props} id={view.id!} />}

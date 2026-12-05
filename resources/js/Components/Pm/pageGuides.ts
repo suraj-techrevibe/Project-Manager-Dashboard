@@ -180,12 +180,12 @@ export const PLAN_MANAGER_TAB_GUIDES: Record<string, { title: string } & PageGui
     when: 'At the start of each week, and when you close the week.',
     steps: [
       'Press + New plan. It opens with next week\'s dates.',
-      'Tick the tasks you will do this week and set "This week" hours for each.',
+      'Press + Add task to create a new one, or tick existing tasks, and set "This week" hours for each.',
       'Press Approve plan. This locks the baseline, so later changes are tracked against it.',
       'When the week ends, press Close & review carry-over. Unfinished in-progress tasks can roll into a new plan.',
     ],
     lookFor: ['Warnings under a plan (someone over target hours)', 'Tasks without hours', 'Carry-over count on closed plans'],
-    next: 'Open Edit on a plan to change its tasks. Add or fix tasks themselves under Backlog tasks.',
+    next: 'Open "+ Add / edit tasks" on a plan to add or change its tasks.',
   },
   edit: {
     title: 'Edit plan',

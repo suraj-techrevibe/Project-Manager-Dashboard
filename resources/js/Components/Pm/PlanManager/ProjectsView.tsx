@@ -4,7 +4,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
 import { addToPlan, newTask, toBacklog } from './actions';
 import { Card, ConfirmButton, H2, NumField, SentPill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
-import TaskEditor, { NewTaskModal } from './TaskEditor';
+import TaskEditor, { AddTask, NewTaskModal, useSend } from './TaskEditor';
 
 const SHOWN_FILTERS = [['nb', 'Backlog', 'backlog'], ['fa', 'Archived', 'archived'], ['fc', 'Cancelled', 'cancelled']] as const;
 
@@ -29,7 +29,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
       const h = live.reduce((a, t) => a + hours(t), 0), c = live.reduce((a, t) => a + cost(ctx, t), 0), u = pr.budget ? Math.round(c / pr.budget * 100) : 0;
       return <Card key={pr.id}><div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-base">{pr.name}</b> <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">{pr.kind ?? 'internal'}</span>{pr.client_name && <span className="text-xs text-slate-500">· {pr.client_name}</span>}
         <p className={muted}>{pr.estimate_hours ? `Whole project estimate ${hr(pr.estimate_hours)} · ` : ''}{live.length} tasks · {hr(h)} task estimate · {money(c)}{pr.budget ? ` · ${u}% of ${money(pr.budget)} budget` : ''}</p></div>
-        <div className="flex flex-wrap gap-2"><button type="button" className={btnPrimary} onClick={() => go({ v: 'proposal', id: pr.id })}>Proposal</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit</button>
+        <div className="flex flex-wrap gap-2"><AddTask api={api} ctx={ctx} pid={pr.id} /><button type="button" className={btnSecondary} onClick={() => go({ v: 'proposal', id: pr.id })}>Proposal</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit</button>
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { const ids = d.tasks.filter((t) => t.pid === pr.id).map((t) => t.id); d.tasks = d.tasks.filter((t) => t.pid !== pr.id); d.plans.forEach((p) => { p.tids = p.tids.filter((x) => !ids.includes(x)); p.base = p.base.filter((x) => !ids.includes(x)); }); d.projects = d.projects.filter((p) => p.id !== pr.id); })} /></div></div>
         <div className="mt-2 overflow-x-auto">{ts.map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);
           return <div key={t.id} className="grid min-w-[560px] grid-cols-[2fr_1fr_1fr_1fr] items-center gap-2 border-t border-slate-100 py-2 text-sm">
@@ -48,17 +48,11 @@ const NUM = (api: Props['api'], pr: Project, key: 'budget' | 'rev' | 'exp' | 'da
   <label className={lbl}>{label}<NumField className={`mt-1 block ${w}`} placeholder={ph} value={pr[key]} onCommit={(n) => api.update((d) => { const x = d.projects.find((p) => p.id === pr.id); if (x) x[key] = n; })} /></label>;
 
 export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
-  const pr = ctx.doc.projects.find((p) => p.id === id); const { f, setF } = useFilters(); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const [adding, setAdding] = useState<number | null>(null);
+  const pr = ctx.doc.projects.find((p) => p.id === id); const { f, setF } = useFilters(); const { send, busy, msg } = useSend(api); const [adding, setAdding] = useState<number | null>(null);
   if (!pr) return <Warn>This project no longer exists.</Warn>;
   const all = ctx.doc.tasks.filter((t) => t.pid === pr.id), live = all.filter((t) => state(ctx, t) !== 'cancelled');
   const ts = all.filter((t) => { const k = shown(ctx, t); return k === 'backlog' ? f.nb : k === 'archived' ? f.fa : k === 'cancelled' ? f.fc : true; });
   const c = live.reduce((a, t) => a + cost(ctx, t), 0), u = pr.budget ? Math.round(c / pr.budget * 100) : 0;
-  const send = async (ids: number[], update: boolean) => {
-    setBusy(true); setMsg(null);
-    try { const r = await api.send(ids, update); const bad = r.filter((x) => !x.ok); const ok = r.length - bad.length;
-      setMsg(`${ok} task${ok === 1 ? '' : 's'} ${update ? 'updated' : 'sent'} to Taskmandu${bad.length ? `. ${bad.length} not sent: ${bad.map((b) => b.error).filter(Boolean).slice(0, 3).join(' ')}` : '.'}`); }
-    catch (e: any) { setMsg(e?.response?.data?.message || e?.message || 'Could not reach Taskmandu.'); } finally { setBusy(false); }
-  };
   const unsent = live.filter((t) => !t.tmid && t.title.trim() && ctx.people.find((p) => p.id === t.who)?.employee_id);
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Edit project</h2><p className={muted}>Each task has one person and one due date. All subtasks are done by that person. Changes save automatically.</p></div>

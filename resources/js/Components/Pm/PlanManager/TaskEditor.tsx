@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
-import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, money, type Ctx, type Task } from '../../../lib/pmPlan';
-import { addStandardPhases, findTask, setState } from './actions';
-import { ConfirmButton, NumField, SentPill, StatePill, inputCls, muted } from './shared';
+import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
+import { addStandardPhases, findTask, newTask, setState } from './actions';
+import { ConfirmButton, NumField, SentPill, StatePill, Warn, inputCls, muted } from './shared';
 import type { PlanApi } from './usePlanManager';
 
 export function PersonPicker({ api, ctx, value, onChange, label = 'Person' }: { api: PlanApi; ctx: Ctx; value: string; onChange: (id: string) => void; label?: string }) {
@@ -74,14 +74,64 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
 
 
 /** The standard "add task" popup used on every Plan Manager screen: the same form as editing, in a dialog. */
-export function NewTaskModal({ api, ctx, projectName, id, onClose, send, busy }: { api: PlanApi; ctx: Ctx; pid: number; projectName: string; id: number | null; onClose: () => void; send: (ids: number[], update: boolean) => void; busy: boolean }) {
+export function NewTaskModal({ api, ctx, projectName, id, onClose, onDiscard, send, busy, msg }: { api: PlanApi; ctx: Ctx; pid: number; projectName: string; id: number | null; onClose: () => void; onDiscard?: () => void; send: (ids: number[], update: boolean) => void; busy: boolean; msg?: string | null }) {
   if (id === null) return null;
   const nt = ctx.doc.tasks.find((x) => x.id === id);
   if (!nt) return null;
-  const discard = () => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== id); }); onClose(); };
+  const discard = () => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== id); }); (onDiscard ?? onClose)(); };
   return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4"><div className="w-full max-w-4xl rounded-2xl bg-white p-4 shadow-xl">
     <div className="flex items-center justify-between"><h3 className="text-base font-semibold">New task in {projectName}</h3><button type="button" className="text-sm text-slate-500" onClick={discard}>Discard</button></div>
     <TaskEditor api={api} ctx={ctx} task={nt} send={send} busy={busy} />
+    {msg && <div className="mt-2"><Warn tone="i">{msg}</Warn></div>}
     <div className="mt-3 flex justify-end"><button type="button" className={btnPrimary} disabled={!nt.title.trim()} onClick={onClose}>{nt.title.trim() ? 'Add task' : 'Give the task a title'}</button></div>
   </div></div>;
+}
+
+/** Sending tasks to Taskmandu, with the busy flag and result message every task screen shows. */
+export function useSend(api: PlanApi) {
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  const send = async (ids: number[], update: boolean) => {
+    setBusy(true); setMsg(null);
+    try { const r = await api.send(ids, update); const bad = r.filter((x) => !x.ok); const ok = r.length - bad.length;
+      setMsg(`${ok} task${ok === 1 ? '' : 's'} ${update ? 'updated' : 'sent'} to Taskmandu${bad.length ? `. ${bad.length} not sent: ${bad.map((b) => b.error).filter(Boolean).slice(0, 3).join(' ')}` : '.'}`); }
+    catch (e: any) { setMsg(e?.response?.data?.message || e?.message || 'Could not reach Taskmandu.'); } finally { setBusy(false); }
+  };
+  return { send, busy, msg };
+}
+
+/** Finds the business for a Taskmandu project in the workspace, adding it the first time it is used. */
+function ensureProject(d: Doc, tm: { _id: string; name: string }): number {
+  const have = d.projects.find((p) => p.taskmandu_project_id === tm._id); if (have) return have.id;
+  const id = d.nid++; d.projects.push({ id, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); return id;
+}
+
+/**
+ * "+ Add task" with the standard task popup. With `pid` it adds to that business; without it you choose one first.
+ * With `plan`, the new task goes straight into that weekly plan.
+ */
+export function AddTask({ api, ctx, pid, plan, onPlanned }: { api: PlanApi; ctx: Ctx; pid?: number; plan?: Plan; onPlanned?: (taskId: number) => void }) {
+  const [pick, setPick] = useState(''); const [adding, setAdding] = useState<{ task: number; pid: number } | null>(null);
+  const { send, busy, msg } = useSend(api);
+  const fresh = api.projects.filter((p) => !ctx.doc.projects.some((x) => x.taskmandu_project_id === p._id));
+  const start = () => {
+    const made: { v?: { task: number; pid: number } } = {};
+    api.update((d) => {
+      let target = pid;
+      if (target === undefined) { if (pick.startsWith('tm:')) { const tm = api.projects.find((p) => p._id === pick.slice(3)); if (tm) target = ensureProject(d, tm); } else target = Number(pick); }
+      if (!target) return;
+      const t = newTask(d, target); if (plan && (t.due < plan.start || t.due > plan.end)) t.due = plan.end;
+      d.tasks.push(t); made.v = { task: t.id, pid: target };
+    });
+    if (made.v) setAdding(made.v);
+  };
+  return <>
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {pid === undefined && <select aria-label="Business for the new task" className={`${inputCls} w-64`} value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose a business…</option>
+        {ctx.doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        {fresh.length > 0 && <optgroup label="More from Taskmandu">{fresh.map((p) => <option key={p._id} value={`tm:${p._id}`}>{p.name}</option>)}</optgroup>}</select>}
+      <button type="button" className={btnPrimary} disabled={pid === undefined && !pick} onClick={start}>+ Add task</button>
+    </span>
+    {adding && <NewTaskModal api={api} ctx={ctx} pid={adding.pid} projectName={ctx.doc.projects.find((p) => p.id === adding.pid)?.name ?? 'this business'} id={adding.task} send={send} busy={busy} msg={msg}
+      onClose={() => { if (ctx.doc.tasks.some((t) => t.id === adding.task)) onPlanned?.(adding.task); setAdding(null); }} onDiscard={() => setAdding(null)} />}
+  </>;
 }
