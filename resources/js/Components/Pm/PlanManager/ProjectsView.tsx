@@ -4,7 +4,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
 import { addToPlan, newTask, toBacklog } from './actions';
 import { Card, ConfirmButton, H2, NumField, SentPill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
-import TaskEditor, { AddTask, NewTaskModal, useSend } from './TaskEditor';
+import TaskEditor, { AddTask, NewTaskForm, useSend } from './TaskEditor';
 
 const SHOWN_FILTERS = [['nb', 'Backlog', 'backlog'], ['fa', 'Archived', 'archived'], ['fc', 'Cancelled', 'cancelled']] as const;
 
@@ -15,6 +15,7 @@ export function useFilters() {
 
 export function ProjectsView({ api, ctx, go }: Props) {
   const { doc } = ctx; const { f, setF } = useFilters(); const [pick, setPick] = useState('');
+  const [drafts, setDrafts] = useState<number[]>([]); const onDraft = (id: number, open: boolean) => setDrafts((l) => (open ? [...l, id] : l.filter((x) => x !== id)));
   const free = api.projects.filter((p) => !doc.projects.some((x) => x.taskmandu_project_id === p._id));
   const add = () => { const tm = api.projects.find((p) => p._id === pick); if (!tm) return;
     const id = doc.nid; api.update((d) => { d.projects.push({ id: d.nid++, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); }); setPick(''); go({ v: 'pedit', id }); };
@@ -29,9 +30,10 @@ export function ProjectsView({ api, ctx, go }: Props) {
       const h = live.reduce((a, t) => a + hours(t), 0), c = live.reduce((a, t) => a + cost(ctx, t), 0), u = pr.budget ? Math.round(c / pr.budget * 100) : 0;
       return <Card key={pr.id}><div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-base">{pr.name}</b> <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">{pr.kind ?? 'internal'}</span>{pr.client_name && <span className="text-xs text-slate-500">· {pr.client_name}</span>}
         <p className={muted}>{pr.estimate_hours ? `Whole project estimate ${hr(pr.estimate_hours)} · ` : ''}{live.length} tasks · {hr(h)} task estimate · {money(c)}{pr.budget ? ` · ${u}% of ${money(pr.budget)} budget` : ''}</p></div>
-        <div className="flex flex-wrap gap-2"><AddTask api={api} ctx={ctx} pid={pr.id} /><button type="button" className={btnSecondary} onClick={() => go({ v: 'proposal', id: pr.id })}>Proposal</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit</button>
+        <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'proposal', id: pr.id })}>Proposal</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit</button>
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { const ids = d.tasks.filter((t) => t.pid === pr.id).map((t) => t.id); d.tasks = d.tasks.filter((t) => t.pid !== pr.id); d.plans.forEach((p) => { p.tids = p.tids.filter((x) => !ids.includes(x)); p.base = p.base.filter((x) => !ids.includes(x)); }); d.projects = d.projects.filter((p) => p.id !== pr.id); })} /></div></div>
-        <div className="mt-2 overflow-x-auto">{ts.map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);
+        <div className="mt-2"><AddTask api={api} ctx={ctx} pid={pr.id} onDraft={onDraft} /></div>
+        <div className="mt-2 overflow-x-auto">{ts.filter((t) => !drafts.includes(t.id)).map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);
           return <div key={t.id} className="grid min-w-[560px] grid-cols-[2fr_1fr_1fr_1fr] items-center gap-2 border-t border-slate-100 py-2 text-sm">
             <span className="flex flex-wrap items-center gap-1.5">{t.title || 'Untitled'} <StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />
               {(k === 'planned' || k === 'progress') && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => toBacklog(api, t.id)}>Send to backlog</button>}
@@ -72,7 +74,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
     {(() => { const bare = [...new Set(live.map((t) => ctx.people.find((p) => p.id === t.who)).filter((p) => p && !p.monthly).map((p) => p!.name))]; return bare.length ? <Warn>No cost rate yet for {bare.join(', ')}, so their tasks show NPR 0. Set monthly cost in Staff rates.</Warn> : null; })()}
     {pr.kind === 'client' && !pr.taskmandu_project_id && <Warn tone="i">This client project is saved in PM only. Link an existing Taskmandu project above before publishing its tasks.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
-    <NewTaskModal api={api} ctx={ctx} pid={pr.id} projectName={pr.name} id={adding} onClose={() => setAdding(null)} send={send} busy={busy} />
+    <NewTaskForm api={api} ctx={ctx} projectName={pr.name} id={adding} onClose={() => setAdding(null)} send={send} busy={busy} />
     {ts.filter((t) => t.id !== adding).map((t) => <TaskEditor key={t.id} api={api} ctx={ctx} task={t} send={send} busy={busy} />)}
     {!ts.length && <Card><p className="text-sm text-slate-500">No tasks to show. Add a task, or tick Backlog or Archived above.</p></Card>}
   </div>;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
 import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
@@ -73,18 +73,18 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
 }
 
 
-/** The standard "add task" popup used on every Plan Manager screen: the same form as editing, in a dialog. */
-export function NewTaskModal({ api, ctx, projectName, id, onClose, onDiscard, send, busy, msg }: { api: PlanApi; ctx: Ctx; pid: number; projectName: string; id: number | null; onClose: () => void; onDiscard?: () => void; send: (ids: number[], update: boolean) => void; busy: boolean; msg?: string | null }) {
+/** The standard new-task form, shown in the page itself: the same form as editing, with Add / Discard. */
+export function NewTaskForm({ api, ctx, projectName, id, onClose, onDiscard, send, busy, msg }: { api: PlanApi; ctx: Ctx; projectName: string; id: number | null; onClose: () => void; onDiscard?: () => void; send: (ids: number[], update: boolean) => void; busy: boolean; msg?: string | null }) {
   if (id === null) return null;
   const nt = ctx.doc.tasks.find((x) => x.id === id);
   if (!nt) return null;
-  const discard = () => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== id); }); (onDiscard ?? onClose)(); };
-  return <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4"><div className="w-full max-w-4xl rounded-2xl bg-white p-4 shadow-xl">
-    <div className="flex items-center justify-between"><h3 className="text-base font-semibold">New task in {projectName}</h3><button type="button" className="text-sm text-slate-500" onClick={discard}>Discard</button></div>
+  const discard = () => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== id); d.plans.forEach((p) => { p.tids = p.tids.filter((x) => x !== id); }); }); (onDiscard ?? onClose)(); };
+  return <section aria-label={`New task in ${projectName}`} className="my-2 w-full rounded-xl border border-indigo-200 bg-white p-3">
+    <h3 className="text-sm font-semibold text-slate-900">New task in {projectName}</h3>
     <TaskEditor api={api} ctx={ctx} task={nt} send={send} busy={busy} />
     {msg && <div className="mt-2"><Warn tone="i">{msg}</Warn></div>}
-    <div className="mt-3 flex justify-end"><button type="button" className={btnPrimary} disabled={!nt.title.trim()} onClick={onClose}>{nt.title.trim() ? 'Add task' : 'Give the task a title'}</button></div>
-  </div></div>;
+    <div className="mt-3 flex justify-end gap-2"><button type="button" className={btnSecondary} onClick={discard}>Discard</button><button type="button" className={btnPrimary} disabled={!nt.title.trim()} onClick={onClose}>{nt.title.trim() ? 'Add task' : 'Give the task a title'}</button></div>
+  </section>;
 }
 
 /** Sending tasks to Taskmandu, with the busy flag and result message every task screen shows. */
@@ -106,13 +106,17 @@ function ensureProject(d: Doc, tm: { _id: string; name: string }): number {
 }
 
 /**
- * "+ Add task" with the standard task popup. With `pid` it adds to that business; without it you choose one first.
+ * "+ Add task", which opens the standard task form in place. With `pid` it adds to that business; without it you choose one first.
  * With `plan`, the new task goes straight into that weekly plan.
  */
-export function AddTask({ api, ctx, pid, plan, onPlanned }: { api: PlanApi; ctx: Ctx; pid?: number; plan?: Plan; onPlanned?: (taskId: number) => void }) {
+export function AddTask({ api, ctx, pid, plan, onPlanned, onDraft }: { api: PlanApi; ctx: Ctx; pid?: number; plan?: Plan; onPlanned?: (taskId: number) => void; onDraft?: (taskId: number, open: boolean) => void }) {
   const [pick, setPick] = useState(''); const [adding, setAdding] = useState<{ task: number; pid: number } | null>(null);
   const { send, busy, msg } = useSend(api);
   const fresh = api.projects.filter((p) => !ctx.doc.projects.some((x) => x.taskmandu_project_id === p._id));
+  // Leaving the page with an untitled new task throws it away instead of leaving a blank one behind.
+  const draft = useRef<number | null>(null); const latest = useRef({ api, ctx }); latest.current = { api, ctx };
+  useEffect(() => () => { const id = draft.current; if (id !== null && !latest.current.ctx.doc.tasks.find((t) => t.id === id)?.title.trim()) latest.current.api.update((d) => { d.tasks = d.tasks.filter((t) => t.id !== id); }); }, []);
+  const finish = () => { if (adding) onDraft?.(adding.task, false); draft.current = null; setAdding(null); setPick(''); };
   const start = () => {
     const made: { v?: { task: number; pid: number } } = {};
     api.update((d) => {
@@ -122,16 +126,14 @@ export function AddTask({ api, ctx, pid, plan, onPlanned }: { api: PlanApi; ctx:
       const t = newTask(d, target); if (plan && (t.due < plan.start || t.due > plan.end)) t.due = plan.end;
       d.tasks.push(t); made.v = { task: t.id, pid: target };
     });
-    if (made.v) setAdding(made.v);
+    if (made.v) { draft.current = made.v.task; onDraft?.(made.v.task, true); setAdding(made.v); }
   };
-  return <>
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {pid === undefined && <select aria-label="Business for the new task" className={`${inputCls} w-64`} value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose a business…</option>
-        {ctx.doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        {fresh.length > 0 && <optgroup label="More from Taskmandu">{fresh.map((p) => <option key={p._id} value={`tm:${p._id}`}>{p.name}</option>)}</optgroup>}</select>}
-      <button type="button" className={btnPrimary} disabled={pid === undefined && !pick} onClick={start}>+ Add task</button>
-    </span>
-    {adding && <NewTaskModal api={api} ctx={ctx} pid={adding.pid} projectName={ctx.doc.projects.find((p) => p.id === adding.pid)?.name ?? 'this business'} id={adding.task} send={send} busy={busy} msg={msg}
-      onClose={() => { if (ctx.doc.tasks.some((t) => t.id === adding.task)) onPlanned?.(adding.task); setAdding(null); }} onDiscard={() => setAdding(null)} />}
-  </>;
+  if (adding) return <NewTaskForm api={api} ctx={ctx} projectName={ctx.doc.projects.find((p) => p.id === adding.pid)?.name ?? 'this business'} id={adding.task} send={send} busy={busy} msg={msg}
+    onClose={() => { if (ctx.doc.tasks.some((t) => t.id === adding.task)) onPlanned?.(adding.task); finish(); }} onDiscard={finish} />;
+  return <div className="flex flex-wrap items-center gap-2">
+    {pid === undefined && <select aria-label="Business for the new task" className={`${inputCls} w-64`} value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose a business…</option>
+      {ctx.doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      {fresh.length > 0 && <optgroup label="More from Taskmandu">{fresh.map((p) => <option key={p._id} value={`tm:${p._id}`}>{p.name}</option>)}</optgroup>}</select>}
+    <button type="button" className={btnPrimary} disabled={pid === undefined && !pick} onClick={start}>+ Add task</button>
+  </div>;
 }
