@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class PmMediaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs(User::factory()->create());
+    }
+
+    private function r2(): void
+    {
+        config(['services.r2' => [
+            'account_id' => 'acc', 'access_key_id' => 'AKID', 'secret_access_key' => 'secret',
+            'bucket' => 'media', 'public_url' => 'https://cdn.example.com', 'endpoint' => null, 'max_mb' => 10,
+        ]]);
+    }
+
+    public function test_upload_goes_to_r2_signed_and_returns_pointer(): void
+    {
+        $this->r2();
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $res = $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->image('Login Bug.png', 40, 40)])
+            ->assertCreated()
+            ->assertJsonPath('name', 'Login Bug.png');
+
+        $this->assertStringStartsWith('https://cdn.example.com/pm/', $res->json('url'));
+        $this->assertStringEndsWith('.png', $res->json('url'));
+
+        Http::assertSent(function (Request $r) {
+            return $r->method() === 'PUT'
+                && str_starts_with($r->url(), 'https://acc.r2.cloudflarestorage.com/media/pm/')
+                && str_starts_with(($r->header('authorization')[0] ?? ''), 'AWS4-HMAC-SHA256 Credential=AKID/')
+                && str_contains(($r->header('authorization')[0] ?? ''), '/auto/s3/aws4_request')
+                && count($r->header('Content-Type')) === 1 && $r->header('x-amz-content-sha256') !== [];
+        });
+    }
+
+    public function test_not_configured_is_a_clear_503_and_bad_types_rejected(): void
+    {
+        config(['services.r2.bucket' => null]);
+        $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->image('a.png')])->assertStatus(503);
+
+        $this->r2();
+        $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->create('x.exe', 10)])->assertStatus(422);
+        $this->getJson('/pm/api/media/status')->assertOk()->assertJsonPath('configured', true);
+    }
+
+    public function test_signature_matches_known_sigv4_derivation(): void
+    {
+        $this->r2();
+        $c = new \App\Services\Pm\R2Client;
+        $h = $c->sign('PUT', 'acc.r2.cloudflarestorage.com', '/media/pm/a.png', 'abc', ['content-type' => 'image/png'], '20261205T101500Z');
+
+        // Recompute independently.
+        $canon = "PUT\n/media/pm/a.png\n\ncontent-type:image/png\nhost:acc.r2.cloudflarestorage.com\nx-amz-content-sha256:".hash('sha256', 'abc')."\nx-amz-date:20261205T101500Z\n\ncontent-type;host;x-amz-content-sha256;x-amz-date\n".hash('sha256', 'abc');
+        $sts = "AWS4-HMAC-SHA256\n20261205T101500Z\n20261205/auto/s3/aws4_request\n".hash('sha256', $canon);
+        $k = hash_hmac('sha256', 'aws4_request', hash_hmac('sha256', 's3', hash_hmac('sha256', 'auto', hash_hmac('sha256', '20261205', 'AWS4secret', true), true), true), true);
+        $this->assertStringContainsString('Signature='.hash_hmac('sha256', $sts, $k), $h['authorization']);
+    }
+
+    public function test_task_attachments_are_passed_to_taskmandu(): void
+    {
+        config(['services.taskmandu.base_url' => 'https://tm.test/api/v1', 'services.taskmandu.email' => 'a', 'services.taskmandu.password' => 'b']);
+        \Illuminate\Support\Facades\Cache::put('taskmandu:access_token', 't', 600);
+        Http::fake(['*' => Http::response(['data' => ['_id' => 'x']], 201)]);
+
+        $this->postJson('/pm/api/projects/aaaaaaaaaaaaaaaaaaaaaaaa/tasks', [
+            'title' => 'T', 'dueDate' => '2026-12-10',
+            'attachments' => [['name' => 'a.png', 'size' => '3 KB', 'url' => 'https://cdn.example.com/pm/a.png']],
+        ]);
+
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), '/tasks') && ($r['attachments'][0]['url'] ?? null) === 'https://cdn.example.com/pm/a.png');
+    }
+
+    public function test_brief_push_validates_attachments_and_sends_them_with_the_task(): void
+    {
+        config(['services.taskmandu.base_url' => 'https://tm.test/api/v1', 'services.taskmandu.email' => 'a', 'services.taskmandu.password' => 'b']);
+        \Illuminate\Support\Facades\Cache::put('taskmandu:access_token', 't', 600);
+        $project = str_repeat('c', 24);
+        Http::fake([
+            '*/employees*' => Http::response(['data' => [['_id' => 'm1', 'employeeId' => 'E1', 'firstName' => 'Ash', 'lastName' => 'Im']], 'pagination' => ['totalPages' => 1]], 200),
+            '*/projects/*/tasks' => Http::response(['data' => ['_id' => $project, 'name' => 'Shop', 'tasks' => [['_id' => 't1', 'title' => 'Fix login']]]], 201),
+            '*' => Http::response(['data' => []], 200),
+        ]);
+        $ticket = fn (array $att) => ['tickets' => [[
+            'title' => 'Fix login', 'description' => '', 'assignee_employee_id' => 'E1', 'due_date' => '2026-12-12',
+            'project_id' => $project, 'project_confirmed' => true, 'attachments' => $att,
+        ]]];
+
+        $this->postJson('/pm/api/brief/push', $ticket([['name' => 'x', 'url' => 'not a url']]))->assertStatus(422);
+
+        $this->postJson('/pm/api/brief/push', $ticket([['name' => 'bug.png', 'size' => '3 KB', 'url' => 'https://cdn.example.com/pm/bug.png']]));
+        Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), "/projects/{$project}/tasks")
+            && ($r['attachments'][0]['url'] ?? null) === 'https://cdn.example.com/pm/bug.png');
+    }
+}

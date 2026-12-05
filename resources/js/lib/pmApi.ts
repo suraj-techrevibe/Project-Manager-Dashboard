@@ -286,6 +286,14 @@ export const pmApi = {
   deleteVariable: (projectId: string, varId: string) =>
     api.delete<P>(`/projects/${projectId}/variables/${varId}`),
 
+  // Media → Cloudflare R2; returns the {name,size,url} pointer to attach to a task / sub-task.
+  uploadMedia: (file: File) => {
+    const f = new FormData();
+    f.append('file', file);
+    return api.post<{ name: string; size: string; url: string; mime: string }>('/media', f);
+  },
+  mediaStatus: () => api.get<{ configured: boolean; max_mb: number }>('/media/status'),
+
   // Tasks + comments
   addProjectTask: (projectId: string, data: NewTaskInput) =>
     api.post<P>(`/projects/${projectId}/tasks`, data),

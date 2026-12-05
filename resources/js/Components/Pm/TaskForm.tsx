@@ -11,14 +11,14 @@ export type SubtaskRow = { key: string | number; cells: ReactNode[] };
  */
 export default function TaskForm({
   index, title, onTitle, titleDisabled, titleHint, onRemove, description, onDescription,
-  owner, project, priority, due, belowGrid, toolbar, notices,
+  owner, project, priority, due, belowGrid, media, toolbar, notices,
   subtasks = [], subtaskCols = '', subtaskHeaders, onAddSubtask, subtaskActions, footer,
 }: {
   index?: number;
   title: string; onTitle: (v: string) => void; titleDisabled?: boolean; titleHint?: string; onRemove?: () => void;
   description: string; onDescription: (v: string) => void;
   owner: ReactNode; project?: ReactNode; priority: ReactNode; due: ReactNode;
-  belowGrid?: ReactNode; toolbar?: ReactNode; notices?: ReactNode;
+  belowGrid?: ReactNode; media?: ReactNode; toolbar?: ReactNode; notices?: ReactNode;
   subtasks?: SubtaskRow[]; subtaskCols?: string; subtaskHeaders?: string[]; onAddSubtask?: () => void; subtaskActions?: ReactNode;
   footer?: ReactNode;
 }) {
@@ -32,6 +32,7 @@ export default function TaskForm({
       <textarea aria-label="Description" className={`${taskInputCls} mt-2 w-full`} rows={2} value={description} onChange={(e) => onDescription(e.target.value)} placeholder="Discussion / description: what needs to be done, and what done looks like" />
       <div className={`mt-2 grid gap-2 ${project ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>{owner}{project}{priority}{due}</div>
       {belowGrid}
+      {media && <div className="mt-2"><div className="mb-1 text-xs text-slate-500">Images &amp; files (optional)</div>{media}</div>}
       {toolbar && <div className="mt-2 flex flex-wrap items-center gap-2">{toolbar}</div>}
       {notices}
       {onAddSubtask && <div className="mt-3 rounded-lg bg-slate-50 p-3">

@@ -6,6 +6,7 @@ import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Employee, ExistingTitle, Project, PushResult, PushTicket } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
+import { MediaAttachments } from './Projects/MediaAttachments';
 
 /**
  * The one way to create Taskmandu tasks. The card is the Brief to tickets card; Brief, Projects, All tasks,
@@ -34,6 +35,7 @@ export function toPushPayload(list: EditableTicket[]): PushTicket[] {
     title: t.title.trim(), description: t.description.trim(), level: t.level,
     estimate_hours: t.estimate_hours === '' ? null : Number(t.estimate_hours), priority: t.priority,
     assignee_employee_id: t.assigneeId, due_date: t.dueDate || null,
+    ...(t.attachments?.length ? { attachments: t.attachments } : {}),
     project_id: t.projectId || null, project_name: t.projectName || null, project_confirmed: t.projectConfirmed,
     subtasks: t.subtasks.filter((s) => s.title.trim()).map((s) => ({ title: s.title.trim(), description: s.description?.trim() || '', assignee_employee_id: s.assigneeId || t.assigneeId, due_date: s.dueDate || null })),
   }));
@@ -78,6 +80,7 @@ export function TicketCard({ t, index, employees, projects, lockProject, allowNe
       </select>}
       priority={<select aria-label="Priority" className={inputCls} value={t.priority} onChange={(e) => onChange({ priority: e.target.value as EditableTicket['priority'] })}>{TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
       due={<input aria-label="Due date" className={inputCls} type="date" min={today} value={t.dueDate} onChange={(e) => onChange({ dueDate: e.target.value })} />}
+      media={<MediaAttachments compact value={t.attachments ?? []} onChange={(a) => onChange({ attachments: a })} />}
       belowGrid={newProject ? <input className={`${inputCls} mt-2 w-full`} placeholder="Name of the new Taskmandu project" value={t.projectName} onChange={(e) => onChange({ projectName: e.target.value, projectConfirmed: e.target.value.trim() !== '' })} /> : undefined}
       notices={<>
         {t.projectNeedsConfirmation && !t.projectConfirmed && !newProject && <p className="mt-2 text-xs text-amber-700">New project “{t.projectName}” requires confirmation before push.</p>}

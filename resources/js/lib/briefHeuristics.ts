@@ -25,6 +25,8 @@ export interface EditableTicket {
   projectNeedsConfirmation: boolean;
   projectConfirmed: boolean;
   subtasks: EditableSubtask[];
+  /** Images / files already uploaded to R2 (name, size, url). */
+  attachments?: { name: string; size: string; url: string }[];
   state: 'draft' | 'pushed' | 'failed';
   error?: string;
 }

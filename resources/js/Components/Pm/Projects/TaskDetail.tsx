@@ -5,6 +5,7 @@ import { keepTasksIfEmpty } from '../../../lib/normalizeProject';
 import type { Employee, NewSubTaskInput, NewTaskInput, Project, ProjectComment, ProjectTask, SubTask, TaskPriority, TaskStatus } from '../../../types/pm';
 import { TASK_PRIORITIES, TASK_STATUSES } from '../../../types/pm';
 import TaskForm, { type SubtaskRow } from '../TaskForm';
+import { MediaAttachments } from './MediaAttachments';
 import {
   Avatar,
   Badge,
@@ -255,6 +256,25 @@ export default function TaskDetail({
           </div>
         }
       />
+
+      <Section title={`Images & files (${(task.attachments ?? []).length})`}>
+        <MediaAttachments value={task.attachments ?? []} disabled={busy === 'media'} onChange={(next) => update({ attachments: next }, 'media')} />
+        {task.subTasks.length > 0 && (
+          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3">
+            {task.subTasks.map((x) => (
+              <div key={x._id}>
+                <div className="mb-1 truncate text-xs font-medium text-slate-600">Sub-task: {x.title}</div>
+                <MediaAttachments
+                  compact
+                  value={x.attachments ?? []}
+                  disabled={busy === `m-${x._id}`}
+                  onChange={(next) => run(`m-${x._id}`, () => pmApi.updateSubTask(project._id, task._id, x._id, { attachments: next }), "Couldn't update that sub-task's files.")}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
 
       <Section title={`Comments (${task.comments.length})`}>
         <CommentList comments={task.comments} />

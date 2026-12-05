@@ -59,7 +59,7 @@ export interface TodayData { flags:PmFlag[]; metrics:PmMetrics; workload:Workloa
 export interface DigestPreview { text:string; channels:{slack:boolean;email:boolean}; }
 export interface DraftTicket { title:string; description:string; level:'senior dev'|'intern'|string; estimate_hours:number; }
 export interface PushSubtask { title:string; description?:string; assignee_employee_id:string; due_date:string|null; }
-export interface PushTicket { title:string; description:string; level:string; estimate_hours:number|null; priority:TaskPriority; assignee_employee_id:string; due_date:string|null; project_id?:string|null; project_name?:string|null; project_confirmed?:boolean; subtasks?:PushSubtask[]; }
+export interface PushTicket { title:string; description:string; level:string; estimate_hours:number|null; priority:TaskPriority; assignee_employee_id:string; due_date:string|null; project_id?:string|null; project_name?:string|null; project_confirmed?:boolean; subtasks?:PushSubtask[]; attachments?:Attachment[]; }
 export interface PushResult { index:number; ok:boolean; error?:string; task_id?:string|null; card_id?:number; fields_fallback?:boolean; capacity_warning?:string|null; subtasks_created?:number; }
 export interface ExistingTitle { title:string; project_name:string|null; status:string; }
 export interface BriefContext { employees:Employee[]; titles:ExistingTitle[]; }
@@ -78,15 +78,16 @@ export const TASK_PRIORITIES:TaskPriority[]=['Low','Medium','High','Critical'];
 export const VARIABLE_TYPES:VariableType[]=['Environment','Server Creds','Database','Other'];
 export const MEMBER_ROLES:MemberRole[]=['owner','admin','member','viewer'];
 export interface ProjectComment { _id:string; text:string; authorId?:string; authorName?:string; authorRole?:string; createdAt:string; }
-export interface SubTask { _id:string; title:string; assignedToId:string[]; assignedByName:string; status:TaskStatus; completedAt:string|null; comments:ProjectComment[]; createdAt:string; }
-export interface ProjectTask { _id:string; title:string; description:string; assignedToId:string[]; assignedByName:string; priority:TaskPriority; dueDate:string; estimatedHours:number; status:TaskStatus; reviewStatus?:'NONE'|'PENDING'|'APPROVED'|'CHANGES_REQUESTED'; tags:string[]; comments:ProjectComment[]; subTasks:SubTask[]; createdAt:string; }
+export interface Attachment { name:string; size:string; url:string; }
+export interface SubTask { attachments?:Attachment[]; _id:string; title:string; assignedToId:string[]; assignedByName:string; status:TaskStatus; completedAt:string|null; comments:ProjectComment[]; createdAt:string; }
+export interface ProjectTask { attachments?:Attachment[]; _id:string; title:string; description:string; assignedToId:string[]; assignedByName:string; priority:TaskPriority; dueDate:string; estimatedHours:number; status:TaskStatus; reviewStatus?:'NONE'|'PENDING'|'APPROVED'|'CHANGES_REQUESTED'; tags:string[]; comments:ProjectComment[]; subTasks:SubTask[]; createdAt:string; }
 export interface ProjectDocument { _id:string; name:string; size:string; uploadedBy:string; uploadedAt:string|null; description?:string; filePath?:string; mimeType?:string; url:string|null; }
 export interface SharedVariable { _id:string; key:string; value:string; isSecret:boolean; type:VariableType; description:string; updatedBy:string; updatedAt:string|null; }
 export interface ProjectMember { _id:string; userId:string; role:MemberRole; name?:string; email?:string; joinedAt:string; }
 export interface Project { _id:string; name:string; description:string; status:ProjectStatus; manager:string; startDate:string|null; endDate:string|null; color:string; createdBy:string; documents:ProjectDocument[]; sharedVariables:SharedVariable[]; tasks:ProjectTask[]; members:ProjectMember[]; createdAt:string; updatedAt:string; }
 export interface ProjectInput { name:string; description?:string; status?:ProjectStatus; manager?:string; startDate?:string|null; endDate?:string|null; color?:string; }
-export interface NewTaskInput { title:string; description?:string; assignedToId?:string[]; assignedByName?:string; priority?:TaskPriority; dueDate:string; estimatedHours?:number; status?:TaskStatus; tags?:string[]; }
-export interface NewSubTaskInput { title:string; assignedToId?:string[]; assignedByName?:string; status?:TaskStatus; completedAt?:string|null; }
+export interface NewTaskInput { title:string; description?:string; assignedToId?:string[]; assignedByName?:string; priority?:TaskPriority; dueDate:string; estimatedHours?:number; status?:TaskStatus; tags?:string[]; attachments?:Attachment[]; }
+export interface NewSubTaskInput { title:string; assignedToId?:string[]; assignedByName?:string; status?:TaskStatus; completedAt?:string|null; attachments?:Attachment[]; }
 export interface VariableInput { key:string; value?:string; isSecret?:boolean; type?:VariableType; description?:string; }
 export interface PullRequest { number:number; title:string; author:string|null; branch:string; base:string; draft:boolean; mergeable_state:string|null; checks_state:'success'|'failure'|'pending'|'unknown'; review_comments:number; updated_at:string; url:string; }
 /** A follow-up. Stored in the minutes' action_items column. `done` is ticked in the detail view; `from` names the meeting it was carried over from. */

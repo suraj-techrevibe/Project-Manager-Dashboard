@@ -60,4 +60,18 @@ return [
     'frontend_url' => env('TASKMANDU_FRONTEND_URL'),
 ],
 
+// Cloudflare R2 (S3-compatible). Media attached to tasks/sub-tasks is stored here;
+// Taskmandu only keeps the {name, size, url} pointer.
+'r2' => [
+    'account_id' => env('R2_ACCOUNT_ID'),
+    'access_key_id' => env('R2_ACCESS_KEY_ID'),
+    'secret_access_key' => env('R2_SECRET_ACCESS_KEY'),
+    'bucket' => env('R2_BUCKET'),
+    // Public base URL of the bucket: the r2.dev URL or your custom domain, no trailing slash.
+    'public_url' => env('R2_PUBLIC_URL'),
+    // Override only for tests / non-default endpoints.
+    'endpoint' => env('R2_ENDPOINT'),
+    'max_mb' => (int) env('R2_MAX_MB', 10),
+],
+
 ];

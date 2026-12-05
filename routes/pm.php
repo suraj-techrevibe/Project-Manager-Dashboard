@@ -70,6 +70,8 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::post('weekly-plans/{plan}/retry-failed', [PmWeeklyPlanController::class, 'retryFailed'])->name('weekly-plans.retry-failed');
     Route::post('weekly-plans/{plan}/recover-release', [PmWeeklyPlanController::class, 'recoverInterruptedRelease'])->name('weekly-plans.recover-release');
     Route::delete('weekly-plans/{plan}', [PmWeeklyPlanController::class, 'destroy'])->name('weekly-plans.destroy');
+    Route::get('media/status', [\App\Http\Controllers\PmMediaController::class, 'status'])->name('media.status');
+    Route::post('media', [\App\Http\Controllers\PmMediaController::class, 'store'])->middleware('throttle:60,1')->name('media.store');
     Route::get('recent-pushes', [PmController::class, 'recentPushes'])->name('recent-pushes');
     Route::post('ask', [PmController::class, 'ask'])->name('ask');
     Route::get('assistant/status', [PmAssistantController::class, 'status'])->name('assistant.status');

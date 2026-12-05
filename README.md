@@ -281,3 +281,17 @@ since-yesterday counts, who has no tasks, who is over capacity, and how many don
 - `php artisan pm:digest --dry` prints it without sending; `--no-sync` skips the sync.
 - One channel failing does not stop the other; the command exits non-zero and says which one failed.
 - Tests: `php artisan test` (the test database is now in-memory SQLite, see `phpunit.xml`).
+
+
+## Media (images, video, PDF) on tasks and sub-tasks — Cloudflare R2
+
+Files are uploaded from the dashboard to a Cloudflare R2 bucket (`POST /pm/api/media`); the task / sub-task then
+stores only the `{ name, size, url }` pointer, which is sent to Taskmandu in `attachments`, so Taskmandu shows the same files.
+
+1. Cloudflare dashboard → R2 → create a bucket.
+2. Bucket → Settings → Public access: enable the `r2.dev` URL or connect a custom domain (this is `R2_PUBLIC_URL`).
+3. R2 → Manage API tokens → create a token with *Object Read & Write* on that bucket.
+4. `.env`: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL`, optional `R2_MAX_MB` (default 10).
+5. `php artisan config:clear`. No composer package needed.
+
+Removing a file from a task detaches it; the object stays in the bucket.

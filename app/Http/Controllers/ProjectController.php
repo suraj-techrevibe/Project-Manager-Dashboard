@@ -438,6 +438,10 @@ class ProjectController extends Controller
             'status' => ['nullable', Rule::in(self::TASK_STATUSES)],
             'tags' => 'nullable|array|max:20',
             'tags.*' => 'string|max:50',
+            'attachments' => 'nullable|array|max:50',
+            'attachments.*.name' => 'required|string|max:200',
+            'attachments.*.size' => 'nullable|string|max:50',
+            'attachments.*.url' => 'required|url|max:1000',
         ];
     }
 
@@ -450,6 +454,10 @@ class ProjectController extends Controller
             'assignedByName' => 'nullable|string|max:100',
             'status' => ['nullable', Rule::in(self::TASK_STATUSES)],
             'completedAt' => 'nullable|date',
+            'attachments' => 'nullable|array|max:50',
+            'attachments.*.name' => 'required|string|max:200',
+            'attachments.*.size' => 'nullable|string|max:50',
+            'attachments.*.url' => 'required|url|max:1000',
         ];
     }
 
