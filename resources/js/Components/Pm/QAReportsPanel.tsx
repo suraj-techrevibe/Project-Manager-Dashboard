@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Linkify from './Linkify';
 import axios from 'axios';
 import { errorMessage, STAGES, stageClass, type QAItem, type Stage } from './QA/types';
 
@@ -108,8 +109,8 @@ export default function QAReportsPanel() {
     <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{r.code ? <span className="mr-2 font-mono text-sm text-slate-600">{r.code}</span> : null}{r.title}</h3><span className={'rounded-full px-2 py-1 text-xs font-semibold ' + stageClass[r.stage]}>{r.stage}</span></div>
     <p className="mt-1 text-xs text-slate-500">{[r.source, r.site, r.assignee].filter(Boolean).join(' · ') || 'No site or assignee'}</p>
     <p className="mt-2 break-all text-sm"><strong>Page URL:</strong> {fmt(r.url)}</p>
-    {r.fail_note && <p className="mt-2 whitespace-pre-wrap text-sm"><strong>Failure note:</strong> {r.fail_note}</p>}
-    {r.remarks && <p className="mt-2 whitespace-pre-wrap text-sm"><strong>Remarks:</strong> {r.remarks}</p>}
+    {r.fail_note && <p className="mt-2 whitespace-pre-wrap text-sm"><strong>Failure note:</strong> <Linkify>{r.fail_note}</Linkify></p>}
+    {r.remarks && <p className="mt-2 whitespace-pre-wrap text-sm"><strong>Remarks:</strong> <Linkify>{r.remarks}</Linkify></p>}
     {r.checks.length > 0 && <ul className="mt-2 grid gap-0.5 text-sm sm:grid-cols-2">{r.checks.map((k, i) => <li key={i} className={k.is_done ? 'text-emerald-700' : 'text-slate-500'}>{k.is_done ? '☑ Done' : '☐ Not checked'}: {k.label}</li>)}</ul>}
     {r.screenshots.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{r.screenshots.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer"><img src={u} alt="Screenshot" className="h-20 rounded border object-cover"/></a>)}</div>}
   </div>;

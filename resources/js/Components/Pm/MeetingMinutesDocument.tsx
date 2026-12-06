@@ -1,4 +1,5 @@
 import type { ActionItem, MeetingWorkItem, MinutesTopic } from '../../types/pm';
+import Linkify from './Linkify';
 import { shortDate, topicsFor, workItemHasContent, workItemTitle } from '../../lib/minutesFormat';
 
 export interface MeetingMinutesDocumentData {
@@ -71,8 +72,8 @@ export default function MeetingMinutesDocument({ meeting, followUps, onToggleFol
             {discussion.map((topic, index) => (
               <li key={index}>
                 <div className="font-medium text-slate-800">{topic.title}</div>
-                {topic.notes.trim() && <p className="mt-1 whitespace-pre-wrap">{topic.notes}</p>}
-                {topic.decision.trim() && <p className="mt-1 whitespace-pre-wrap"><span className="font-medium text-slate-800">Decision:</span> {topic.decision}</p>}
+                {topic.notes.trim() && <p className="mt-1 whitespace-pre-wrap"><Linkify>{topic.notes}</Linkify></p>}
+                {topic.decision.trim() && <p className="mt-1 whitespace-pre-wrap"><span className="font-medium text-slate-800">Decision:</span> <Linkify>{topic.decision}</Linkify></p>}
               </li>
             ))}
           </ol>

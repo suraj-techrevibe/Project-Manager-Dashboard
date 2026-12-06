@@ -1,4 +1,5 @@
 import { TaskComposerModal } from './TaskComposer';
+import Linkify from './Linkify';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import type { PmPage } from '@/lib/pmNav';
@@ -360,7 +361,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                   {(() => { const more = rest(i); const open = expanded.has(i.id); const long = i.title.length > 90 || more.length > 0;
                     return <>
                       <h3 className={`break-words font-semibold [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'} ${i.status === 'Done' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{i.title}</h3>
-                      {more && <p className={`mt-1 whitespace-pre-wrap break-words text-sm text-slate-600 [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'}`}>{more}</p>}
+                      {more && <p className={`mt-1 whitespace-pre-wrap break-words text-sm text-slate-600 [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'}`}><Linkify>{more}</Linkify></p>}
                       {long && <button type="button" onClick={() => toggleOpen(i.id)} className="mt-1 text-xs font-semibold text-indigo-700">{open ? 'Show less' : 'Show more'}</button>}
                     </>; })()}
                   <p className="mt-2 text-xs text-slate-500">{[i.business, i.project_name, due ? `Due ${due}` : null, fu ? `Follow up ${fu}` : null, i.last_followed_up_at ? `Last followed up ${day(i.last_followed_up_at)}` : null, i.priority !== 'Medium' ? `${i.priority} priority` : null].filter(Boolean).join(' · ') || 'No dates or details yet'}</p>

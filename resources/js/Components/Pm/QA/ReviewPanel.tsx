@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Linkify from '../Linkify';
 import axios from 'axios';
 import { button, dateTime, errorMessage, heading, input, itemUrl, primary, stageClass, type Live, type Project, type QAItem, type Site, type Stage, type TComment } from './types';
 import { Combo, splitNames } from './Combo';
@@ -125,7 +126,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
 
   const thread = (comments: TComment[], key: string) => <div className="mb-1 space-y-1 rounded-lg bg-slate-50 p-2">
     {comments.length === 0 && <p className="text-xs text-slate-500">No comments yet.</p>}
-    {comments.map((c, i) => <p key={c.id || i} className="text-xs text-slate-700"><span className="font-medium">{c.author ?? 'Someone'}</span> <span className="text-slate-400">{c.at ? dateTime(c.at) : ''}</span><br/><span className="whitespace-pre-wrap break-words">{c.text}</span></p>)}
+    {comments.map((c, i) => <p key={c.id || i} className="text-xs text-slate-700"><span className="font-medium">{c.author ?? 'Someone'}</span> <span className="text-slate-400">{c.at ? dateTime(c.at) : ''}</span><br/><span className="whitespace-pre-wrap break-words"><Linkify>{c.text}</Linkify></span></p>)}
     <div className="flex gap-2"><input className={input} placeholder="Add a comment (posts to Taskmandu)" value={drafts[key] ?? ''} onChange={e => setDrafts(d => ({ ...d, [key]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') void addComment(key === 'task' ? null : key); }}/><button className={button} disabled={busy || !(drafts[key] ?? '').trim()} onClick={() => void addComment(key === 'task' ? null : key)}>Post</button></div>
   </div>;
 
@@ -164,10 +165,10 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     </div>}
 
     {item.details.length > 0 && <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-      {item.details.map(d => <div key={d.label} className="min-w-0"><dt className="inline text-slate-500">{d.label}: </dt><dd className="inline break-words text-slate-800">{d.value}</dd></div>)}
+      {item.details.map(d => <div key={d.label} className="min-w-0"><dt className="inline text-slate-500">{d.label}: </dt><dd className="inline break-words text-slate-800"><Linkify>{d.value}</Linkify></dd></div>)}
     </dl>}
 
-    {item.stage === 'Failed' && item.fail_note && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><div className="text-xs font-semibold uppercase tracking-wide">Failed</div><p className="mt-1 whitespace-pre-wrap break-words">{item.fail_note}</p></div>}
+    {item.stage === 'Failed' && item.fail_note && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><div className="text-xs font-semibold uppercase tracking-wide">Failed</div><p className="mt-1 whitespace-pre-wrap break-words"><Linkify>{item.fail_note}</Linkify></p></div>}
 
     <div className="mt-4">
       <div className="flex items-center justify-between"><h4 className={heading}>Checklist</h4><span className="text-xs text-slate-500">{done}/{item.checks.length} checked</span></div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Linkify from '../Linkify';
 import { setUrlParams, useUrlParam } from '../../../lib/urlState';
 import { pmApi } from '../../../lib/pmApi';
 import { keepTasksIfEmpty } from '../../../lib/normalizeProject';
@@ -316,7 +317,7 @@ function CommentList({ comments }: { comments: ProjectComment[] }) {
               <span className="font-medium text-slate-700">{c.authorName || 'Unknown'}</span>
               {c.authorRole && ` · ${c.authorRole}`} · {formatTimestamp(c.createdAt)}
             </div>
-            <p className="whitespace-pre-wrap text-sm text-slate-700">{c.text.replace(/!\[[^\]]*\]\(https?:[^)\s]+\)/g, '')}</p>
+            <p className="whitespace-pre-wrap text-sm text-slate-700"><Linkify>{c.text.replace(/!\[[^\]]*\]\(https?:[^)\s]+\)/g, '')}</Linkify></p>
             <MediaPreview text={c.text} />
           </div>
         </div>

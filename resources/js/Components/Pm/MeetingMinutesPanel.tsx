@@ -1,4 +1,5 @@
 import { TaskComposerModal } from './TaskComposer';
+import Linkify from './Linkify';
 import { useEffect, useMemo, useState } from 'react';
 import PersonSelect from './ui/PersonSelect';
 import { pmApi } from '../../lib/pmApi';
@@ -402,7 +403,7 @@ function MinutesDetail({
       {topics.map((t, i) => (
         <div key={i}>
           <div className="text-sm font-medium text-slate-800">{i + 1}. {t.title}</div>
-          {t.notes && <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">{t.notes}</p>}
+          {t.notes && <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700"><Linkify>{t.notes}</Linkify></p>}
           {t.decision && <p className="mt-1 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-950"><span className="font-semibold">Decision:</span> {t.decision}</p>}
         </div>
       ))}
@@ -414,7 +415,7 @@ function MinutesDetail({
             <div key={i} className="rounded-lg border border-slate-200 p-3">
               <div className="font-medium text-slate-800">{i + 1}. {w.requirement || 'Untitled work item'}</div>
               <div className="mt-1 text-xs text-slate-500">{w.owner || 'Unassigned'} · {w.project || 'No project'}{w.due_date ? ' · Due ' + shortDate(w.due_date) : ''}</div>
-              {w.discussion && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{w.discussion}</p>}
+              {w.discussion && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700"><Linkify>{w.discussion}</Linkify></p>}
               {w.action_items?.length > 0 && <ul className="mt-2 list-inside list-disc text-sm text-slate-700">{w.action_items.map((a, ai) => <li key={ai}>{a.task}{a.due_date ? ' — due ' + shortDate(a.due_date) : ''}</li>)}</ul>}
             </div>
           ))}

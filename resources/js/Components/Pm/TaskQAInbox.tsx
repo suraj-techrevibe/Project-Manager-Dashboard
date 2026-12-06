@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Linkify from './Linkify';
 import axios from 'axios';
 import { SortSelect, compareDates } from './ui/kit';
 
@@ -285,7 +286,7 @@ export default function TaskQAInbox() {
                           <span>Queued: {dateText(r.triggered_at)}</span>
                           {r.tested_at && <span>Last tested: {dateText(r.tested_at)}{r.tester_name ? ' by ' + r.tester_name : ''}</span>}
                         </div>
-                        {r.task_description && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{r.task_description}</p>}
+                        {r.task_description && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600"><Linkify>{r.task_description}</Linkify></p>}
                         <div className="mt-3 flex flex-wrap items-center gap-3">
                           {r.taskmandu_url ? <a className="text-sm font-medium text-indigo-700 hover:underline" href={r.taskmandu_url} target="_blank" rel="noreferrer">Open in Taskmandu ↗</a> : <span className="text-xs text-slate-400">Taskmandu link unavailable</span>}
                           {r.last_severity && <span className="text-xs text-slate-500">Last severity: {r.last_severity}</span>}
@@ -350,7 +351,7 @@ export default function TaskQAInbox() {
                               <li key={event.id} className="border-l-2 border-slate-300 pl-3 text-sm">
                                 <div className="flex flex-wrap justify-between gap-2"><strong>{event.result}</strong><span className="text-xs text-slate-500">{dateText(event.created_at)}</span></div>
                                 <p className="text-xs text-slate-500">{event.tester_name || 'Automatic system'} · Cycle {event.cycle}{event.severity ? ' · ' + event.severity : ''}</p>
-                                {event.notes && <p className="mt-1 whitespace-pre-wrap text-slate-700">{event.notes}</p>}
+                                {event.notes && <p className="mt-1 whitespace-pre-wrap text-slate-700"><Linkify>{event.notes}</Linkify></p>}
                                 {event.evidence_url && <a className="mt-1 inline-block text-xs text-indigo-700 hover:underline" href={event.evidence_url} target="_blank" rel="noreferrer">Open evidence ↗</a>}
                               </li>
                             ))}
@@ -397,7 +398,7 @@ export default function TaskQAInbox() {
               {filtered.filter((r) => r.qa_status === 'Failed').map((r) => (
                 <div key={r.id} className="mb-3 rounded-lg border border-rose-200 p-3">
                   <div className="font-medium">{r.task_title} · {r.last_severity || 'Medium'}</div>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{r.last_notes || 'No failure notes recorded.'}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700"><Linkify>{r.last_notes || 'No failure notes recorded.'}</Linkify></p>
                   {r.last_evidence_url && <a href={r.last_evidence_url} className="text-sm text-indigo-700">{r.last_evidence_url}</a>}
                   {r.taskmandu_url && <p className="mt-1 text-xs text-slate-500">Taskmandu: {r.taskmandu_url}</p>}
                 </div>
