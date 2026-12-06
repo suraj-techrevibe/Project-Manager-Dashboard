@@ -15,6 +15,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Throwable;
 
+/**
+ * Legacy assignment-release API. The active weekly planning source is PmPlanWorkspace via
+ * PmPlanManagerController; this controller remains available for backward compatibility and
+ * historical release records. Do not add new Plan Manager UI flows here.
+ */
 class PmWeeklyPlanController extends Controller
 {
     public function index(): JsonResponse

@@ -1,4 +1,3 @@
-import type { WeeklyPlanTicketInput } from '../types/pm';
 import type { BudgetData, BudgetInput, CostRate, CostSettings, ProjectBudget } from './pmBudget';
 import type { InvAction, InvAssignInput, InvByDeveloper, InvCoverage, InvFilters, InvFindingsInput, InvListResponse, InvOptions, InvestigationFull } from '../types/pmInvestigation';
 import axios from 'axios';
@@ -55,8 +54,6 @@ import type {
   ClassifyResult,
   CategoryReview,
   TaskCategory,
-  WeeklyPlan,
-  WeeklyPlanInput,
 } from '../types/pm';
 import { normalizeProject } from './normalizeProject';
 
@@ -157,18 +154,7 @@ export const pmApi = {
   savePlanManager: (revision: number, doc: import('./pmPlan').Doc) => api.put<import('./pmPlan').PlanResponse>('/plan-manager', { revision, doc }),
   sendPlanManager: (task_ids: number[], update: boolean) =>
     api.post<import('./pmPlan').PlanResponse & { results: { task_id: number; ok: boolean; error: string | null; action?: string | null }[] }>('/plan-manager/send', { task_ids, update }, { timeout: 240_000 }),
-  weeklyPlans: () => api.get<{ plans: WeeklyPlan[] }>('/weekly-plans'),
-  weeklyPlanUnfinished: (id: number) => api.get<{ tickets: Omit<WeeklyPlanTicketInput, 'uid' | 'due_date' | 'release_now'>[]; week_start: string }>(`/weekly-plans/${id}/unfinished`),
-  weeklyPlan: (id: number) => api.get<{ plan: WeeklyPlan }>(`/weekly-plans/${id}`),
-  createWeeklyPlan: (data: WeeklyPlanInput) => api.post<{ plan: WeeklyPlan }>('/weekly-plans', data),
-  updateWeeklyPlan: (id: number, data: WeeklyPlanInput) => api.patch<{ plan: WeeklyPlan }>(`/weekly-plans/${id}`, data),
-  submitWeeklyPlan: (id: number) => api.post<{ plan: WeeklyPlan }>(`/weekly-plans/${id}/submit`),
-  requestWeeklyPlanChanges: (id: number, approval_notes: string) => api.post<{ plan: WeeklyPlan }>(`/weekly-plans/${id}/request-changes`, { approval_notes }),
-  approveReleaseWeeklyPlan: (id: number, approval_notes?: string) => api.post<{ plan: WeeklyPlan; release: { released: number; queued: number; failed: number } }>(`/weekly-plans/${id}/approve-release`, { approval_notes }, { timeout: 240_000 }),
-  releaseQueuedWeeklyPlan: (id: number) => api.post<{ plan: WeeklyPlan; release: { released: number; queued: number; failed: number } }>(`/weekly-plans/${id}/release-queued`, undefined, { timeout: 240_000 }),
-  retryFailedWeeklyPlan: (id: number) => api.post<{ plan: WeeklyPlan; release: { released: number; queued: number; failed: number } }>(`/weekly-plans/${id}/retry-failed`, undefined, { timeout: 240_000 }),
-  recoverWeeklyPlanRelease: (id: number) => api.post<{ plan: WeeklyPlan }>(`/weekly-plans/${id}/recover-release`),
-  deleteWeeklyPlan: (id: number) => api.delete<{ deleted: boolean }>(`/weekly-plans/${id}`),
+  // The legacy /weekly-plans API is intentionally not exposed to the active frontend.
 
   projectHealth: () => api.get<{ health: any[] }>('/automation/health'),
 
