@@ -44,7 +44,7 @@ return [
         // The Taskmandu status a task gets when QA passes it.
         'pass_status' => env('PM_QA_PASS_STATUS', 'Completed'),
         // The Taskmandu status a failed task goes back to. Taskmandu accepts only Assigned or In Progress here.
-        'fail_status' => env('PM_QA_FAIL_STATUS', 'In Progress'),
+        'fail_status' => env('PM_QA_FAIL_STATUS', 'Assigned'),
     ],
     'mail' => [
         'reply_to' => env('PM_REPLY_TO'),

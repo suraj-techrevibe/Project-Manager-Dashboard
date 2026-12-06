@@ -91,7 +91,7 @@ class QaTaskmanduService
      */
     public function applyVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): void
     {
-        $returnTo = (string) config('pm.qa.fail_status', 'In Progress');
+        $returnTo = (string) config('pm.qa.fail_status', 'Assigned');
         try {
             $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : 'Pending');
 
