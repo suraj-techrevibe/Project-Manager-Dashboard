@@ -27,6 +27,15 @@ class PmPlanManagerTest extends TestCase
         return [...PmWorkspaceDefaults::doc(), ...$over];
     }
 
+    public function test_the_legacy_weekly_plan_page_redirects_to_the_single_plan_manager(): void
+    {
+        $this->get('/pm/weekly-plan')->assertRedirect('/pm/plan-manager');
+        $this->getJson('/pm/api/weekly-plans')
+            ->assertOk()
+            ->assertHeader('Deprecation', 'true')
+            ->assertHeader('Link', '</pm/plan-manager>; rel="successor-version"');
+    }
+
     public function test_a_new_workspace_is_empty(): void
     {
         $this->getJson('/pm/api/plan-manager')->assertOk()->assertJsonPath('revision', 1)->assertJsonPath('doc.tasks', [])->assertJsonPath('doc.margin', 10);
