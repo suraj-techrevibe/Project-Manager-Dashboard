@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 import type { Project, ProjectStatus, TaskFocus } from '../../types/pm';
 import TasksPage from './TasksPage';
@@ -252,7 +253,7 @@ export default function ProjectsPanel({
                         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.color || 'bg-slate-300'}`} />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium text-slate-900">{p.name}</span>
-                          {p.description && <span className="block truncate text-xs text-slate-500">{p.description}</span>}
+                          {p.description && <span className="block truncate text-xs text-slate-500"><Linkify>{p.description}</Linkify></span>}
                         </span>
                       </span>
                       <span className="justify-self-end md:justify-self-start"><Badge className={projectStatusColors[p.status]}>{p.status}</Badge></span>

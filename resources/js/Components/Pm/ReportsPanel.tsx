@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 import { reportText } from '../../lib/Reporttext';
 import MeetingMinutesDocument from './MeetingMinutesDocument';
@@ -475,13 +476,13 @@ function PackReportView({ report }: { report: Report }) {
                 </div>
                 <span className={r.handed_over_at ? 'text-xs font-medium text-emerald-700' : 'text-xs text-amber-700'}>{r.handed_over_at ? 'Handed over' : 'Not handed over'}</span>
               </div>
-              {r.summary && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600">{r.summary}</p>}
+              {r.summary && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600"><Linkify>{r.summary}</Linkify></p>}
               {r.areas_tested && <p className="mt-2 text-xs text-slate-600"><strong>Areas tested:</strong> {r.areas_tested}</p>}
               {r.environment && <p className="mt-1 text-xs text-slate-600"><strong>Environment:</strong> {r.environment}</p>}
-              {r.fix_first && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600"><strong>Fix first:</strong> {r.fix_first}</p>}
-              {(r.findings || []).map((f:any,i:number)=><div key={f.id ?? i} className="mt-3 border-t border-slate-100 pt-2 text-xs"><div className="font-semibold text-slate-800">QA-{String(i+1).padStart(2,'0')} · {f.title} <span className="font-normal text-slate-500">· {f.severity} · {f.status}</span></div>{f.page_url && <div className="mt-1 break-all text-slate-500">{f.page_url}</div>}{f.description && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Actual:</strong> {f.description}</p>}{f.expected_behaviour && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Expected:</strong> {f.expected_behaviour}</p>}{f.developer_notes && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Developer notes:</strong> {f.developer_notes}</p>}{f.assignee && <p className="mt-1 text-slate-500">Assigned: {f.assignee}</p>}{f.evidence_url && <a className="mt-1 inline-block break-all text-indigo-700 underline" href={f.evidence_url} target="_blank" rel="noreferrer">Open evidence</a>}</div>)}
+              {r.fix_first && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600"><strong>Fix first:</strong> <Linkify>{r.fix_first}</Linkify></p>}
+              {(r.findings || []).map((f:any,i:number)=><div key={f.id ?? i} className="mt-3 border-t border-slate-100 pt-2 text-xs"><div className="font-semibold text-slate-800">QA-{String(i+1).padStart(2,'0')} · {f.title} <span className="font-normal text-slate-500">· {f.severity} · {f.status}</span></div>{f.page_url && <div className="mt-1 break-all text-slate-500">{f.page_url}</div>}{f.description && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Actual:</strong> <Linkify>{f.description}</Linkify></p>}{f.expected_behaviour && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Expected:</strong> <Linkify>{f.expected_behaviour}</Linkify></p>}{f.developer_notes && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Developer notes:</strong> <Linkify>{f.developer_notes}</Linkify></p>}{f.assignee && <p className="mt-1 text-slate-500">Assigned: {f.assignee}</p>}{f.evidence_url && <a className="mt-1 inline-block break-all text-indigo-700 underline" href={f.evidence_url} target="_blank" rel="noreferrer">Open evidence</a>}</div>)}
               {r.checklist?.length > 0 && <div className="mt-3 border-t border-slate-100 pt-2 text-xs"><strong>Checklist</strong>{r.checklist.map((item:any,i:number)=><div key={i} className="mt-1 flex justify-between gap-3"><span>{item.label}</span><span>{item.result}</span></div>)}</div>}
-              {r.open_questions && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600"><strong>Open questions:</strong> {r.open_questions}</p>}
+              {r.open_questions && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600"><strong>Open questions:</strong> <Linkify>{r.open_questions}</Linkify></p>}
             </div>)}
           </div> : <p className="text-sm text-slate-400">No QA reports in this period.</p>}
         </section>
@@ -585,7 +586,7 @@ function ReportBody({ report, onCopy, onDelete, copied }: { report: Report; onCo
       ) : (
         <>
           <div className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-700">This report was made in the old format. Generate it again for this date to get the new layout.</div>
-          <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700">{report.body}</pre>
+          <pre className="whitespace-pre-wrap font-sans text-sm text-slate-700"><Linkify>{report.body}</Linkify></pre>
         </>
       )}
     </div>
@@ -782,13 +783,13 @@ export default function ReportsPanel() {
                 <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="text-sm font-semibold text-slate-800">{r.business} · {r.report_code}</div><div className="mt-0.5 text-xs text-slate-500">{r.report_date} · {r.site_app || 'Website / app'} · {r.finding_count} findings</div><div className="mt-1 flex flex-wrap gap-2 text-xs"><span className="text-red-700">{r.severity_counts.critical} Critical</span><span className="text-orange-700">{r.severity_counts.high} High</span><span className="text-amber-700">{r.severity_counts.medium} Medium</span><span className="text-slate-500">{r.severity_counts.low} Low</span></div></div>
                 <span className={r.handed_over_at ? 'text-xs font-medium text-emerald-700' : 'text-xs text-amber-700'}>{r.handed_over_at ? 'Handed over' : 'Not handed over'}</span></div>
                 <details className="mt-2 rounded-lg border border-slate-100 px-3 py-2"><summary className="cursor-pointer text-xs font-medium text-indigo-700">View report details · {r.findings?.length || 0} findings</summary>
-                  {r.summary && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600">{r.summary}</p>}
+                  {r.summary && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600"><Linkify>{r.summary}</Linkify></p>}
                   {r.areas_tested && <p className="mt-2 text-xs text-slate-600"><strong>Areas tested:</strong> {r.areas_tested}</p>}
                   {r.environment && <p className="mt-1 text-xs text-slate-600"><strong>Environment:</strong> {r.environment}</p>}
-                  {r.fix_first && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600"><strong>Fix first:</strong> {r.fix_first}</p>}
-                  {r.findings?.map((f:any,i:number)=><div key={f.id ?? i} className="mt-3 border-t border-slate-100 pt-2 text-xs"><div className="font-semibold text-slate-800">QA-{String(i+1).padStart(2,'0')} · {f.title} <span className="font-normal text-slate-500">· {f.severity} · {f.status}</span></div>{f.page_url && <div className="mt-1 break-all text-slate-500">{f.page_url}</div>}{f.description && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Actual:</strong> {f.description}</p>}{f.expected_behaviour && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Expected:</strong> {f.expected_behaviour}</p>}{f.developer_notes && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Developer notes:</strong> {f.developer_notes}</p>}{f.assignee && <p className="mt-1 text-slate-500">Assigned: {f.assignee}</p>}{f.evidence_url && <a className="mt-1 inline-block break-all text-indigo-700 underline" href={f.evidence_url} target="_blank" rel="noreferrer">Open evidence</a>}</div>)}
+                  {r.fix_first && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600"><strong>Fix first:</strong> <Linkify>{r.fix_first}</Linkify></p>}
+                  {r.findings?.map((f:any,i:number)=><div key={f.id ?? i} className="mt-3 border-t border-slate-100 pt-2 text-xs"><div className="font-semibold text-slate-800">QA-{String(i+1).padStart(2,'0')} · {f.title} <span className="font-normal text-slate-500">· {f.severity} · {f.status}</span></div>{f.page_url && <div className="mt-1 break-all text-slate-500">{f.page_url}</div>}{f.description && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Actual:</strong> <Linkify>{f.description}</Linkify></p>}{f.expected_behaviour && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Expected:</strong> <Linkify>{f.expected_behaviour}</Linkify></p>}{f.developer_notes && <p className="mt-1 whitespace-pre-wrap text-slate-600"><strong>Developer notes:</strong> <Linkify>{f.developer_notes}</Linkify></p>}{f.assignee && <p className="mt-1 text-slate-500">Assigned: {f.assignee}</p>}{f.evidence_url && <a className="mt-1 inline-block break-all text-indigo-700 underline" href={f.evidence_url} target="_blank" rel="noreferrer">Open evidence</a>}</div>)}
                   {r.checklist?.length > 0 && <div className="mt-3 border-t border-slate-100 pt-2 text-xs"><strong>Checklist</strong>{r.checklist.map((item:any,i:number)=><div key={i} className="mt-1 flex justify-between gap-3"><span>{item.label}</span><span>{item.result}</span></div>)}</div>}
-                  {r.open_questions && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600"><strong>Open questions:</strong> {r.open_questions}</p>}
+                  {r.open_questions && <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600"><strong>Open questions:</strong> <Linkify>{r.open_questions}</Linkify></p>}
                 </details>
               </div>)}
             </div> : <EmptyState title="No QA reports in this period">Saved QA reports will appear here when their report date falls inside the selected range.</EmptyState>}

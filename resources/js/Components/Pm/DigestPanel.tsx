@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 import type { DigestPreview } from '../../types/pm';
 
@@ -83,7 +84,7 @@ export default function DigestPanel({ onClose }: { onClose: () => void }) {
 
       {data && (
         <>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-slate-50 p-2.5 text-xs text-slate-700">{data.text}</pre>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-slate-50 p-2.5 text-xs text-slate-700"><Linkify>{data.text}</Linkify></pre>
 
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button onClick={copy} className="rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50">

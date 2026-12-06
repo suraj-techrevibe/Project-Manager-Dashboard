@@ -387,7 +387,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
               {histId === i.id && <ul className="mt-3 space-y-1 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                 <li>Written {day(i.created_at)}</li>
                 {events.map((e) => <li key={e.id}>{day(e.created_at)} · {e.type === 'sent' ? e.body : `Followed up${e.body ? `: ${e.body}` : ''}${e.follow_up_date ? ` (next ${day(e.follow_up_date)})` : ''}`}</li>)}
-                {i.original_text && i.original_text.trim() !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1 [overflow-wrap:anywhere]">Original text: {i.original_text}</li>}
+                {i.original_text && i.original_text.trim() !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1 [overflow-wrap:anywhere]">Original text: <Linkify>{i.original_text}</Linkify></li>}
               </ul>}
               {taskFor === i.id && (() => {
                 const match = projects.find((p) => p.name.toLowerCase() === (i.project_name ?? '').toLowerCase());

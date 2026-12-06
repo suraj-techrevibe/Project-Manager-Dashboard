@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Linkify from '../Linkify';
 import { setUrlParams, useUrlParam } from '../../../lib/urlState';
 import { pmApi } from '../../../lib/pmApi';
 import { keepTasksIfEmpty } from '../../../lib/normalizeProject';
@@ -226,7 +227,7 @@ function DetailsTab({ project }: { project: Project }) {
     <div className="flex flex-col gap-4">
       <div className="rounded-xl border border-slate-200 bg-white p-4">
         <h4 className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Description</h4>
-        <p className="whitespace-pre-wrap text-sm text-slate-700">{project.description || <span className="text-slate-400">No description.</span>}</p>
+        <p className="whitespace-pre-wrap text-sm text-slate-700"><Linkify>{project.description || <span className="text-slate-400">No description.</span>}</Linkify></p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

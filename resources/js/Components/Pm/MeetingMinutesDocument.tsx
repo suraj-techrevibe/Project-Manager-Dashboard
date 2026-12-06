@@ -53,7 +53,7 @@ export default function MeetingMinutesDocument({ meeting, followUps, onToggleFol
 
       <section>
         <h4 className={sectionTitle}>Attendees</h4>
-        <p className="mt-1 whitespace-pre-wrap">{attendees.length ? attendees.join(', ') : 'None recorded'}</p>
+        <p className="mt-1 whitespace-pre-wrap"><Linkify>{attendees.length ? attendees.join(', ') : 'None recorded'}</Linkify></p>
       </section>
 
       <section>
@@ -111,7 +111,7 @@ export default function MeetingMinutesDocument({ meeting, followUps, onToggleFol
                 <div className="font-medium text-slate-900">{index + 1}. {workItemTitle(work)}</div>
                 <div className="mt-1 text-xs text-slate-500">Owner: {work.owner.trim() || 'Unassigned'} · Project: {work.project.trim() || 'Not set'}</div>
                 {work.requirement.trim() && work.requirement.trim() !== workItemTitle(work) && <p className="mt-2"><span className="font-medium">Requirement:</span> {work.requirement}</p>}
-                {work.discussion.trim() && <p className="mt-2 whitespace-pre-wrap"><span className="font-medium">Discussion:</span> {work.discussion}</p>}
+                {work.discussion.trim() && <p className="mt-2 whitespace-pre-wrap"><span className="font-medium">Discussion:</span> <Linkify>{work.discussion}</Linkify></p>}
                 {work.action_items.some((action) => action.task.trim()) && (
                   <div className="mt-2">
                     <div className="text-xs font-medium text-slate-600">Subtasks</div>

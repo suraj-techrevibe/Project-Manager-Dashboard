@@ -1,4 +1,5 @@
 import { FormEvent, useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 
 interface Message {
@@ -56,7 +57,7 @@ export default function ChatPanel() {
                 : 'self-start bg-slate-100 text-slate-700'
             }`}
           >
-            {m.text}
+            <Linkify>{m.text}</Linkify>
           </div>
         ))}
         {loading && <div className="self-start text-xs text-slate-400">Checking the board…</div>}

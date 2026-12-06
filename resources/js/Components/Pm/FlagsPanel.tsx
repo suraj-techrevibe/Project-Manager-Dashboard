@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 import type { PmFlag, PmMetrics, Severity, SinceItem, SinceSummary, TaskFocus, TodayData, WorkloadRow } from '../../types/pm';
 import DigestPanel from './DigestPanel';
@@ -1018,7 +1019,7 @@ export default function FlagsPanel({
                     )}
                   </div>
 
-                  {t.description && <p className="mt-2 line-clamp-2 text-xs text-slate-600">{t.description}</p>}
+                  {t.description && <p className="mt-2 line-clamp-2 text-xs text-slate-600"><Linkify>{t.description}</Linkify></p>}
 
                   {/* Row 3: details */}
                   <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Linkify from '../Linkify';
 import { pmApi } from '@/lib/pmApi';
 import type { InvAction, InvAssignInput, InvFindingsInput, InvFollowup, InvOptions, InvestigationFull } from '@/types/pmInvestigation';
 import { Notice, Section, btnPrimary, btnSecondary } from '../ui/kit';
@@ -6,7 +7,7 @@ import InvAssignForm from './InvAssignForm';
 import { EVENT_LABEL, Field, PRIORITIES, PriorityBadge, StatusPill, cap, errText, fmtDate, fmtDateTime, inputCls } from './invShared';
 
 const Read = ({ label, value }: { label: string; value: string | null | undefined }) => (
-  <div><div className="text-xs font-medium text-slate-500">{label}</div><p className="whitespace-pre-wrap text-sm text-slate-700">{value?.trim() ? value : <span className="text-slate-400">—</span>}</p></div>
+  <div><div className="text-xs font-medium text-slate-500">{label}</div><p className="whitespace-pre-wrap text-sm text-slate-700"><Linkify>{value?.trim() ? value : <span className="text-slate-400">—</span>}</Linkify></p></div>
 );
 
 export default function InvDetail({ id, options, onBack, onChanged }: { id: number; options: InvOptions | null; onBack: () => void; onChanged: () => void }) {
@@ -171,7 +172,7 @@ export default function InvDetail({ id, options, onBack, onChanged }: { id: numb
           </div>
         </Section>
       )}
-      {!reviewing && inv.review_comments && inv.status !== 'returned' && <Section id="inv-review-read" title="Review comments" persist={false}><p className="whitespace-pre-wrap text-sm text-slate-700">{inv.review_comments}</p></Section>}
+      {!reviewing && inv.review_comments && inv.status !== 'returned' && <Section id="inv-review-read" title="Review comments" persist={false}><p className="whitespace-pre-wrap text-sm text-slate-700"><Linkify>{inv.review_comments}</Linkify></p></Section>}
 
       <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur">
         {can('start') && <button className={btnPrimary} disabled={!!busy} onClick={() => void act('start', inv.status === 'returned' ? 'Resumed.' : 'Started.')}>{inv.status === 'returned' ? 'Resume investigation' : 'Start investigation'}</button>}
@@ -186,7 +187,7 @@ export default function InvDetail({ id, options, onBack, onChanged }: { id: numb
       <Section id="inv-history" title="History" count={inv.events.length} defaultOpen={false} persist={false}>
         <ul className="divide-y divide-slate-100">
           {inv.events.map((e) => (
-            <li key={e.id} className="py-1.5 text-sm"><span className="font-medium text-slate-800">{EVENT_LABEL[e.event] ?? e.event}</span> <span className="text-xs text-slate-500">· {e.actor ?? 'system'} · {fmtDateTime(e.at)}</span>{e.detail && <div className="whitespace-pre-wrap text-xs text-slate-600">{e.detail}</div>}</li>
+            <li key={e.id} className="py-1.5 text-sm"><span className="font-medium text-slate-800">{EVENT_LABEL[e.event] ?? e.event}</span> <span className="text-xs text-slate-500">· {e.actor ?? 'system'} · {fmtDateTime(e.at)}</span>{e.detail && <div className="whitespace-pre-wrap text-xs text-slate-600"><Linkify>{e.detail}</Linkify></div>}</li>
           ))}
         </ul>
       </Section>

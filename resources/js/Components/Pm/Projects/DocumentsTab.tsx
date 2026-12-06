@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Linkify from '../Linkify';
 import { pmApi } from '../../../lib/pmApi';
 import type { Project, ProjectDocument } from '../../../types/pm';
 import { ConfirmModal, ErrorNote, Field, Modal, formatTimestamp, ghostBtn, inputCls, primaryBtn, useRunner, err } from './ui';
@@ -35,7 +36,7 @@ export default function DocumentsTab({ project, onChanged }: { project: Project;
           <div key={d._id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3">
             <div className="min-w-0">
               <div className="truncate text-sm font-medium text-slate-900">{d.name}</div>
-              {d.description && <div className="mt-0.5 text-xs text-slate-500">{d.description}</div>}
+              {d.description && <div className="mt-0.5 text-xs text-slate-500"><Linkify>{d.description}</Linkify></div>}
               <div className="mt-1 text-xs text-slate-400">
                 {[d.size, d.uploadedBy && `by ${d.uploadedBy}`, d.uploadedAt && formatTimestamp(d.uploadedAt)].filter(Boolean).join(' · ')}
               </div>

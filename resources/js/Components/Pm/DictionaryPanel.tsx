@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '@/lib/pmApi';
 import { CATEGORIES, CATEGORY_STYLE, RULE_CATEGORIES } from '@/lib/taskCategories';
 import type { CategoryReview, CategoryReviewTask, ClassifyResult, DictionaryChange, DictionaryData, DictionaryPreview, DictionaryTerm, TaskCategory } from '@/types/pm';
@@ -255,7 +256,7 @@ function ReviewRow({ task, onChanged }: { task: CategoryReviewTask; onChanged: (
         <div className="text-[11px] text-slate-500">
           {task.assignee ?? 'Unassigned'} · {task.project_name ?? 'No project'} · {task.status}
         </div>
-        {task.description && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{task.description}</div>}
+        {task.description && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500"><Linkify>{task.description}</Linkify></div>}
         {!task.override && task.reason && (
           <div className="mt-0.5 text-[11px] text-amber-700">
             {task.reason}

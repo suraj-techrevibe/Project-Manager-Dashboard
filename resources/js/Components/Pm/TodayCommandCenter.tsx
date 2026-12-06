@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Linkify from './Linkify';
 import type { ReactNode } from 'react';
 import type { Employee, PmFlag, Project, Severity, SinceItem, SinceSummary, SubtaskFlag, TaskFocus, WorkloadRow } from '../../types/pm';
 import SinceStrip from './SinceStrip';
@@ -708,7 +709,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
                 Loading morning digest…
               </div>
             ) : p.digestText ? (
-              <div className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{p.digestText}</div>
+              <div className="whitespace-pre-wrap text-sm leading-6 text-slate-700"><Linkify>{p.digestText}</Linkify></div>
             ) : (
               <div className="text-sm text-slate-500">No digest could be generated.</div>
             )}

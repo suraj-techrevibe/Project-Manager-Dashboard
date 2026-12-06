@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import Linkify from './Linkify';
 import { localISO } from '../../lib/meetingNotes';
 import { shortDate } from '../../lib/minutesFormat';
 import { EmptyState, btnChip } from './ui/kit';
@@ -107,7 +108,7 @@ export function OpenActionsView({ minutes, onToggle, onOpenMeeting }: {
                     </button>
                   </div>
                   <span className="w-24 text-sm text-slate-700">{r.item.owner?.trim() || 'Unassigned'}</span>
-                  <span className={`w-36 text-xs ${due.cls}`}>{due.text}</span>
+                  <span className={`w-36 text-xs ${due.cls}`}><Linkify>{due.text}</Linkify></span>
                 </li>
               );
             })}
@@ -152,7 +153,7 @@ export function DecisionsView({ minutes, onOpenMeeting }: { minutes: MeetingMinu
           <li key={`${r.id}-${i}`} className="flex flex-wrap gap-x-4 gap-y-1 px-4 py-3">
             <div className="w-24 shrink-0 text-xs font-semibold text-slate-600">{shortDate(r.date)}</div>
             <div className="min-w-0 flex-1 basis-72">
-              <p className="text-sm leading-relaxed text-slate-900">{r.text}</p>
+              <p className="text-sm leading-relaxed text-slate-900"><Linkify>{r.text}</Linkify></p>
               <button type="button" onClick={() => onOpenMeeting(r.id)} className="mt-0.5 text-xs text-indigo-600 hover:underline">{r.title} →</button>
             </div>
           </li>

@@ -791,7 +791,7 @@ function MinutesWizard({
               <div className="text-xs font-medium text-slate-500">Formatted automatically</div>
               <button onClick={copyText} className={ghostBtn}>{copied ? 'Copied ✓' : 'Copy as text'}</button>
             </div>
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm text-slate-800">{text}</pre>
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-slate-50 p-3 text-sm text-slate-800"><Linkify>{text}</Linkify></pre>
             {warnings.length > 0 && (
               <ul className="list-inside list-disc text-xs text-amber-700">
                 {warnings.map((w) => <li key={w}>{w}</li>)}

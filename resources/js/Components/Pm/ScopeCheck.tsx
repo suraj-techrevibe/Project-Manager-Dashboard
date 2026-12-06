@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 import type { ScopeItem } from '../../types/pm';
 import { EmptyState, Notice, PageHeader, Pill, Section, btnPrimary, btnSecondary } from './ui/kit';
@@ -157,7 +158,7 @@ export default function ScopeCheck() {
             </button>
           </div>
           {email && (
-            <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm leading-relaxed text-slate-800">{email}</pre>
+            <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm leading-relaxed text-slate-800"><Linkify>{email}</Linkify></pre>
           )}
         </Section>
       )}
