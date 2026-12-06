@@ -166,7 +166,7 @@ export default function PasteView({ api, ctx, go, id }: Props & { id?: number })
       return <div key={r.key} className={`rounded-xl bg-white ${included(r) ? '' : 'opacity-60'}`}>
         <label className="flex items-center gap-2 px-1 pb-1 text-sm"><input type="checkbox" checked={included(r)} onChange={(e) => row(r.key, { on: e.target.checked })} />Create this task{duplicate(r) && <span className="text-xs font-medium text-amber-700">A task with this title is already in the project</span>}</label>
         <TaskForm index={r.key} title={r.title} onTitle={(v) => row(r.key, { title: v })} description={r.desc} onDescription={(v) => row(r.key, { desc: v })}
-          owner={<PersonPicker api={api} ctx={ctx} value={r.who} onChange={(v) => row(r.key, { who: v })} label="Owner" />}
+          owner={<PersonPicker api={api} ctx={ctx} value={r.who} onChange={(v) => row(r.key, { who: v })} label="Owner" from={r.due} />}
           priority={<select aria-label="Priority" className={inputCls} value={r.pri} onChange={(e) => row(r.key, { pri: e.target.value })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>}
           due={<input type="date" aria-label="Due date" className={`${inputCls} ${r.due ? '' : '!border-red-400'}`} value={r.due} onChange={(e) => row(r.key, { due: e.target.value })} />}
           notices={<>

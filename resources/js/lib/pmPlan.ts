@@ -37,7 +37,10 @@ export type Live = { status: string; due: string | null; assignee: string | null
 export type PlanResponse = { revision: number; live: Record<string, Live>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
 export type ExtCard = { task_id: string; project_id: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; priority: string | null; url: string | null };
-export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; ext: ExtCard[]; today: string };
+/** Leave and days off from Taskmandu's calendar. */
+export type TeamLeave = { id: string; employee_id: string; name: string; type: string; start: string; end: string; status: 'Approved' | 'Pending'; reason: string };
+export type TeamCal = { from: string; to: string; leaves: TeamLeave[]; days_off: { title: string; start: string; end: string; office_closed: boolean }[]; events: { title: string; start: string; end: string; category: string }[]; notes: string[] };
+export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; ext: ExtCard[]; today: string; cal?: TeamCal | null };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -56,6 +59,13 @@ export function mergePeople(saved: Staff[], employees: Employee[]): Staff[] {
   return [...fromTaskmandu.map((s) => ({ ...s, name: employees.find((e) => e.employeeId === s.id)?.name ?? s.name })), ...rest]
     .sort((a, b) => Number(!!a.employee_id) - Number(!!b.employee_id) || a.name.localeCompare(b.name));
 }
+
+/** Leave of one person that touches a date range (matched by Taskmandu employee id, else by name). */
+export function leaveIn(c: Ctx, s: Staff | undefined, from: string, to = from): TeamLeave[] {
+  if (!s || !c.cal || !from) return [];
+  return c.cal.leaves.filter((l) => l.start <= to && l.end >= from && ((l.employee_id && l.employee_id === s.employee_id) || (!l.employee_id && sameName(l.name, s.name))));
+}
+export const leaveText = (l: TeamLeave) => `${l.type} ${l.start === l.end ? dn(l.start) : `${dn(l.start)} – ${dn(l.end)}`}${l.status === 'Pending' ? ' (not approved yet)' : ''}`;
 
 export const person = (c: Ctx, id: string): Staff => c.people.find((s) => s.id === id) ?? { id: '', employee_id: null, name: 'Unassigned', monthly: 0, weekly: 40, util: 100 };
 /** Cost of one paid hour, then of one task hour (paid time is only partly spent on tasks). Team works Sunday to Friday. */
@@ -109,6 +119,8 @@ export function calcPlan(c: Ctx, p: Plan): PlanCalc {
     if (!t.who) R.warnings.push(['w', `${t.title || 'Untitled'}: no person assigned`]);
     else if (r === 0) R.warnings.push(['w', `${t.title || 'Untitled'}: ${person(c, t.who).name} has no cost rate`]);
     if (t.due < p.start || t.due > p.end) R.warnings.push(['w', `${t.title || 'Untitled'}: due date is outside the plan period`]);
+    const away = leaveIn(c, c.people.find((s) => s.id === t.who), p.start, p.end);
+    if (away.length) R.warnings.push(['w', `${t.title || 'Untitled'}: ${person(c, t.who).name} has leave in this plan (${away.map(leaveText).join(', ')})${away.some((l) => t.due >= l.start && t.due <= l.end) ? ', and the task is due on a leave day' : ''}`]);
   });
   c.doc.projects.forEach((pr) => {
     const total = c.doc.tasks.filter((t) => t.pid === pr.id && state(c, t) !== 'cancelled').reduce((a, t) => a + cost(c, t), 0);

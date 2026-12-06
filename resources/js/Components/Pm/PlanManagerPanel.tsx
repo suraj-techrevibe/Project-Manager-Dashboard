@@ -5,6 +5,7 @@ import { ProjectEdit, ProjectsView } from './PlanManager/ProjectsView';
 import BacklogView from './PlanManager/BacklogView';
 import GuideView from './PlanManager/GuideView';
 import PasteView from './PlanManager/PasteView';
+import CalendarView from './PlanManager/CalendarView';
 import { GuideButton } from './PageGuide';
 import { PLAN_MANAGER_TAB_GUIDES } from './pageGuides';
 import ProfitView from './PlanManager/ProfitView';
@@ -18,7 +19,7 @@ import { usePlanManager } from './PlanManager/usePlanManager';
 
 const TABS: [View['v'], string, View['v'][]][] = [
   ['plans', 'Weekly plans', ['plans', 'edit']], ['paste', 'Paste plan', ['paste']], ['projects', 'Backlog tasks', ['projects', 'pedit', 'proposal']], ['requests', 'Requests', ['requests']], ['backlog', 'Weekly backlog', ['backlog']],
-  ['staff', 'Staff rates', ['staff']], ['util', 'Utilization', ['util']], ['profit', 'Profit', ['profit']], ['guide', 'Hours guide', ['guide']],
+  ['calendar', 'Team calendar', ['calendar']], ['staff', 'Staff rates', ['staff']], ['util', 'Utilization', ['util']], ['profit', 'Profit', ['profit']], ['guide', 'Hours guide', ['guide']],
 ];
 
 /** Plan manager: plan tasks and hours, see cost and profit, build proposals, then send tasks to Taskmandu. */
@@ -51,6 +52,7 @@ export default function PlanManagerPanel() {
     {view.v === 'util' && <UtilView {...props} />}
     {view.v === 'profit' && <ProfitView {...props} />}
     {view.v === 'guide' && <GuideView {...props} />}
+    {view.v === 'calendar' && <CalendarView {...props} />}
     {view.v === 'paste' && <PasteView key={view.id ?? 'any'} {...props} id={view.id} />}
   </div>;
 }

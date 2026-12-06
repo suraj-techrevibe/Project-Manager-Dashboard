@@ -222,6 +222,16 @@ class CapacityService
             }
         }
 
+        // ---- leave already approved in Taskmandu (Sunday to Friday days inside the window), per Taskmandu employee id
+        $away = [];
+        if (config('services.taskmandu.base_url') && config('services.taskmandu.email')) {
+            try {
+                $away = app(TeamCalendarService::class)->leaveDaysByPerson($from, $to);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         // ---- per person
         $out = [];
         foreach ($byId as $id => $p) {
@@ -232,6 +242,8 @@ class CapacityService
                 $o = $plan['overhead'][$id] ?? [];
                 $overhead = max($overhead, array_sum(array_map(fn ($k) => max(0, (float) ($o[$k] ?? 0)), ['meetings', 'qa', 'coordination', 'other'])));
             }
+            // Approved Taskmandu leave counts as leave hours too. A manual adjustment above it still wins.
+            $leave = max($leave, (float) ($away[(string) $id] ?? 0) * $p['weekly'] / 6);
             $paid = max(0.0, $p['weekly'] / 6 * $days - $leave);
             $target = $paid * min(100, max(0, $p['util'])) / 100;
             $items = $ledger[$id] ?? [];

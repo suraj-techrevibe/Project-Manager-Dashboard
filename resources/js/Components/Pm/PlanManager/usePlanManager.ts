@@ -3,6 +3,7 @@ import { pmApi } from '../../../lib/pmApi';
 import { clone, mergePeople, today, type Ctx, type Doc, type ExtCard, type Live } from '../../../lib/pmPlan';
 import { useEmployees } from '../Projects/ui';
 import type { Project as TaskmanduProject } from '../../../types/pm';
+import type { TeamCal } from '../../../lib/pmPlan';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'conflict';
 export type SendResult = { task_id: number; ok: boolean; error: string | null; action?: string | null };
@@ -17,6 +18,7 @@ export function usePlanManager() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [live, setLive] = useState<Record<string, Live>>({});
   const [ext, setExt] = useState<ExtCard[]>([]);
+  const [cal, setCal] = useState<TeamCal | null>(null);
   const [projects, setProjects] = useState<TaskmanduProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -32,7 +34,9 @@ export function usePlanManager() {
   const load = useCallback(async () => {
     setLoading(true); setLoadError(null);
     try {
-      const [plan, list, out] = await Promise.all([pmApi.planManager(), pmApi.projects().catch(() => null), pmApi.planExternal().catch(() => null)]);
+      const from = today(), to = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+      const [plan, list, out, teamCal] = await Promise.all([pmApi.planManager(), pmApi.projects().catch(() => null), pmApi.planExternal().catch(() => null), pmApi.teamCalendar(from, to).catch(() => null)]);
+      if (teamCal) setCal(teamCal.data);
       if (out) setExt(out.data.cards);
       const loadedDoc = plan.data.doc ?? null;
       if (loadedDoc) loadedDoc.requests ??= [];
@@ -122,7 +126,7 @@ export function usePlanManager() {
   }, [flush]);
 
   const people = useMemo(() => mergePeople(doc?.staff ?? [], employees), [doc?.staff, employees]);
-  const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, ext, today: today() } : null), [doc, people, live, ext]);
+  const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, ext, today: today(), cal } : null), [doc, people, live, ext, cal]);
 
   return { ctx, update, send, reload: load, loading, loadError, save, saveError, loadedAt, employees, projects, retry: flush };
 }

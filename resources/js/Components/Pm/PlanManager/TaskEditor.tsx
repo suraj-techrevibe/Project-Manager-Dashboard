@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
-import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
+import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, leaveIn, leaveText, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
 import { addStandardPhases, findTask, newTask, setState } from './actions';
 import { ConfirmButton, NumField, SentPill, StatePill, Warn, inputCls, muted } from './shared';
 import type { PlanApi } from './usePlanManager';
 
-export function PersonPicker({ api, ctx, value, onChange, label = 'Person' }: { api: PlanApi; ctx: Ctx; value: string; onChange: (id: string) => void; label?: string }) {
+/** `from`/`to` (a due date or plan period) mark people who are on leave then, so you see it before assigning. */
+export function PersonPicker({ api, ctx, value, onChange, label = 'Person', from, to }: { api: PlanApi; ctx: Ctx; value: string; onChange: (id: string) => void; label?: string; from?: string; to?: string }) {
+  const tag = (p: Ctx['people'][number]) => { const l = from ? leaveIn(ctx, p, from, to ?? from) : []; return l.length ? ` — on leave: ${l.map(leaveText).join(', ')}` : ''; };
   const [adding, setAdding] = useState(false); const [name, setName] = useState('');
   const taskmandu = ctx.people.filter((p) => p.employee_id), outside = ctx.people.filter((p) => !p.employee_id);
   if (adding) return <span className="flex gap-1"><input autoFocus aria-label="Outside person name" className={`${inputCls} w-36`} placeholder="Name (not in Taskmandu)" value={name} onChange={(e) => setName(e.target.value)} />
@@ -18,7 +20,7 @@ export function PersonPicker({ api, ctx, value, onChange, label = 'Person' }: { 
     }}>Add</button></span>;
   return <select aria-label={label} className={inputCls} value={value} onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value))}>
     <option value="">Unassigned</option>
-    <optgroup label="Taskmandu staff">{taskmandu.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+    <optgroup label="Taskmandu staff">{taskmandu.map((p) => <option key={p.id} value={p.id}>{p.name}{tag(p)}</option>)}</optgroup>
     {outside.length > 0 && <optgroup label="Outside (saved here only)">{outside.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
     <option value="__new">+ Add outside person…</option>
   </select>;
@@ -35,10 +37,11 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
   return <div className="mt-2"><TaskForm
     title={t.title} onTitle={(v) => edit((x) => { x.title = v; })} titleDisabled={sent} titleHint={sent ? 'Already in Taskmandu, so the title is fixed. Change it in Taskmandu.' : undefined}
     description={t.desc} onDescription={(v) => edit((x) => { x.desc = v; })}
-    owner={<PersonPicker api={api} ctx={ctx} value={t.who} onChange={(id) => edit((x) => { x.who = id; })} label="Owner" />}
+    owner={<PersonPicker api={api} ctx={ctx} value={t.who} onChange={(id) => edit((x) => { x.who = id; })} label="Owner" from={t.due} />}
     project={<span className={`${inputCls} flex items-center truncate bg-slate-50 text-slate-600`} title="The business this task belongs to">{project?.name ?? 'No project'}</span>}
     priority={<select aria-label="Priority" className={inputCls} value={t.pri} onChange={(e) => edit((x) => { x.pri = e.target.value; })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>}
     due={<input type="date" aria-label="Due date" className={inputCls} value={t.due} onChange={(e) => edit((x) => { x.due = e.target.value; })} />}
+    notices={(() => { const away = leaveIn(ctx, ctx.people.find((s) => s.id === t.who), t.due); return away.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{ctx.people.find((s) => s.id === t.who)?.name} is on leave on the due date: {away.map(leaveText).join(', ')}. Pick another owner or change the due date.</p> : null; })()}
     toolbar={<>
       <StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />
       {!sent && <select aria-label="Status" className={inputCls} value={k} onChange={(e) => setState(api, t.id, e.target.value as Task['st'])}>{[['todo', 'To do'], ['progress', 'In progress'], ['done', 'Done'], ['cancelled', 'Cancelled'], ['archived', 'Archived']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
