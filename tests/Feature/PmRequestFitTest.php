@@ -33,6 +33,29 @@ class PmRequestFitTest extends TestCase
         return [['week' => '2026-12-02', 'person_id' => $id, 'name' => $name, 'hours' => $h]];
     }
 
+    public function test_request_can_be_captured_before_project_selection_or_estimation(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->postJson('/pm/api/intakes', [
+            'kind' => 'request',
+            'title' => 'Urgent client landing page update',
+            'source_type' => 'client',
+            'client_name' => 'Acme Events',
+            'priority' => 'high',
+        ])->assertCreated()
+            ->assertJsonPath('intake.status', 'received')
+            ->assertJsonPath('intake.client_name', 'Acme Events')
+            ->assertJsonPath('intake.estimate_hours', null);
+
+        $this->assertSame([], $response->json('intake.allocations'));
+        $this->assertDatabaseHas('pm_intakes', [
+            'title' => 'Urgent client landing page update',
+            'client_name' => 'Acme Events',
+            'status' => 'received',
+        ]);
+    }
+
     public function test_approval_is_blocked_when_someone_would_exceed_free_hours(): void
     {
         $this->workspace();

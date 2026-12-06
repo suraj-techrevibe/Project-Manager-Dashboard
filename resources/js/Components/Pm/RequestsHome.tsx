@@ -7,6 +7,9 @@ import type { PmIntake, Project } from '../../types/pm';
 import { btnPrimary } from './ui/kit';
 
 const label = (i: PmIntake): [string, string] => {
+  if (i.status === 'received') return ['New · not assessed', 'bg-indigo-50 text-indigo-700'];
+  if (i.status === 'needs_clarification') return ['Needs clarification', 'bg-amber-50 text-amber-800'];
+  if (i.status === 'in_review') return ['Under review', 'bg-sky-50 text-sky-700'];
   if (i.status === 'approved') return ['Approved · hours reserved', 'bg-emerald-50 text-emerald-700'];
   if (i.status === 'planned') return ['In delivery', 'bg-emerald-50 text-emerald-700'];
   if (i.status === 'rejected') return ['Declined', 'bg-slate-100 text-slate-500'];
@@ -57,19 +60,19 @@ export default function RequestsHome() {
   const rest = items.filter((i) => ['rejected', 'deferred', 'planned'].includes(i.status));
   const row = (i: PmIntake) => { const [t, c] = label(i); return (
     <button key={i.id} type="button" onClick={() => setOpen(i)} className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left hover:bg-slate-50">
-      <span><b className="text-sm text-slate-900">{i.title}</b><span className="block text-xs text-slate-500">{i.linked_project_name ?? i.project_to_create ?? 'No project'} · from {i.source_name || i.source_type} · {i.priority}{i.requested_due_at ? ` · wanted by ${i.requested_due_at}` : ''}</span></span>
+      <span><b className="text-sm text-slate-900">{i.title}</b><span className="block text-xs text-slate-500">{i.client_name ? `${i.client_name} · ` : ''}{i.linked_project_name ?? i.project_to_create ?? 'Project not selected'} · from {i.source_name || i.source_type} · {i.priority}{i.requested_due_at ? ` · wanted by ${i.requested_due_at}` : ''}</span></span>
       <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${c}`}>{t}</span>
     </button>); };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="text-base font-semibold text-slate-900">Requests</h2><p className="text-xs text-slate-500">Anything that arrives outside the weekly plan. Open one to see who has time, make room if needed, then approve.</p></div>
-        <button type="button" className={btnPrimary} onClick={() => { setDraft(undefined); setOpen('new'); }}>+ New request</button>
+        <div><h2 className="text-base font-semibold text-slate-900">Work Inbox</h2><p className="text-xs text-slate-500">Capture client and internal requests whenever they arrive, including mid-week. Save first; estimate, check capacity and approve before committing the work.</p></div>
+        <button type="button" className={btnPrimary} onClick={() => { setDraft(undefined); setOpen('new'); }}>+ Capture work</button>
       </div>
       <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">
         {loading && <p className="py-4 text-sm text-slate-500">Loading…</p>}
-        {!loading && active.length === 0 && <p className="py-4 text-sm text-slate-500">No open requests. Press “New request” when something comes in.</p>}
+        {!loading && active.length === 0 && <p className="py-4 text-sm text-slate-500">No incoming work. Capture a client or internal request when it arrives.</p>}
         {active.map(row)}
       </div>
       {rest.length > 0 && <div><button type="button" className="text-sm text-slate-500 underline" onClick={() => setShowAll((s) => !s)}>{showAll ? 'Hide' : 'Show'} finished, declined and on-hold ({rest.length})</button>{showAll && <div className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">{rest.map(row)}</div>}</div>}

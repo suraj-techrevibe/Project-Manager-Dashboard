@@ -13,21 +13,30 @@ import ProposalView from './PlanManager/ProposalView';
 import StaffView from './PlanManager/StaffView';
 import UtilView from './PlanManager/UtilView';
 import RequestsHome from './RequestsHome';
+import { pmApi } from '../../lib/pmApi';
 import { usePrefill } from '../../lib/pmPrefill';
 import { Warn, type View } from './PlanManager/shared';
 import { usePlanManager } from './PlanManager/usePlanManager';
 
 const TABS: [View['v'], string, View['v'][]][] = [
-  ['plans', 'Weekly plans', ['plans', 'edit']], ['paste', 'Paste plan', ['paste']], ['projects', 'Backlog tasks', ['projects', 'pedit', 'proposal']], ['requests', 'Requests', ['requests']], ['backlog', 'Weekly backlog', ['backlog']],
+  ['plans', 'Weekly plans', ['plans', 'edit']], ['paste', 'Paste plan', ['paste']], ['projects', 'Backlog tasks', ['projects', 'pedit', 'proposal']], ['requests', 'Work inbox', ['requests']], ['backlog', 'Weekly backlog', ['backlog']],
   ['calendar', 'Team calendar', ['calendar']], ['staff', 'Staff rates', ['staff']], ['util', 'Utilization', ['util']], ['profit', 'Profit', ['profit']], ['guide', 'Hours guide', ['guide']],
 ];
 
 /** Plan manager: plan tasks and hours, see cost and profit, build proposals, then send tasks to Taskmandu. */
 export default function PlanManagerPanel() {
   const api = usePlanManager(); const [view, setView] = useState<View>({ v: 'plans' });
+  const [inboxCount, setInboxCount] = useState(0);
   const { ctx, save, saveError, loading, loadError } = api;
   const incomingRequest = usePrefill(['request']);
   useEffect(() => { if (incomingRequest) setView({ v: 'requests' }); }, [incomingRequest?.key]);
+  useEffect(() => {
+    let active = true;
+    pmApi.intakes('request').then(({ data }) => {
+      if (active) setInboxCount(data.intakes.filter((item) => !['rejected', 'deferred', 'planned'].includes(item.status)).length);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [view.v]);
   const go = (v: View) => { setView(v); window.scrollTo({ top: 0 }); };
   const saveText = { saved: 'All changes saved', saving: 'Saving…', error: saveError ?? 'Could not save', conflict: saveError ?? 'Changed somewhere else' }[save];
   if (loading && !ctx) return <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">Loading Plan manager…</div>;
@@ -40,7 +49,7 @@ export default function PlanManagerPanel() {
       <div className="flex items-center gap-2"><span role="status" className={`text-xs ${save === 'saved' ? 'text-slate-500' : save === 'saving' ? 'text-slate-500' : 'font-medium text-red-700'}`}>{saveText}</span>
         {(save === 'conflict' || save === 'error') && <button type="button" className={btnSecondary} onClick={() => void (save === 'conflict' ? api.reload() : api.retry())}>{save === 'conflict' ? 'Reload' : 'Retry'}</button>}
         <button type="button" className={btnSecondary} onClick={() => void api.reload()} disabled={save === 'saving'} title="Reload the workspace and Taskmandu status">Refresh{api.loadedAt ? ` · ${api.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</button></div></div>
-      <div className="mt-3 flex flex-wrap gap-2" role="tablist">{TABS.map(([v, label, group]) => <button key={v} type="button" role="tab" aria-selected={group.includes(view.v)} onClick={() => go({ v })} className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${group.includes(view.v) ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div></div>
+      <div className="mt-3 flex flex-wrap gap-2" role="tablist">{TABS.map(([v, label, group]) => <button key={v} type="button" role="tab" aria-selected={group.includes(view.v)} onClick={() => go({ v })} className={`rounded-lg px-3.5 py-2 text-sm font-semibold ${group.includes(view.v) ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}{v === 'requests' && inboxCount > 0 && <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${group.includes(view.v) ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>{inboxCount}</span>}</button>)}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div></div>
     {view.v === 'plans' && <PlansView {...props} />}
     {view.v === 'edit' && <PlanEdit {...props} id={view.id!} />}
     {view.v === 'projects' && <ProjectsView {...props} />}

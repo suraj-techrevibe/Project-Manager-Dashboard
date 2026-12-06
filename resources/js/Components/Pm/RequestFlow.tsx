@@ -6,8 +6,8 @@ import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
 
 type Row = { key: number; task: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; hours: number; week: string; person_id: string; name: string; custom?: boolean };
-export type Draft = { title: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; source: PmIntake['source_type']; linked_project_id: string; project_to_create: string };
-export const blankDraft = (): Draft => ({ title: '', description: '', priority: 'medium', due: '', source: 'boss', linked_project_id: '', project_to_create: '' });
+export type Draft = { title: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; source: PmIntake['source_type']; client_name: string; linked_project_id: string; project_to_create: string };
+export const blankDraft = (): Draft => ({ title: '', description: '', priority: 'medium', due: '', source: 'boss', client_name: '', linked_project_id: '', project_to_create: '' });
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function weekStart(offset: number): string {
@@ -58,7 +58,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const thisWeek = weekStart(0), nextWeek = weekStart(1);
   const [intake, setIntake] = useState<PmIntake | null>(initial);
   const approved = intake?.status === 'approved';
-  const [draft, setDraft] = useState<Draft>(() => prefillDraft ?? (initial ? { title: initial.title, description: initial.description ?? '', priority: initial.priority, due: initial.requested_due_at ?? '', source: initial.source_type, linked_project_id: initial.linked_project_id ?? '', project_to_create: initial.project_to_create ?? '' } : blankDraft()));
+  const [draft, setDraft] = useState<Draft>(() => prefillDraft ?? (initial ? { title: initial.title, description: initial.description ?? '', priority: initial.priority, due: initial.requested_due_at ?? '', source: initial.source_type, client_name: initial.client_name ?? '', linked_project_id: initial.linked_project_id ?? '', project_to_create: initial.project_to_create ?? '' } : blankDraft()));
   const keyN = useRef(1);
   const [rows, setRows] = useState<Row[]>(() => {
     const a = initial?.allocations ?? [];
@@ -90,21 +90,22 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const allocations: PmAllocation[] = useMemo(() => worked.map((r) => ({ week: r.week, person_id: r.person_id || 'unassigned', name: r.person_id ? r.name : '', hours: r.hours, task: r.task.trim() || undefined, description: r.description.trim() || undefined, priority: r.priority, due: r.due || undefined })), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = worked.reduce((a, r) => a + r.hours, 0);
   const project = projects.find((p) => p._id === draft.linked_project_id);
-  const fields = () => ({ title: draft.title.trim(), description: draft.description.trim() || null, priority: draft.priority, requested_due_at: draft.due || null, source_type: draft.source, linked_project_id: project?._id ?? null, linked_project_name: project?.name ?? null, project_to_create: project ? null : (draft.project_to_create.trim() || null) });
-  const ready = draft.title.trim() !== '' && (!!project || draft.project_to_create.trim() !== '');
+  const fields = () => ({ title: draft.title.trim(), description: draft.description.trim() || null, priority: draft.priority, requested_due_at: draft.due || null, source_type: draft.source, source_name: draft.source === 'client' ? (draft.client_name.trim() || null) : null, client_name: draft.source === 'client' ? (draft.client_name.trim() || null) : null, linked_project_id: project?._id ?? null, linked_project_name: project?.name ?? null, project_to_create: project ? null : (draft.project_to_create.trim() || null) });
+  const ready = draft.title.trim() !== '';
+  const hasProject = !!project || draft.project_to_create.trim() !== '';
   const fail = (e: unknown, fallback: string) => { const r = (e as { response?: { data?: { message?: string } } }).response?.data?.message; setErr(r ?? fallback); };
 
-  // Draft autosave. The request is only created once it has a title, a project and at least one task with hours.
+  // Draft autosave. Capture the request as soon as it has a title; project selection and estimation can happen later.
   const payload = JSON.stringify([fields(), total, allocations, moves]);
   useEffect(() => {
-    if (approved || ok || !ready || (!intake && total <= 0)) return;
+    if (approved || ok || !ready) return;
     const t = setTimeout(async () => {
       try {
         setSaved('saving');
         if (!intake) {
           if (creating.current) return;
           creating.current = true;
-          const r = await pmApi.createIntake({ kind: 'request', ...fields(), estimate_hours: total, allocations, staged_moves: moves } as never);
+          const r = await pmApi.createIntake({ kind: 'request', ...fields(), estimate_hours: total > 0 ? total : null, allocations, staged_moves: moves });
           setIntake(r.data.intake); onSaved(r.data.intake);
         } else {
           const r = await pmApi.updateIntake(intake.id, { ...fields(), estimate_hours: total || null, allocations, staged_moves: moves });
@@ -149,7 +150,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const stageMove = (m: PmMove) => setMoves((cur) => [...cur.filter((x) => !(x.source === m.source && x.item_id === m.item_id)), m]);
   const remoteMoves = moves.filter((m) => m.source === 'taskmandu');
   const overRows = worked.filter((r) => r.person_id && !r.person_id.startsWith('name:') && remaining(r.person_id, r.week, r.key) < r.hours);
-  const canApprove = !!intake && ready && total > 0 && unassigned.length === 0 && overRows.length === 0 && !!fit?.ok && (remoteMoves.length === 0 || tick);
+  const canApprove = !!intake && ready && hasProject && total > 0 && unassigned.length === 0 && overRows.length === 0 && !!fit?.ok && (remoteMoves.length === 0 || tick);
 
   async function approve(confirmed: boolean) {
     if (!intake) return;
@@ -206,10 +207,11 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
 
       <div className="mt-3 grid gap-3 sm:grid-cols-4">
         <label className={`${label} sm:col-span-2`}>Request<input className={`${box} mt-1 w-full font-normal`} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Booking page for the website" /></label>
-        <label className={label}>Project
+        <label className={label}>Project (optional while capturing)
           <select className={`${box} mt-1 w-full font-normal`} value={draft.linked_project_id} onChange={(e) => setDraft({ ...draft, linked_project_id: e.target.value })}><option value="">New project (not in Taskmandu yet)</option>{projects.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></label>
-        {!draft.linked_project_id ? <label className={label}>New project name<input className={`${box} mt-1 w-full font-normal`} value={draft.project_to_create} onChange={(e) => setDraft({ ...draft, project_to_create: e.target.value })} /></label> : <span />}
+        {!draft.linked_project_id ? <label className={label}>New project name (optional)<input className={`${box} mt-1 w-full font-normal`} value={draft.project_to_create} onChange={(e) => setDraft({ ...draft, project_to_create: e.target.value })} /></label> : <span />}
         <label className={label}>From<select className={`${box} mt-1 w-full font-normal`} value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as Draft['source'] })}><option value="boss">Boss</option><option value="client">Client</option><option value="team">My team</option><option value="self">Me</option><option value="other">Other</option></select></label>
+        {draft.source === 'client' && <label className={label}>Client name<input className={`${box} mt-1 w-full font-normal`} value={draft.client_name} onChange={(e) => setDraft({ ...draft, client_name: e.target.value })} placeholder="Client or organisation" /></label>}
         <label className={label}>Priority<select className={`${box} mt-1 w-full font-normal`} value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as Draft['priority'] })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
         <label className={label}>Wanted by<input type="date" className={`${box} mt-1 w-full font-normal`} value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} /></label>
         <label className={`${label} sm:col-span-4`}>Details (optional)<input className={`${box} mt-1 w-full font-normal`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
@@ -309,7 +311,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
       </div>
       {!canApprove && (
         <p className="mt-2 text-xs text-slate-500">
-          {!ready ? 'Add a title and a project.' : total <= 0 ? 'Add at least one task with hours.' : unassigned.length ? `Assign ${unassigned.length} more task(s).` : overRows.length ? 'Someone does not have enough free time for their task.' : fit && !fit.ok ? fit.errors[0] : remoteMoves.length && !tick ? 'Tick the confirmation above.' : 'Checking…'}
+          {!ready ? 'Add a request title.' : !hasProject ? 'Choose an existing project or name the project before approval.' : total <= 0 ? 'Add at least one task with hours.' : unassigned.length ? `Assign ${unassigned.length} more task(s).` : overRows.length ? 'Someone does not have enough free time for their task.' : fit && !fit.ok ? fit.errors[0] : remoteMoves.length && !tick ? 'Tick the confirmation above.' : 'Checking…'}
         </p>
       )}
     </div>
