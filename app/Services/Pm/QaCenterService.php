@@ -528,20 +528,22 @@ class QaCenterService
 
         // Failing a Taskmandu task sends it back to Pending immediately. Update Taskmandu first:
         // if it refuses, leave the QA item untouched so the two systems do not disagree.
+        // A task awaiting review in Taskmandu is returned through its review call, with the failure note as feedback.
         if ($stage === QaStage::FAILED && $kind === self::TASK) {
-            $this->taskmandu->setStatus($item, 'Pending');
+            $this->taskmandu->applyVerdict($item, false, $note);
         }
 
         // Passing a Taskmandu task completes it in Taskmandu too. Do that first: if Taskmandu refuses, nothing
         // changes here, so the two systems never disagree about whether the task is done.
         if ($stage === QaStage::PASSED && $kind === self::TASK) {
-            $this->taskmandu->setStatus($item, (string) config('pm.qa.pass_status', 'Completed'));
+            $this->taskmandu->applyVerdict($item, true, 'QA passed in the QA Center.');
         }
 
         // A Taskmandu retest request returns the task to its real pre-work queue status.
         // Update Taskmandu first so a rejected API write leaves the QA record untouched.
         $restart = $stage === QaStage::QUEUE && in_array($from, [QaStage::FAILED, QaStage::PASSED], true);
-        if ($restart && $kind === self::TASK) {
+        // From Failed the developer already has the task back (Taskmandu does not allow moving it to Pending).
+        if ($restart && $kind === self::TASK && $from !== QaStage::FAILED) {
             $this->taskmandu->setStatus($item, 'Pending');
         }
 

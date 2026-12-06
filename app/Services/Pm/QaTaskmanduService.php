@@ -84,6 +84,35 @@ class QaTaskmanduService
     }
 
     /**
+     * QA's verdict on a task. Taskmandu holds a task that was submitted for review as Completed + reviewStatus
+     * PENDING and refuses every status change until that review is decided. So: try the plain status change, and
+     * when Taskmandu answers "review is pending", decide the review instead (approve, or return it with the
+     * failure note as feedback). Nothing is changed in either system when Taskmandu refuses.
+     */
+    public function applyVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): void
+    {
+        $returnTo = (string) config('pm.qa.fail_status', 'In Progress');
+        try {
+            $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : 'Pending');
+
+            return;
+        } catch (ValidationException $e) {
+            $pending = str_contains(strtolower(implode(' ', $e->errors()['taskmandu'] ?? [])), 'review is pending');
+            if (! $pending || blank($review->project_id)) {
+                throw $e;
+            }
+        }
+        $body = $passed
+            ? ['decision' => 'APPROVED', 'feedback' => $feedback]
+            : ['decision' => 'CHANGES_REQUESTED', 'feedback' => mb_substr($feedback, 0, 2000), 'nextStatus' => $returnTo];
+        try {
+            $this->client->patch($this->base($review).'/review', $body);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['taskmandu' => 'Taskmandu did not accept the review decision, so nothing was changed here either. '.$e->getMessage()]);
+        }
+    }
+
+    /**
      * Set the Taskmandu task's status (QA uses this to mark a passed task Completed).
      * Throws a ValidationException that says nothing was changed when Taskmandu refuses, so the caller
      * can stop before touching its own records.
