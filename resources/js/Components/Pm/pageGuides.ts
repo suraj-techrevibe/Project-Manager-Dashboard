@@ -43,8 +43,8 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
     when: 'Planning the week, when a request comes in, quoting new work, or checking profit for the month.',
     steps: [
       'Staff rates: enter each person\'s monthly cost, paid hours and utilization once. This sets how many hours each person can take.',
-      'Backlog tasks: for each project, add its tasks (owner, due date, hours by phase). New tasks start in the backlog.',
-      'Weekly plans: make a plan for the week and tick the tasks you commit to. Approve it to lock the baseline, close it when the week ends.',
+      'Projects: for each project, add its tasks (owner, due date, hours by phase). New tasks start in the backlog.',
+      'Week: pick a week, pull project tasks into it, and check the team load on the right. Approve it to lock the baseline, close it when the week ends.',
       'Requests: when someone asks for work, write its tasks and hours there, pick people who have free time, approve, then create the tasks in Taskmandu.',
       'Weekly backlog: every task not in an open plan, across all projects, ready to add to a plan.',
       'Utilization, Profit and Hours guide show load, money and better hour estimates. Press the ? on each tab for its own steps.',
@@ -188,7 +188,7 @@ export const PLAN_MANAGER_TAB_GUIDES: Record<string, { title: string } & PageGui
     next: 'Open the weekly plan or project to review, then send tasks to Taskmandu.',
   },
   plans: {
-    title: 'Weekly plans',
+    title: 'Week',
     purpose: 'A plan is your commitment for one week (or period): which tasks, how many hours each.',
     when: 'At the start of each week, and when you close the week.',
     steps: [
@@ -211,10 +211,10 @@ export const PLAN_MANAGER_TAB_GUIDES: Record<string, { title: string } & PageGui
       'Open "Leave, holidays and non-task hours" only if someone is away or has meetings and QA this week.',
     ],
     lookFor: ['Warnings about people over their hours', 'Tasks you ticked but gave 0 hours'],
-    next: 'Go back to Weekly plans and press Approve plan.',
+    next: 'Go back to the Week tab and press Approve week.',
   },
   projects: {
-    title: 'Backlog tasks',
+    title: 'Projects and tasks',
     purpose: 'The full task list of each project, with owner, due date and hours by phase. This is where tasks are created.',
     when: 'When you plan a project, add a task, or send tasks to Taskmandu.',
     steps: [
@@ -265,7 +265,7 @@ export const PLAN_MANAGER_TAB_GUIDES: Record<string, { title: string } & PageGui
       'Press + Add task on a project to add a new one with the standard popup.',
     ],
     lookFor: ['Tasks with no owner', 'Old tasks that should be cancelled'],
-    next: 'Open Weekly plans to approve the plan you added tasks to.',
+    next: 'Open the Week tab to approve the plan you added tasks to.',
   },
   staff: {
     title: 'Staff rates',
@@ -285,7 +285,7 @@ export const PLAN_MANAGER_TAB_GUIDES: Record<string, { title: string } & PageGui
     when: 'Before approving a plan, or when someone says they are overloaded.',
     steps: ['Pick the plan or dates at the top.', 'Read each bar: grey is other Taskmandu work, indigo is this plan, amber is meetings and QA.', 'Move tasks to someone with room if a bar is over.'],
     lookFor: ['Red or amber over-target bars', 'Tasks counted with an assumed estimate'],
-    next: 'Fix tasks in Edit plan or reassign in Backlog tasks.',
+    next: 'Fix tasks in Edit plan or reassign in Projects.',
   },
   profit: {
     title: 'Profit',
