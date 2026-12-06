@@ -10,6 +10,8 @@ import NeedsYouList from '@/Components/Pm/NeedsYouList';
 import TeamWorkloadPage from '@/Components/Pm/TeamWorkloadPage';
 import TodayCommandCenter, { type CcCard, type CcAnswer, type RiskProject } from '@/Components/Pm/TodayCommandCenter';
 import BriefDrafter from '@/Components/Pm/BriefDrafter';
+import MorePanel from '@/Components/Pm/MorePanel';
+import TodaySummary from '@/Components/Pm/TodaySummary';
 import PlanManagerPanel from '@/Components/Pm/PlanManagerPanel';
 import GitPanel from '@/Components/Pm/GitPanel';
 import MeetingMinutesPanel from '@/Components/Pm/StructuredMeetingMinutesPanel';
@@ -313,6 +315,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
           <Pane show={page === 'today'}>
             {today ? (
               <div className="flex flex-col gap-4">
+                <TodaySummary counts={{ overdue: counts.overdue, blocked: counts.blocked, unassigned: counts.unassigned, due_today: counts.due_today }} workload={today.workload} followups={today.meeting_followup?.counts?.total ?? 0} onGo={(p) => visitPm(p)} />
                 <TodayCommandCenter
                   counts={counts}
                   workload={today.workload}
@@ -405,6 +408,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
         </Pane>}
         {mounted('checklist') && <Pane show={page === 'checklist'}><DailyChecklistPanel today={today} taskCounts={{ overdue: counts.overdue, blocked: counts.blocked, no_owner: counts.unassigned }} scopeLabel={business.selected?.name ?? null} loading={todayLoading} error={todayError} onRetry={() => void loadToday()} onNavigate={(target, params) => visitPm(target, params)} /></Pane>}
         {mounted('action-list') && <Pane show={page === 'action-list'}><MyActionListPanel onNavigate={(p) => visitPm(p)} /></Pane>}
+        {mounted('more') && <Pane show={page === 'more'}><MorePanel /></Pane>}
         {mounted('dictionary') && <Pane show={page === 'dictionary'}><DictionaryPanel key={gen.dictionary ?? 0} /></Pane>}
       </div>
     </PmShell>

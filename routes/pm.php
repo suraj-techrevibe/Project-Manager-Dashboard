@@ -46,6 +46,7 @@ Route::middleware('auth')->prefix('pm')->name('pm.')->group(function () {
     Route::get('checklist', [PmPageController::class, 'checklist'])->name('page.checklist');
     Route::get('action-list', [PmPageController::class, 'actionList'])->name('page.action-list');
     Route::get('dictionary', [PmPageController::class, 'dictionary'])->name('page.dictionary');
+    Route::get('more', [PmPageController::class, 'more'])->name('page.more');
 });
 
 // JSON API used by those pages.

@@ -80,6 +80,11 @@ class PmPageController extends Controller
         return Inertia::render('Pm/App', ['page' => 'action-list']);
     }
 
+    public function more(): Response
+    {
+        return Inertia::render('Pm/App', ['page' => 'more']);
+    }
+
     public function dictionary(): Response
     {
         return Inertia::render('Pm/App', ['page' => 'dictionary']);
