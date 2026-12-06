@@ -53,7 +53,7 @@ export function PlansView({ api, ctx, go }: Props) {
     }); setClosing(null); };
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Plans</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
-      <button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id: d.nid++, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
     {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
     {doc.plans.map((p) => { const R = calcPlan(ctx, p), k = track(ctx, p);
