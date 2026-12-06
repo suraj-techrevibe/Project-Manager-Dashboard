@@ -174,6 +174,19 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
 
 /** Short guides for each Plan Manager sub-tab. The ? button beside the tabs shows the one for the open tab. */
 export const PLAN_MANAGER_TAB_GUIDES: Record<string, { title: string } & PageGuideContent> = {
+  paste: {
+    title: 'Paste plan',
+    purpose: 'Fill project details, tasks, hours and a weekly plan by pasting one note, instead of typing each box.',
+    when: 'When you already have the plan written down.',
+    steps: [
+      'Press Copy blank template and fill it in wherever you write your notes.',
+      'Paste the full note and press Parse and fill the fields.',
+      'Check the business, owners and due dates. Red boxes need your attention.',
+      'Press Create. Nothing is sent to Taskmandu until you press Send on the tasks.',
+    ],
+    lookFor: ['Owners that did not match a person', 'Missing due dates or hours', 'Tasks already in the project (unticked for you)'],
+    next: 'Open the weekly plan or project to review, then send tasks to Taskmandu.',
+  },
   plans: {
     title: 'Weekly plans',
     purpose: 'A plan is your commitment for one week (or period): which tasks, how many hours each.',
