@@ -41,6 +41,9 @@ function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props['ctx']
 
 export function PlansView({ api, ctx, go }: Props) {
   const { doc } = ctx; const [err, setErr] = useState<string | null>(null);
+  const { send, busy, msg } = useSend(api);
+  /** Tasks of a plan that are not in Taskmandu yet. */
+  const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st));
   const approve = async (p: Plan) => { if (!p.tids.length) { setErr(`Tick at least one task in "${p.name}" before approving it.`); return; } const incomplete = ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && (!t.who || !ctx.people.some((staff) => staff.id === t.who && staff.monthly > 0) || !t.due || !hours(t) || !planHours(p, t))); if (incomplete.length) { setErr(`Complete the owner and cost rate, due date, whole-project estimate and weekly allocation for: ${incomplete.slice(0, 3).map((t) => t.title || 'Untitled').join(', ')}.`); return; } let cap; try { cap = await fetchCapacity(ctx, p.start, p.end); } catch { setErr('Could not check capacity. Try again.'); return; } const overloads = Object.values(cap.people).filter((x) => x.plan_hours > 0 || x.overhead_hours > 0).filter((x) => x.status !== 'ok' || x.overhead_hours > x.overhead_allowance); const overloadNote = overloads.length ? `Approved with overload warning: ${overloads.map((x) => `${x.name}: task load ${hr(x.used_hours)}/${hr(x.target_hours)} productive hours; operational reservations ${hr(x.overhead_hours)}/${hr(x.overhead_allowance)} hours`).join('; ')}. Consider reducing allocations or moving work to another week.` : null; setErr(overloadNote); api.update((d) => { const x = d.plans.find((y) => y.id === p.id)!; x.base = [...x.tids]; x.baseAllocations = { ...(x.allocations ?? {}) }; x.baseOverhead = JSON.parse(JSON.stringify(x.overhead ?? {})); x.baseAvailabilityAdjustments = { ...(x.availabilityAdjustments ?? {}) }; x.actuals = {}; x.status = 'approved'; x.changes = []; }); };
   const [closing, setClosing] = useState<Plan | null>(null);
   const close = (p: Plan, carry: { task_id: number; remaining_hours: number; allocated_hours: number }[]) => { const sum = { ...track(ctx, p), carry: carry.length };
@@ -51,12 +54,14 @@ export function PlansView({ api, ctx, go }: Props) {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Plans</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
       <button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id: d.nid++, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div>
+    {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
     {doc.plans.map((p) => { const R = calcPlan(ctx, p), k = track(ctx, p);
       return <Card key={p.id}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b className="text-base">{p.name}</b> <Status p={p} />
         <p className={muted}>{dn(p.start)} – {dn(p.end)} · {R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{R.warnings.length ? ` · ${R.warnings.length} warnings` : ''}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{p.status === 'closed' ? ` · carry-over ${k.carry}` : ''}</p>
         {p.status !== 'draft' && k.c > 0 && <div className="mt-1.5 w-64"><Bar pct={k.d / k.c * 100} color="#16a34a" /></div>}</div>
         <div className="flex flex-wrap gap-2">{p.status === 'draft' && <button type="button" className={btnSecondary} onClick={() => approve(p)}>Approve plan</button>}
+          {p.status === 'approved' && (() => { const n = unsentOf(p).length; return <button type="button" className={btnPrimary} disabled={busy || !n} title="Creates every task of this plan, with its subtasks, in Taskmandu" onClick={() => void send(unsentOf(p).map((t) => t.id), false)}>{busy ? 'Sending…' : n ? `Send ${n} to Taskmandu` : 'All sent to Taskmandu'}</button>; })()}
           {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close & review carry-over</button>}
           <button type="button" className={btnPrimary} onClick={() => go({ v: 'edit', id: p.id })}>{p.status === 'closed' ? 'Open' : '+ Add / edit tasks'}</button>
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.plans = d.plans.filter((x) => x.id !== p.id); })} /></div></div></Card>; })}
