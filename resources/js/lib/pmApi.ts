@@ -153,7 +153,7 @@ export const pmApi = {
   planManager: () => api.get<import('./pmPlan').PlanResponse>('/plan-manager'),
   savePlanManager: (revision: number, doc: import('./pmPlan').Doc) => api.put<import('./pmPlan').PlanResponse>('/plan-manager', { revision, doc }),
   sendPlanManager: (task_ids: number[], update: boolean) =>
-    api.post<import('./pmPlan').PlanResponse & { results: { task_id: number; ok: boolean; error: string | null; action?: string | null }[] }>('/plan-manager/send', { task_ids, update }, { timeout: 240_000 }),
+    api.post<import('./pmPlan').PlanResponse & { results: { task_id: number; ok: boolean; error: string | null; action?: string | null; status?: string | null }[] }>('/plan-manager/send', { task_ids, update }, { timeout: 240_000 }),
   // The legacy /weekly-plans API is intentionally not exposed to the active frontend.
 
   projectHealth: () => api.get<{ health: any[] }>('/automation/health'),

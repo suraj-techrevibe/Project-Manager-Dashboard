@@ -6,7 +6,7 @@ import type { Project as TaskmanduProject } from '../../../types/pm';
 import type { TeamCal } from '../../../lib/pmPlan';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'conflict';
-export type SendResult = { task_id: number; ok: boolean; error: string | null; action?: string | null };
+export type SendResult = { task_id: number; ok: boolean; error: string | null; action?: string | null; status?: string | null };
 
 function errorText(e: any, fallback: string): string {
   return e?.response?.data?.message || e?.response?.data?.error || fallback;

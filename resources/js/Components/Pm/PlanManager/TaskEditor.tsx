@@ -95,8 +95,8 @@ export function useSend(api: PlanApi) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const send = async (ids: number[], update: boolean) => {
     setBusy(true); setMsg(null);
-    try { const r = await api.send(ids, update); const bad = r.filter((x) => !x.ok); const ok = r.length - bad.length;
-      setMsg(`${ok} task${ok === 1 ? '' : 's'} ${update ? 'updated' : 'sent'} to Taskmandu${bad.length ? `. ${bad.length} not sent: ${bad.map((b) => b.error).filter(Boolean).slice(0, 3).join(' ')}` : '.'}`); }
+    try { const r = await api.send(ids, update); const bad = r.filter((x) => !x.ok); const ok = r.length - bad.length; const off = r.filter((x) => x.ok && x.action === 'created' && x.status && x.status !== 'Assigned');
+      setMsg(`${ok} task${ok === 1 ? '' : 's'} ${update ? 'updated' : 'sent'} to Taskmandu${off.length ? ` (${off.length} came back from Taskmandu as ${[...new Set(off.map((x) => x.status))].join('/')} instead of Assigned, so something on the Taskmandu side changed it)` : ''}${bad.length ? `. ${bad.length} not sent: ${bad.map((b) => b.error).filter(Boolean).slice(0, 3).join(' ')}` : '.'}`); }
     catch (e: any) { setMsg(e?.response?.data?.message || e?.message || 'Could not reach Taskmandu.'); } finally { setBusy(false); }
   };
   return { send, busy, msg };

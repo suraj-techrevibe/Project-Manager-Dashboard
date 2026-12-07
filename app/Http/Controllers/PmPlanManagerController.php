@@ -153,7 +153,7 @@ class PmPlanManagerController extends Controller
                     } else {
                         $task['send_error'] = $result['error'] ?? 'Taskmandu refused this task.';
                     }
-                    $results[] = ['task_id' => $task['id'], 'ok' => ! empty($result['ok']), 'error' => $result['error'] ?? null, 'action' => $result['action'] ?? null];
+                    $results[] = ['task_id' => $task['id'], 'ok' => ! empty($result['ok']), 'error' => $result['error'] ?? null, 'action' => $result['action'] ?? null, 'status' => $result['status'] ?? null];
                     unset($task);
                 }
             } catch (Throwable $e) {

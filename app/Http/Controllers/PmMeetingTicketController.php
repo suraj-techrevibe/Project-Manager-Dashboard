@@ -162,6 +162,6 @@ class PmMeetingTicketController extends Controller
         $subtasksCreated=0; foreach($subtasks as $sub){$this->taskmandu->createSubTask($projectId,$taskId,trim($sub['title']),$sub['assignee_employee_id'],$assignedBy);$subtasksCreated++;}
         $attrs=['title'=>$ticket['title'],'description'=>$task['description']??($res['fallback']?trim(($ticket['description']??'')."\n\n".$fallback):($ticket['description']??'')),'assignee'=>$employees[$assigneeId]??$assigneeId,'status'=>$task['status']??'Assigned','priority'=>$task['priority']??($res['fallback']?null:$priority),'due_at'=>$due,'estimated_hours'=>$task['estimatedHours']??$hours,'tags'=>$task['tags']??($level?[$level]:[]),'subtasks_count'=>$subtasksCreated,'comments_count'=>0,'assigned_by'=>$assignedBy?:null,'project_id'=>$projectId,'project_name'=>$projectName,'task_id'=>$taskId,'url'=>$url,'last_activity_at'=>now()];
         $card=$externalId?PmCard::updateOrCreate(['external_id'=>$externalId],$attrs):PmCard::create($attrs); PmActivity::record('pushed',$card,['project'=>$projectName,'subtasks'=>$subtasksCreated]);
-        return ['ok'=>true,'action'=>'created','task_id'=>$taskId,'card_id'=>$card->id,'fields_fallback'=>$res['fallback'],'subtasks_created'=>$subtasksCreated,'subtasks_updated'=>0];
+        return ['ok'=>true,'action'=>'created','status'=>$task['status']??null,'task_id'=>$taskId,'card_id'=>$card->id,'fields_fallback'=>$res['fallback'],'subtasks_created'=>$subtasksCreated,'subtasks_updated'=>0];
     }
 }
