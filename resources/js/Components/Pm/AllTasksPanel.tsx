@@ -5,6 +5,7 @@ import { TaskComposerModal } from './TaskComposer';
 import { pmApi } from '../../lib/pmApi';
 import { TASK_STATUSES } from '../../types/pm';
 import { EmptyState, Pill, SortSelect, btnChip, btnSecondary, compareDates, type SortOption, type Tone } from './ui/kit';
+import MultiSelect from './ui/MultiSelect';
 import { resolveEmployeeName, useEmployees } from './Projects/ui';
 
 /** A task row from the synced board (Today data). Used for standalone tasks that live outside any project. */
@@ -227,10 +228,10 @@ export default function AllTasksPanel({
   quickParam?: string | null;
 }) {
   const [search, setSearch] = useState('');
-  const [project, setProject] = useState('');
-  const [staff, setStaff] = useState('');
-  const [status, setStatus] = useState('');
-  const [priority, setPriority] = useState('');
+  const [project, setProject] = useState<string[]>([]);
+  const [staff, setStaff] = useState<string[]>([]);
+  const [status, setStatus] = useState<string[]>([]);
+  const [priority, setPriority] = useState<string[]>([]);
   const [quick, setQuick] = useState<QuickKey>('all');
   const [sort, setSort] = useState<TaskSort>('default');
   const [limit, setLimit] = useState(PAGE);
@@ -251,7 +252,7 @@ export default function AllTasksPanel({
     }
   }, [quickParam]);
 
-  const projects = useMemo(() => Array.from(new Set(rows.map((t) => t.projectName).filter((x): x is string => Boolean(x)))).sort(), [rows]);
+  const projects = useMemo(() => { const named = Array.from(new Set(rows.map((t) => t.projectName).filter((x): x is string => Boolean(x)))).sort(); return rows.some((t) => !t.projectName) ? [...named, 'Standalone task'] : named; }, [rows]);
   const staffNames = useMemo(
     () => Array.from(new Set(rows.flatMap((t) => [...t.assignees, ...t.subs.flatMap((s) => s.assignees)]))).filter(Boolean).sort(),
     [rows]
@@ -269,20 +270,21 @@ export default function AllTasksPanel({
   }, [rows]);
 
   const counts = useMemo(() => Object.fromEntries(QUICK.map((q) => [q.key, rows.filter((t) => q.test(t, today)).length])) as Record<QuickKey, number>, [rows, today]);
-  const filterActive = Boolean(staff || status);
+  const filterActive = staff.length > 0 || status.length > 0;
+  const anyFilter = filterActive || project.length > 0 || priority.length > 0 || search.trim() !== '' || quick !== 'all';
 
-  const subMatches = (s: SubRow) => (!staff || s.assignees.includes(staff)) && (!status || s.status === status);
+  const subMatches = (s: SubRow) => (!staff.length || s.assignees.some((a) => staff.includes(a))) && (!status.length || status.includes(s.status));
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     const test = QUICK.find((x) => x.key === quick)!.test;
     const filtered = rows.filter((t) => {
       if (!test(t, today)) return false;
-      if (project && t.projectName !== project) return false;
-      if (priority && t.priority !== priority) return false;
+      if (project.length && !project.includes(t.projectName ?? 'Standalone task')) return false;
+      if (priority.length && !(t.priority && priority.includes(t.priority))) return false;
       // Staff / status match the task itself or any of its sub-tasks.
-      if (staff && !t.assignees.includes(staff) && !t.subs.some((s) => s.assignees.includes(staff))) return false;
-      if (status && t.status !== status && !t.subs.some((s) => s.status === status)) return false;
+      if (staff.length && !t.assignees.some((a) => staff.includes(a)) && !t.subs.some((s) => s.assignees.some((a) => staff.includes(a)))) return false;
+      if (status.length && !status.includes(t.status) && !t.subs.some((s) => status.includes(s.status))) return false;
       if (!q) return true;
       return [t.title, t.description, t.projectName, t.status, t.priority, ...t.assignees, ...t.tags, ...t.subs.map((s) => s.title)]
         .filter(Boolean)
@@ -342,28 +344,17 @@ export default function AllTasksPanel({
           placeholder="Search tasks and sub-tasks…"
           className={`${field} sm:col-span-2 lg:col-span-1`}
         />
-        <select value={project} onChange={(e) => { setProject(e.target.value); reset(); }} className={field} aria-label="Project">
-          <option value="">All projects</option>
-          {projects.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
-        <select value={staff} onChange={(e) => { setStaff(e.target.value); reset(); }} className={field} aria-label="Staff">
-          <option value="">All staff</option>
-          {staffNames.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
-        <select value={status} onChange={(e) => { setStatus(e.target.value); reset(); }} className={field} aria-label="Status">
-          <option value="">All statuses</option>
-          {statuses.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
-        <select value={priority} onChange={(e) => { setPriority(e.target.value); reset(); }} className={field} aria-label="Priority">
-          <option value="">All priorities</option>
-          {priorities.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
+        <MultiSelect label="Projects" allLabel="All projects" options={projects} value={project} onChange={(v) => { setProject(v); reset(); }} className={field} />
+        <MultiSelect label="Staff" allLabel="All staff" options={staffNames} value={staff} onChange={(v) => { setStaff(v); reset(); }} className={field} />
+        <MultiSelect label="Statuses" allLabel="All statuses" options={statuses} value={status} onChange={(v) => { setStatus(v); reset(); }} className={field} />
+        <MultiSelect label="Priorities" allLabel="All priorities" options={priorities} value={priority} onChange={(v) => { setPriority(v); reset(); }} className={field} />
         <SortSelect value={sort} onChange={(v) => { setSort(v); reset(); }} options={TASK_SORTS} className={field} />
       </div>
 
-      <div className="px-4 py-2 text-xs text-slate-500">
-        Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total
-        {filterActive && ' · sub-tasks that match your staff/status filter are highlighted'}
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-slate-500">
+        {anyFilter && <button type="button" className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button>}
+        <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total
+        {filterActive && ' · sub-tasks that match your staff/status filter are highlighted'}</span>
       </div>
 
       {loading && rows.length === 0 ? (
