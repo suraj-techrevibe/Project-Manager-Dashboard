@@ -24,6 +24,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     ?? plans[plans.length - 1];
   const [err, setErr] = useState<string | null>(null); const [closing, setClosing] = useState<Plan | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false);
+  const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
   const { send, busy, msg } = useSend(api);
@@ -42,10 +43,12 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const unsent = doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st));
   const patchTask = (taskId: number, fn: (t: Task) => void) => api.update((d) => { const t = d.tasks.find((x) => x.id === taskId); if (t) fn(t); });
 
-  /** Reschedule: take the task out of this week and into the next open week (creating it if needed), moving its due date with it. */
-  const moveNext = (t: Task) => {
-    const hrsNow = planHours(p, t); let target = plans.find((x) => x.start > p.end && x.status !== 'closed'); let tid = target?.id ?? doc.nid;
-    if (!target) { const s = addDays(p.end, 1); api.update((d) => { d.plans.push({ id: d.nid++, name: 'New week', start: s, end: addDays(s, 5), notes: '', tids: [], base: [], status: 'draft' }); }); target = { id: tid, name: 'New week', start: s, end: addDays(s, 5), notes: '', tids: [], base: [], status: 'draft' }; }
+  /** Reschedule: take the task out of this week and into the next or previous open week (creating it if needed), moving its due date with it. */
+  const move = (t: Task, dir: 1 | -1) => {
+    const hrsNow = planHours(p, t);
+    let target = dir === 1 ? plans.find((x) => x.start > p.end && x.status !== 'closed') : [...plans].reverse().find((x) => x.end < p.start && x.status !== 'closed');
+    const tid = target?.id ?? doc.nid;
+    if (!target) { const s = dir === 1 ? addDays(p.end, 1) : addDays(p.start, -6); target = { id: tid, name: 'New week', start: s, end: addDays(s, 5), notes: '', tids: [], base: [], status: 'draft' }; const made = target; api.update((d) => { d.plans.push({ ...made, id: d.nid++ }); }); }
     const dest = target;
     api.update((d) => { const x = d.plans.find((y) => y.id === tid); if (!x) return; if (!x.tids.includes(t.id)) x.tids.push(t.id); x.allocations ??= {}; x.allocations[String(t.id)] = hrsNow; const tk = d.tasks.find((y) => y.id === t.id); if (tk && (tk.due < dest.start || tk.due > dest.end)) tk.due = dest.end; });
     remove(t.id);
@@ -76,7 +79,8 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
           <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
           <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-20 !py-1" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
           <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} !py-1`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
-          {!locked && <><button type="button" className="text-xs text-indigo-700 underline" title="Move to the next open week and shift the due date" onClick={() => moveNext(t)}>Next week →</button>
+          {!locked && <><button type="button" className="text-xs text-indigo-700 underline" title="Move to the previous open week and shift the due date" onClick={() => move(t, -1)}>← Prev week</button>
+            <button type="button" className="text-xs text-indigo-700 underline" title="Move to the next open week and shift the due date" onClick={() => move(t, 1)}>Next week →</button>
             <button type="button" className="text-xs text-slate-500 underline" title="Back to the project backlog" onClick={() => remove(t.id)}>Remove</button></>}
         </span></div>
       {!who && <p className="mt-1 text-xs text-amber-700">No owner yet</p>}
@@ -86,12 +90,13 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
 
   const card = (pid: number, title: string, adhoc = false) => {
     const ts = inWeek.filter((t) => t.pid === pid); const h = ts.reduce((a, t) => a + planHours(p, t), 0);
+    const isShut = shut.includes(pid);
     return <Card key={pid}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{ts.length} task{ts.length === 1 ? '' : 's'} · {hr(h)} this week</span></div>
-        {!locked && !adhoc && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
-      {ts.map(row)}
-      {!ts.length && <p className={`${muted} mt-2`}>{adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.'}</p>}
-      {adhoc && !locked && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{ts.length} task{ts.length === 1 ? '' : 's'} · {hr(h)} this week</span></div>
+        {!locked && !adhoc && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
+      {!isShut && ts.map(row)}
+      {!isShut && !ts.length && <p className={`${muted} mt-2`}>{adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.'}</p>}
+      {adhoc && !locked && !isShut && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
         <input aria-label="Ad-hoc task title" className={`${inputCls} min-w-[14rem] flex-1`} placeholder="Quick task: what is it? (Enter to add)" value={qa.title} onChange={(e) => setQa({ ...qa, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }} />
         <PersonPicker api={api} ctx={ctx} value={qa.who} label="Who" from={p.start} to={p.end} onChange={(v) => setQa({ ...qa, who: v })} />
         <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label="Ad-hoc hours" step="0.5" className="w-20 !py-1" value={qa.h} onCommit={(n) => setQa((q) => ({ ...q, h: n }))} /></label>
@@ -119,6 +124,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-3">
         {!locked && <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
           <button type="button" className={btnSecondary} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>
           {addable.length > 0 && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => e.target.value && setExtra([...extra, +e.target.value])}><option value="">+ Add a project to this week…</option>{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</div>}
         {pull && <Card><p className={`${muted} mb-2`}>Tasks waiting in project backlogs. Add puts them in this week with their full estimate; change the hours after.</p>
