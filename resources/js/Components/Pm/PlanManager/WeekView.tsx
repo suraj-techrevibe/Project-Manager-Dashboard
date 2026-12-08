@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
-import { STAGES, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
+import { STAGES, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
 import ImportExisting from './ImportExisting';
 import { newTask } from './actions';
 import { approvePlan, editPlan } from './planOps';
 import { CarryoverReview, Status, nextWeek } from './PlansView';
 import { closePlan } from './planOps';
-import TaskmanduWeek from './TaskmanduWeek';
+import { addExternal } from './extActions';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { Bar, Card, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
@@ -28,6 +28,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const DEFAULT_STAGES: Stage[] = ['unpushed', 'assigned', 'progress', 'review', 'blocked'];
   const [stages, setStages] = useState<Stage[]>(DEFAULT_STAGES);
   const toggleStage = (k: Stage) => setStages((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]));
+  const [showExt, setShowExt] = useState(true);
   const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
@@ -68,7 +69,17 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const matched = doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && ctx.matches?.[String(t.id)]);
   const adhocId = doc.projects.find((x) => x.name === ADHOC)?.id;
   const inWeek = doc.tasks.filter((t) => p.tids.includes(t.id) && state(ctx, t) !== 'cancelled' && !drafts.includes(t.id));
-  const pids = [...new Set([...inWeek.map((t) => t.pid), ...extra])].filter((x) => x !== adhocId);
+  // Open Taskmandu tasks due this week that are not in the plan (not linked to it, not matched by title).
+  const inPlanTm = new Set(doc.tasks.filter((t) => p.tids.includes(t.id) && t.tmid).map((t) => String(t.tmid)));
+  const matchedTm = new Set(Object.values(ctx.matches ?? {}).map((m) => m.task_id));
+  const weekExt = ctx.ext.filter((x) => !!x.due && x.due >= p.start && x.due <= p.end && !inPlanTm.has(x.task_id) && !matchedTm.has(x.task_id));
+  const extStage = (x: ExtCard): Stage => (x.status === 'In Review' ? 'review' : x.status === 'Blocked' ? 'blocked' : x.status === 'In Progress' ? 'progress' : 'assigned');
+  const extShown = showExt ? weekExt.filter((x) => stages.includes(extStage(x))) : [];
+  const docPid = (x: ExtCard) => doc.projects.find((pr) => pr.taskmandu_project_id === x.project_id)?.id;
+  const extByPid = extShown.reduce<Record<number, ExtCard[]>>((m, x) => { const k = docPid(x); if (k !== undefined) (m[k] ??= []).push(x); return m; }, {});
+  const extOnly = Object.entries(extShown.filter((x) => docPid(x) === undefined).reduce<Record<string, ExtCard[]>>((m, x) => { (m[x.project_id ?? 'none'] ??= []).push(x); return m; }, {}))
+    .map(([k, rows], i) => ({ pid: -(100 + i), title: api.projects.find((pr) => pr._id === k)?.name ?? rows[0].project_name ?? 'Taskmandu project', rows }));
+  const pids = [...new Set([...inWeek.map((t) => t.pid), ...extra, ...Object.keys(extByPid).map(Number)])].filter((x) => x !== adhocId);
   const backlog = doc.tasks.filter((t) => shown(ctx, t) === 'backlog' && !p.tids.includes(t.id) && t.pid !== adhocId);
   const addable = doc.projects.filter((x) => x.id !== adhocId && !pids.includes(x.id));
   const warns = [...R.warnings, ...capacityWarnings(cap, ctx.people.map((s) => s.id).filter((i) => R.staff[i]?.t.length))];
@@ -93,16 +104,26 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     </div>;
   };
 
-  const card = (pid: number, title: string, adhoc = false) => {
+  const extRow = (x: ExtCard) => { const s = STAGES.find((y) => y.key === extStage(x))!; const who = (x.assignee ?? '').split(',')[0]?.trim() || 'Unassigned';
+    return <div key={x.task_id} className="-mx-2 flex flex-wrap items-center gap-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2 text-sm">
+      {x.url ? <a href={x.url} target="_blank" rel="noreferrer" className="min-w-0 max-w-[26rem] truncate font-medium text-slate-900 hover:text-indigo-700">{x.title}</a> : <b className="min-w-0 max-w-[26rem] truncate">{x.title}</b>}
+      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
+      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800" title="Open in Taskmandu, not part of this plan yet">In Taskmandu, not in plan</span>
+      <span className="ml-auto flex flex-wrap items-center gap-3"><span className={muted}>{who}</span><span className={muted}>{x.hours ? hr(x.hours) : 'no estimate'}</span><span className={muted}>{x.due ? dn(x.due) : ''}</span>
+        {!locked && <button type="button" className="text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}</span></div>; };
+
+  const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
     const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter((t) => stages.includes(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
     const isShut = shut.includes(pid);
     return <Card key={pid}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
+        {!locked && extRows.length > 0 && !isShut && <button type="button" className={btnSecondary} onClick={() => addExternal(api, ctx, p, extRows)}>Add {extRows.length} from Taskmandu</button>}
         {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
-        {!locked && !adhoc && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
+        {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
       {!isShut && ts.map(row)}
-      {!isShut && !ts.length && <p className={`${muted} mt-2`}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}
+      {!isShut && extRows.map(extRow)}
+      {!isShut && !ts.length && !extRows.length && <p className={`${muted} mt-2`}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}
       {!isShut && ts.length > 0 && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
       {adhoc && !locked && !isShut && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
         <input aria-label="Ad-hoc task title" className={`${inputCls} min-w-[14rem] flex-1`} placeholder="Quick task: what is it? (Enter to add)" value={qa.title} onChange={(e) => setQa({ ...qa, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }} />
@@ -117,7 +138,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       <button type="button" className={btnSecondary} disabled={idx <= 0} onClick={() => go({ v: 'week', id: plans[idx - 1].id })} aria-label="Previous week">‹</button>
       <select aria-label="Week" className={`${inputCls} font-semibold`} value={p.id} onChange={(e) => go({ v: 'week', id: +e.target.value })}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {dn(x.start)} – {dn(x.end)}</option>)}</select>
       <button type="button" className={btnSecondary} disabled={idx >= plans.length - 1} onClick={() => go({ v: 'week', id: plans[idx + 1].id })} aria-label="Next week">›</button>
-      <Status p={p} /><span className={muted}>{R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}</span>
+      <Status p={p} /><span className={muted}>{R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{weekExt.length ? ` · +${weekExt.length} in Taskmandu, not planned` : ''}</span>
       <span className="ml-auto flex flex-wrap gap-2">
         <button type="button" className={btnSecondary} onClick={newWeek}>+ New week</button>
         <button type="button" className={btnSecondary} onClick={() => go({ v: 'edit', id: p.id })} title="Dates, notes, leave, meeting and QA hours, change log">Week settings</button>
@@ -130,6 +151,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       <span className={`${muted} mr-1`}>Show</span>
       {STAGES.map((s) => { const n = inWeek.filter((t) => stage(ctx, t) === s.key).length; const on = stages.includes(s.key);
         return <button key={s.key} type="button" aria-pressed={on} onClick={() => toggleStage(s.key)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${on ? s.on : `${s.cls} opacity-70 hover:opacity-100`}`}>{s.label} <span className="tabular-nums">{n}</span></button>; })}
+      <button type="button" aria-pressed={showExt} onClick={() => setShowExt(!showExt)} title="Open Taskmandu tasks due this week that are not in the plan" className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 transition ${showExt ? 'bg-sky-600 text-white ring-sky-600' : 'bg-white text-sky-800 ring-sky-300 opacity-70 hover:opacity-100'}`}>In Taskmandu only <span className="tabular-nums">{weekExt.length}</span></button>
       {(stages.length !== DEFAULT_STAGES.length || stages.some((k) => !DEFAULT_STAGES.includes(k))) && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => setStages(DEFAULT_STAGES)}>Reset (hide completed)</button>}
     </div>
     {matched.length > 0 && !locked && <Warn tone="i">{matched.length} task{matched.length === 1 ? ' in this week already exists' : 's in this week already exist'} in Taskmandu (same title). They are not counted as unsent and will never be created twice. <button type="button" className="ml-1 font-semibold underline" disabled={busy} onClick={() => void send(matched.map((t) => t.id), false)}>Link {matched.length === 1 ? 'it' : 'them'} now</button></Warn>}
@@ -144,10 +166,10 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
           {addable.length > 0 && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => e.target.value && setExtra([...extra, +e.target.value])}><option value="">+ Add a project to this week…</option>{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</div>}
         {pull && <Card><p className={`${muted} mb-2`}>Tasks waiting in project backlogs. Add puts them in this week with their full estimate; change the hours after.</p>
           {backlog.length ? backlog.map((t) => <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{t.title || 'Untitled'} <span className={muted}>· {doc.projects.find((x) => x.id === t.pid)?.name} · {hr(hours(t))}</span></span><button type="button" className={btnSecondary} onClick={() => { include(t.id); if (!pids.includes(t.pid)) setExtra([...extra, t.pid]); }}>Add</button></div>) : <p className="text-sm text-slate-500">The backlog is empty.</p>}</Card>}
-        {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project'))}
-        {!pids.length && <Card><p className="text-sm text-slate-600">No project work in this week yet. Pull tasks from the backlog or add a project above.</p></Card>}
+        {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project', false, extByPid[pid] ?? []))}
+        {!pids.length && !extOnly.length && <Card><p className="text-sm text-slate-600">No project work in this week yet. Pull tasks from the backlog or add a project above.</p></Card>}
         {card(adhocId ?? -1, ADHOC, true)}
-        <TaskmanduWeek api={api} ctx={ctx} plan={p} />
+        {extOnly.map((g) => card(g.pid, g.title, false, g.rows))}
       </div>
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Team this week">
         <Card><h3 className="text-sm font-semibold text-slate-900">Team this week</h3><p className={`${muted} mb-2`}>Planned vs productive hours, including work already in Taskmandu. Leave is taken off automatically. This only warns.</p>
