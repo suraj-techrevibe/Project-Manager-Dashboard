@@ -7,6 +7,7 @@ import { newTask } from './actions';
 import { approvePlan, editPlan } from './planOps';
 import { CarryoverReview, Status, nextWeek } from './PlansView';
 import { closePlan } from './planOps';
+import TaskmanduWeek from './TaskmanduWeek';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { Bar, Card, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
@@ -146,6 +147,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project'))}
         {!pids.length && <Card><p className="text-sm text-slate-600">No project work in this week yet. Pull tasks from the backlog or add a project above.</p></Card>}
         {card(adhocId ?? -1, ADHOC, true)}
+        <TaskmanduWeek api={api} ctx={ctx} plan={p} />
       </div>
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Team this week">
         <Card><h3 className="text-sm font-semibold text-slate-900">Team this week</h3><p className={`${muted} mb-2`}>Planned vs productive hours, including work already in Taskmandu. Leave is taken off automatically. This only warns.</p>

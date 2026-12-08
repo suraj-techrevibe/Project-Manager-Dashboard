@@ -36,7 +36,7 @@ export type Doc = {
 export type Live = { status: string; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
-export type ExtCard = { task_id: string; project_id: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; priority: string | null; url: string | null };
+export type ExtCard = { task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; priority: string | null; url: string | null };
 /** Leave and days off from Taskmandu's calendar. */
 export type TeamLeave = { id: string; employee_id: string; name: string; type: string; start: string; end: string; status: 'Approved' | 'Pending'; reason: string };
 export type TeamCal = { from: string; to: string; leaves: TeamLeave[]; days_off: { title: string; start: string; end: string; office_closed: boolean }[]; events: { title: string; start: string; end: string; category: string }[]; notes: string[] };

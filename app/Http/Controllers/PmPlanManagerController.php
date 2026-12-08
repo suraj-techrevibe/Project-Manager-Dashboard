@@ -39,6 +39,7 @@ class PmPlanManagerController extends Controller
         return response()->json(['cards' => $cards->map(fn (PmCard $c) => [
             'task_id' => (string) $c->task_id,
             'project_id' => $c->project_id,
+            'project_name' => $c->project_name,
             'title' => $c->title,
             'assignee' => $c->assignee,
             'due' => $c->due_at?->toDateString(),

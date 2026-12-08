@@ -6,6 +6,13 @@ import { muted } from './shared';
 
 const first = (c: ExtCard) => (c.assignee ?? '').split(',').map((x) => x.trim()).filter(Boolean)[0] ?? '';
 
+/** A plan task linked to an existing Taskmandu task (never created again there). */
+export function importedTask(ctx: Ctx, d: { nid: number }, pid: number, x: ExtCard): Task {
+  const who = ctx.people.find((s) => sameName(s.name, first(x)))?.id ?? '';
+  return { id: d.nid++, pid, title: x.title, desc: '', who, due: x.due ?? '', pri: PRIORITIES.includes(x.priority as never) ? (x.priority as string) : 'Medium', st: 'todo', doneOn: '', imported: true, tmid: x.task_id, sent_at: new Date().toISOString(),
+    subs: [{ id: d.nid++, phase: 'Build', title: x.title, hrs: x.hours || 0, act: '' }] };
+}
+
 /**
  * Pulls tasks that already exist and are open in Taskmandu for this business into the Plan manager.
  * They are linked to the real task (never created again), so their hours and cost count in the plan.
@@ -23,8 +30,7 @@ export default function ImportExisting({ api, ctx, pid, planId }: { api: PlanApi
     api.update((d) => {
       chosen.forEach((x) => {
         const who = ctx.people.find((s) => sameName(s.name, first(x)))?.id ?? '';
-        const t: Task = { id: d.nid++, pid, title: x.title, desc: '', who, due: x.due ?? '', pri: PRIORITIES.includes(x.priority as never) ? (x.priority as string) : 'Medium', st: 'todo', doneOn: '', imported: true, tmid: x.task_id, sent_at: new Date().toISOString(),
-          subs: [{ id: d.nid++, phase: 'Build', title: x.title, hrs: x.hours || 0, act: '' }] };
+        const t = importedTask(ctx, d, pid, x);
         d.tasks.push(t);
         const plan = planId ? d.plans.find((p) => p.id === planId) : null; if (plan) plan.tids.push(t.id);
       });
