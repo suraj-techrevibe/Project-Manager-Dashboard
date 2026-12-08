@@ -169,6 +169,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       <div className="space-y-3">
         {<div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
+          {!locked && <button type="button" className={btnSecondary} onClick={() => go({ v: 'paste', plan: p.id })} title="Paste a plan note; its tasks are created and added to this week">Paste plan</button>}
           {!locked && <><button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
           <button type="button" className={btnSecondary} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>
           {(addable.length > 0 || freeTm.length > 0) && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v.startsWith('tm:')) addTmProject(v.slice(3)); else setExtra([...extra, +v]); }}><option value="">+ Add a project to this week…</option>

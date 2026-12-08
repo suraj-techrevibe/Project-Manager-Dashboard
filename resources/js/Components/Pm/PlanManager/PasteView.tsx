@@ -3,6 +3,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
 import { PLAN_EXAMPLE, PLAN_TEMPLATE, parsePlanText, type PastedPlan, type PastedProject, type PastedTask, type PastedWeek, type ProjectKey } from '../../../lib/parsePlanText';
 import { PHASES, PRIORITIES, blankStaff, hours, hr, money, num, rate, person, sameName, type Doc, type Project, type Task } from '../../../lib/pmPlan';
+import { editPlan } from './planOps';
 import { PersonPicker } from './TaskEditor';
 import { Card, H2, NumField, Warn, inputCls, lbl, muted, type Props } from './shared';
 
@@ -14,14 +15,15 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '');
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** Paste a full plan note, check the prefilled fields, then create the project details, tasks and weekly plan in one go. */
-export default function PasteView({ api, ctx, go, id }: Props & { id?: number }) {
+export default function PasteView({ api, ctx, go, id, forPlan }: Props & { id?: number; forPlan?: number }) {
   const { doc } = ctx;
+  const target_ = forPlan ? doc.plans.find((p) => p.id === forPlan && p.status !== 'closed') : undefined;
   const [paste, setPaste] = useState('');
   const [parsed, setParsed] = useState<PastedPlan | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [target, setTarget] = useState('');
   const [edits, setEdits] = useState<PastedProject>({});
-  const [planPick, setPlanPick] = useState('');
+  const [planPick, setPlanPick] = useState(target_ ? String(target_.id) : '');
   const [week, setWeek] = useState<PastedWeek>({ name: '', start: '', end: '', notes: '' });
   const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
@@ -44,7 +46,8 @@ export default function PasteView({ api, ctx, go, id }: Props & { id?: number })
     if (!r.tasks.length && !Object.keys(r.project).length) { setError(r.notes[r.notes.length - 1] ?? 'Nothing to import.'); return; }
     setError(''); setParsed(r); setEdits({}); setTarget(matchTarget(r.project.name, r.project.kind));
     setRows(r.tasks.map((t, key) => ({ ...t, key, who: t.owner.id })));
-    if (r.week) {
+    if (target_) { setWeek({ name: '', start: '', end: '', notes: '' }); setPlanPick(String(target_.id)); }
+    else if (r.week) {
       const start = r.week.start || (r.week.end ? addDays(r.week.end, -5) : addDays(ctx.today, (7 - new Date(`${ctx.today}T00:00:00Z`).getUTCDay()) % 7));
       setWeek({ name: r.week.name || 'New plan', start, end: r.week.end || addDays(start, 5), notes: r.week.notes });
       const same = drafts.find((p) => r.week!.name && sameName(p.name, r.week!.name));
@@ -80,7 +83,7 @@ export default function PasteView({ api, ctx, go, id }: Props & { id?: number })
     : '';
 
   const create = () => {
-    let pid = 0, planId = 0;
+    let pid = 0, planId = 0; const late: { id: number; h: number }[] = []; const lateId = target_ && target_.status !== 'draft' && planPick === String(target_.id) ? target_.id : 0;
     api.update((d: Doc) => {
       let pr = existing ? d.projects.find((p) => p.id === existing.id) : undefined;
       if (!pr) {
@@ -101,10 +104,13 @@ export default function PasteView({ api, ctx, go, id }: Props & { id?: number })
         const task: Task = { id: d.nid++, pid, title: r.title.trim(), desc: r.desc, who: r.who, due: r.due, pri: r.pri, st: 'todo', doneOn: '',
           subs: (r.subs.length ? r.subs : [{ phase: 'Build', title: '', hrs: 0 }]).map((s) => ({ id: d.nid++, phase: s.phase, title: s.title, hrs: num(s.hrs), act: '' as const })) };
         d.tasks.push(task);
+        if (lateId) late.push({ id: task.id, h: hours(task) });
         if (plan) { plan.tids.push(task.id); plan.allocations ??= {}; plan.allocations[String(task.id)] = hours(task); }
       });
     });
     if (!pid) return;
+    if (lateId && late.length) editPlan(api, lateId, (x) => { x.allocations ??= {}; late.forEach((l) => { if (!x.tids.includes(l.id)) x.tids.push(l.id); x.allocations![String(l.id)] = l.h; }); });
+    if (target_) { go({ v: 'week', id: target_.id }); return; }
     go(planId ? { v: 'edit', id: planId } : { v: 'pedit', id: pid });
   };
 
@@ -149,7 +155,7 @@ export default function PasteView({ api, ctx, go, id }: Props & { id?: number })
     <Card><H2>Weekly plan</H2>
       <div className="mt-2 flex flex-wrap gap-3">
         <label className={lbl}>Add these tasks to<select className={`${inputCls} mt-1 block w-64`} value={planPick} onChange={(e) => { setPlanPick(e.target.value); if (e.target.value === 'new' && !week.start) { const start = addDays(ctx.today, (7 - new Date(`${ctx.today}T00:00:00Z`).getUTCDay()) % 7); setWeek({ name: 'New plan', start, end: addDays(start, 5), notes: '' }); } }}>
-          <option value="">Backlog only (no weekly plan)</option><option value="new">New weekly plan</option>{drafts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <option value="">Backlog only (no weekly plan)</option><option value="new">New weekly plan</option>{drafts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}{target_ && target_.status !== 'draft' && <option value={target_.id}>{target_.name} (approved)</option>}</select></label>
         {planPick === 'new' && <>
           <label className={lbl}>Name<input className={`${inputCls} mt-1 block w-60`} value={week.name} onChange={(e) => setWeek({ ...week, name: e.target.value })} /></label>
           <label className={lbl}>Start<input type="date" className={`${inputCls} mt-1 block`} value={week.start} onChange={(e) => setWeek({ ...week, start: e.target.value })} /></label>

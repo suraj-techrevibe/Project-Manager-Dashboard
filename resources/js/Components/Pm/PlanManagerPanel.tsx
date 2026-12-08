@@ -45,7 +45,8 @@ export default function PlanManagerPanel() {
   if (loading && !ctx) return <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">Loading Plan manager…</div>;
   if (!ctx) return <Warn tone="r">{loadError ?? 'Could not load the Plan manager.'} <button type="button" className="underline" onClick={() => void api.reload()}>Try again</button></Warn>;
   const props = { api, ctx, go };
-  const activeTab = TABS.find((t) => t.group.includes(view.v));
+  const tabOf = view.v === 'paste' && view.plan ? 'week' : TABS.find((t) => t.group.includes(view.v))?.key;
+  const activeTab = TABS.find((t) => t.key === tabOf);
   const tabGuide = PLAN_MANAGER_TAB_GUIDES[view.v === 'week' ? 'plans' : view.v] ?? (view.v === 'proposal' ? PLAN_MANAGER_TAB_GUIDES.projects : undefined);
   return <div className="flex flex-col gap-4">
     <div className="print:hidden"><div className="flex flex-wrap items-center justify-between gap-2"><div>
@@ -53,7 +54,7 @@ export default function PlanManagerPanel() {
       <div className="flex items-center gap-2"><span role="status" className={`text-xs ${save === 'saved' ? 'text-slate-500' : save === 'saving' ? 'text-slate-500' : 'font-medium text-red-700'}`}>{saveText}</span>
         {(save === 'conflict' || save === 'error') && <button type="button" className={btnSecondary} onClick={() => void (save === 'conflict' ? api.reload() : api.retry())}>{save === 'conflict' ? 'Reload' : 'Retry'}</button>}
         <button type="button" className={btnSecondary} onClick={() => void api.reload()} disabled={save === 'saving'} title="Reload the workspace and Taskmandu status">Refresh{api.loadedAt ? ` · ${api.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</button></div></div>
-      <div className="mt-3 flex flex-wrap items-center gap-2" role="tablist">{TABS.map((t) => { const on = t.group.includes(view.v); return <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go({ v: t.to })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${on ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t.label}{t.key === 'projects' && inboxCount > 0 && <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${on ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>{inboxCount}</span>}</button>; })}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div>
+      <div className="mt-3 flex flex-wrap items-center gap-2" role="tablist">{TABS.map((t) => { const on = t.key === tabOf; return <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go({ v: t.to })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${on ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t.label}{t.key === 'projects' && inboxCount > 0 && <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${on ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>{inboxCount}</span>}</button>; })}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div>
       {activeTab?.sub && <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label={`${activeTab.label} sections`}>{activeTab.sub.map(([v, l]) => { const on = view.v === v || (v === 'projects' && ['pedit', 'proposal'].includes(view.v)); return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => go({ v })} className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-100'}`}>{l}{v === 'requests' && inboxCount > 0 ? ` (${inboxCount})` : ''}</button>; })}</div>}
     </div>
     {view.v === 'week' && <WeekView key={view.id ?? 'now'} {...props} id={view.id} />}
@@ -69,6 +70,6 @@ export default function PlanManagerPanel() {
     {view.v === 'profit' && <ProfitView {...props} />}
     {view.v === 'guide' && <GuideView {...props} />}
     {view.v === 'calendar' && <CalendarView {...props} />}
-    {view.v === 'paste' && <PasteView key={view.id ?? 'any'} {...props} id={view.id} />}
+    {view.v === 'paste' && <PasteView key={`${view.id ?? 'any'}-${view.plan ?? ''}`} {...props} id={view.id} forPlan={view.plan} />}
   </div>;
 }
