@@ -17,6 +17,7 @@ export function usePlanManager() {
   const { employees } = useEmployees();
   const [doc, setDoc] = useState<Doc | null>(null);
   const [live, setLive] = useState<Record<string, Live>>({});
+  const [matches, setMatches] = useState<NonNullable<Ctx['matches']>>({});
   const [ext, setExt] = useState<ExtCard[]>([]);
   const [cal, setCal] = useState<TeamCal | null>(null);
   const [projects, setProjects] = useState<TaskmanduProject[]>([]);
@@ -41,7 +42,7 @@ export function usePlanManager() {
       const loadedDoc = plan.data.doc ?? null;
       if (loadedDoc) loadedDoc.requests ??= [];
       docRef.current = loadedDoc; revision.current = plan.data.revision; dirty.current = false;
-      setDoc(loadedDoc); setLive(plan.data.live ?? {}); setSave('saved'); setSaveError(null); setLoadedAt(new Date());
+      setDoc(loadedDoc); setLive(plan.data.live ?? {}); setMatches(plan.data.matches ?? {}); setSave('saved'); setSaveError(null); setLoadedAt(new Date());
       if (list) setProjects(list.data.projects);
     } catch (e) { setLoadError(errorText(e, 'Could not load the Plan manager.')); }
     finally { setLoading(false); }
@@ -54,7 +55,7 @@ export function usePlanManager() {
     if (!dirty.current || !docRef.current) return Promise.resolve();
     dirty.current = false; setSave('saving');
     const run = pmApi.savePlanManager(revision.current, docRef.current).then(({ data }) => {
-      revision.current = data.revision; setLive(data.live ?? {}); if (!dirty.current) setSave('saved');
+      revision.current = data.revision; setLive(data.live ?? {}); setMatches(data.matches ?? {}); if (!dirty.current) setSave('saved');
     }).catch((e) => {
       dirty.current = true;
       if (e?.response?.status === 409) { setSave('conflict'); setSaveError(errorText(e, 'Changed somewhere else.')); } else { setSave('error'); setSaveError(errorText(e, 'Could not save.')); }
@@ -121,12 +122,12 @@ export function usePlanManager() {
     await flush();
     if (stateRef.current === 'conflict' || stateRef.current === 'error') throw new Error('Fix the save problem first.');
     const { data } = await pmApi.sendPlanManager(ids, update_);
-    docRef.current = data.doc ?? docRef.current; revision.current = data.revision; setDoc(data.doc ?? null); setLive(data.live ?? {});
+    docRef.current = data.doc ?? docRef.current; revision.current = data.revision; setDoc(data.doc ?? null); setLive(data.live ?? {}); setMatches(data.matches ?? {});
     return data.results;
   }, [flush]);
 
   const people = useMemo(() => mergePeople(doc?.staff ?? [], employees), [doc?.staff, employees]);
-  const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, ext, today: today(), cal } : null), [doc, people, live, ext, cal]);
+  const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, matches, ext, today: today(), cal } : null), [doc, people, live, matches, ext, cal]);
 
   return { ctx, update, send, reload: load, loading, loadError, save, saveError, loadedAt, employees, projects, retry: flush };
 }

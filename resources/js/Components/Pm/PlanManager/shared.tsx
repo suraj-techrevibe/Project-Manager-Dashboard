@@ -32,7 +32,7 @@ export const LABEL: Record<Shown, string> = { backlog: 'Backlog', planned: 'Plan
 export const StatePill = ({ ctx, t }: { ctx: Ctx; t: Task }) => { const k = shown(ctx, t); return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATE_CLS[k]}`}>{LABEL[k]}</span>; };
 /** One badge for the whole journey: Not pushed, or the live Taskmandu stage (so you know what not to push again). */
 export const StagePill = ({ ctx, t }: { ctx: Ctx; t: Task }) => { const k = stage(ctx, t); if (k === 'cancelled') return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">Cancelled</span>; const s = STAGES.find((x) => x.key === k)!;
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`} title={k === 'unpushed' ? 'Not in Taskmandu yet' : 'Already in Taskmandu, it will not be pushed again'}>{k === 'unpushed' ? s.label : `✓ ${s.label}`}</span>; };
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`} title={k === 'unpushed' ? 'Not in Taskmandu yet' : !t.tmid ? 'Found in Taskmandu with the same title. It will be linked, never created again.' : 'Already in Taskmandu, it will not be pushed again'}>{k === 'unpushed' ? s.label : `✓ ${s.label}${!t.tmid ? ' · matched' : ''}`}</span>; };
 export const SentPill = ({ ctx, t }: { ctx: Ctx; t: Task }) => {
   if (!t.tmid) return null; const l = ctx.live[t.tmid];
   return <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800">{l ? `Taskmandu: ${l.status}` : 'Sent to Taskmandu'}</span>;

@@ -90,6 +90,14 @@ class PmPlanManagerController extends Controller
         $staff = collect($doc['staff'])->keyBy('id');
         $projects = collect($doc['projects'])->keyBy('id');
 
+        // Refresh the local mirror first, so a task already in Taskmandu is recognised, linked and never created twice.
+        try {
+            $sync->run();
+        } catch (Throwable) {
+            // Matching falls back to the last mirror.
+        }
+        $matches = $this->matches($doc);
+
         $payload = [];
         $map = [];
         $results = [];
@@ -99,6 +107,15 @@ class PmPlanManagerController extends Controller
                 continue;
             }
             $task = $doc['tasks'][$index];
+            if (! empty($matches[(string) $task['id']])) {
+                $m = $matches[(string) $task['id']];
+                $doc['tasks'][$index]['tmid'] = $m['task_id'];
+                $doc['tasks'][$index]['sent_at'] = now()->toIso8601String();
+                $doc['tasks'][$index]['send_error'] = null;
+                $results[] = ['task_id' => $task['id'], 'ok' => true, 'error' => null, 'action' => 'linked', 'status' => $m['status']];
+
+                continue;
+            }
             $project = $projects->get($task['pid']);
             $person = $staff->get($task['who'] ?? '') ?? $this->employeePerson($task['who'] ?? '');
             $why = match (true) {
@@ -140,8 +157,6 @@ class PmPlanManagerController extends Controller
 
         if ($payload) {
             try {
-                // Refresh the local mirror first, so a task already in Taskmandu is recognised and not duplicated.
-                $sync->run();
                 $publication = $publisher->publishTickets($payload, (string) ($request->user()?->name ?? 'PM'), (bool) $request->boolean('update'));
                 foreach ($publication['results'] as $result) {
                     $index = $map[$result['index']];
@@ -176,9 +191,38 @@ class PmPlanManagerController extends Controller
 
     private function present(PmPlanWorkspace $row, bool $withDoc = true): array
     {
-        $out = ['revision' => $row->revision, 'live' => $this->live($row->data)];
+        $out = ['revision' => $row->revision, 'live' => $this->live($row->data), 'matches' => $this->matches($row->data)];
         if ($withDoc) {
             $out['doc'] = $row->data;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Plan tasks that are not linked yet but already exist in Taskmandu (same project, same title, any status).
+     * Keyed by the plan task id, so the screen can show them as already pushed and never send them again.
+     */
+    private function matches(array $doc): array
+    {
+        $projectIds = collect($doc['projects'] ?? [])->pluck('taskmandu_project_id')->filter()->unique()->values();
+        if ($projectIds->isEmpty()) {
+            return [];
+        }
+        $norm = fn ($s) => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $s)));
+        $byProject = PmCard::query()->whereIn('project_id', $projectIds)->whereNotNull('task_id')->get()->groupBy('project_id')
+            ->map(fn ($cards) => $cards->unique(fn (PmCard $c) => $norm($c->title))->keyBy(fn (PmCard $c) => $norm($c->title)));
+        $projects = collect($doc['projects'])->keyBy('id');
+        $out = [];
+        foreach ($doc['tasks'] ?? [] as $t) {
+            if (! empty($t['tmid']) || ! empty($t['imported']) || ! trim((string) ($t['title'] ?? ''))) {
+                continue;
+            }
+            $pid = $projects->get($t['pid'])['taskmandu_project_id'] ?? null;
+            $c = $pid ? ($byProject->get($pid)?->get($norm($t['title']))) : null;
+            if ($c) {
+                $out[(string) $t['id']] = ['task_id' => (string) $c->task_id, 'status' => $c->status, 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)];
+            }
         }
 
         return $out;

@@ -90,6 +90,27 @@ class PmPlanManagerTest extends TestCase
         $this->assertArrayNotHasKey('tmid', $tasks[20]);
     }
 
+    public function test_a_task_that_already_exists_in_taskmandu_is_linked_not_created_again(): void
+    {
+        $doc = $this->doc([
+            'projects' => [['id' => 1, 'taskmandu_project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'name' => 'Shop']],
+            'tasks' => [['id' => 10, 'pid' => 1, 'title' => 'Build  checkout', 'desc' => '', 'who' => 'EMP-001', 'due' => '2026-12-10', 'pri' => 'High', 'st' => 'todo', 'doneOn' => '', 'subs' => []]],
+        ]);
+        $this->putJson('/pm/api/plan-manager', ['revision' => 1, 'doc' => $doc])->assertOk();
+        PmCard::create(['title' => 'Build Checkout', 'task_id' => 'tmX', 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'status' => 'Completed', 'external_id' => 'ex1']);
+
+        $this->getJson('/pm/api/plan-manager')->assertOk()->assertJsonPath('matches.10.task_id', 'tmX')->assertJsonPath('matches.10.status', 'Completed');
+
+        $sync = \Mockery::mock(TaskmanduSync::class); $sync->shouldReceive('run')->once();
+        $publisher = \Mockery::mock(PmMeetingTicketController::class); $publisher->shouldNotReceive('publishTickets');
+        $this->app->instance(TaskmanduSync::class, $sync);
+        $this->app->instance(PmMeetingTicketController::class, $publisher);
+
+        $res = $this->postJson('/pm/api/plan-manager/send', ['task_ids' => [10]])->assertOk();
+        $this->assertSame('linked', $res->json('results.0.action'));
+        $this->assertSame('tmX', collect($res->json('doc.tasks'))->firstWhere('id', 10)['tmid']);
+    }
+
     public function test_live_status_comes_from_the_synced_taskmandu_task(): void
     {
         $doc = $this->doc(['tasks' => [['id' => 10, 'pid' => 1, 'title' => 'A', 'who' => 'EMP-001', 'due' => '2026-12-10', 'pri' => 'Low', 'st' => 'todo', 'doneOn' => '', 'subs' => [], 'tmid' => 'tm1']]]);

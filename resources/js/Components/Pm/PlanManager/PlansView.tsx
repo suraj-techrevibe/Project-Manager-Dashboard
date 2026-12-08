@@ -45,7 +45,7 @@ export function PlansView({ api, ctx, go }: Props) {
   const { send, busy, msg } = useSend(api);
   const [showClosed, setShowClosed] = useState(false); const closedCount = doc.plans.filter((p) => p.status === 'closed').length;
   /** Tasks of a plan that are not in Taskmandu yet. */
-  const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st));
+  const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st) && stage(ctx, t) === 'unpushed');
   const approve = (p: Plan) => approvePlan(api, ctx, p, setErr);
   const [closing, setClosing] = useState<Plan | null>(null);
   const close = (p: Plan, carry: { task_id: number; remaining_hours: number; allocated_hours: number }[]) => { closePlan(api, ctx, p, carry); setClosing(null); };

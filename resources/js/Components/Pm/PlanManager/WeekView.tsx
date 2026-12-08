@@ -64,6 +64,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     if (made.id !== undefined) { const tid = made.id; edit((x) => { x.tids.push(tid); x.allocations ??= {}; x.allocations[String(tid)] = qa.h || 1; }); setQa({ title: '', who: qa.who, h: qa.h }); }
   };
 
+  const matched = doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && ctx.matches?.[String(t.id)]);
   const adhocId = doc.projects.find((x) => x.name === ADHOC)?.id;
   const inWeek = doc.tasks.filter((t) => p.tids.includes(t.id) && state(ctx, t) !== 'cancelled' && !drafts.includes(t.id));
   const pids = [...new Set([...inWeek.map((t) => t.pid), ...extra])].filter((x) => x !== adhocId);
@@ -130,6 +131,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         return <button key={s.key} type="button" aria-pressed={on} onClick={() => toggleStage(s.key)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${on ? s.on : `${s.cls} opacity-70 hover:opacity-100`}`}>{s.label} <span className="tabular-nums">{n}</span></button>; })}
       {(stages.length !== DEFAULT_STAGES.length || stages.some((k) => !DEFAULT_STAGES.includes(k))) && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => setStages(DEFAULT_STAGES)}>Reset (hide completed)</button>}
     </div>
+    {matched.length > 0 && !locked && <Warn tone="i">{matched.length} task{matched.length === 1 ? ' in this week already exists' : 's in this week already exist'} in Taskmandu (same title). They are not counted as unsent and will never be created twice. <button type="button" className="ml-1 font-semibold underline" disabled={busy} onClick={() => void send(matched.map((t) => t.id), false)}>Link {matched.length === 1 ? 'it' : 'them'} now</button></Warn>}
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}

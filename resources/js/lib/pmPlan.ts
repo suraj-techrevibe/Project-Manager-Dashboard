@@ -34,13 +34,13 @@ export type Doc = {
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
 export type Live = { status: string; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
-export type PlanResponse = { revision: number; live: Record<string, Live>; doc?: Doc };
+export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
 export type ExtCard = { task_id: string; project_id: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; priority: string | null; url: string | null };
 /** Leave and days off from Taskmandu's calendar. */
 export type TeamLeave = { id: string; employee_id: string; name: string; type: string; start: string; end: string; status: 'Approved' | 'Pending'; reason: string };
 export type TeamCal = { from: string; to: string; leaves: TeamLeave[]; days_off: { title: string; start: string; end: string; office_closed: boolean }[]; events: { title: string; start: string; end: string; category: string }[]; notes: string[] };
-export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; ext: ExtCard[]; today: string; cal?: TeamCal | null };
+export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; ext: ExtCard[]; today: string; cal?: TeamCal | null };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -95,8 +95,8 @@ export type Stage = 'unpushed' | 'assigned' | 'progress' | 'review' | 'blocked' 
 export function stage(c: Ctx, t: Task): Stage {
   const k = state(c, t);
   if (k === 'cancelled' || t.st === 'archived') return 'cancelled';
-  if (!t.tmid) return k === 'done' ? 'done' : 'unpushed';
-  const live = c.live[t.tmid];
+  const live = t.tmid ? c.live[t.tmid] : c.matches?.[String(t.id)];
+  if (!t.tmid && !live) return k === 'done' ? 'done' : 'unpushed';
   if (!live) return 'assigned';
   return live.status === 'Completed' ? 'done' : live.status === 'In Review' ? 'review' : live.status === 'Blocked' ? 'blocked' : live.status === 'In Progress' ? 'progress' : 'assigned';
 }
