@@ -9,6 +9,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import PersonSelect from './ui/PersonSelect';
+import { ACTION_FOCUS_EVENT, takeActionFocus, type ActionFocus } from '@/lib/pmActionFocus';
 
 type Kind = 'Action' | 'Follow-up' | 'Idea' | 'Note' | 'Rough note';
 type Status = 'Open' | 'Waiting' | 'Done' | 'Archived';
@@ -258,6 +259,15 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const clearFilters = () => { setQ(''); setFKind(''); setFPriority(''); setFBusiness(''); setFPerson(''); setFFrom(''); setFTo(''); setSpecial(null); };
 
   const goSpecial = (s: Special, v: View = 'open') => { clearFilters(); setView(v); setSpecial(s); };
+  // Opened from another page (Today) with a filter: apply it on arrival, and again whenever it is asked for while mounted.
+  useEffect(() => {
+    const apply = (f: ActionFocus | null) => { if (f) goSpecial(f.special, f.view); };
+    apply(takeActionFocus());
+    const on = (e: Event) => { takeActionFocus(); apply((e as CustomEvent<ActionFocus>).detail); };
+    window.addEventListener(ACTION_FOCUS_EVENT, on);
+    return () => window.removeEventListener(ACTION_FOCUS_EVENT, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const count = (v: View) => items.filter((i) => { const a = isActive(i); const due = day(i.due_date); const fu = day(i.follow_up_date);
     return v === 'inbox' ? a && !i.organised_at : v === 'overdue' ? a && !!due && due < today : v === 'today' ? a && (due === today || (!!fu && fu <= today)) : v === 'waiting' ? i.status === 'Waiting' : v === 'open' ? a : false; }).length;
 
