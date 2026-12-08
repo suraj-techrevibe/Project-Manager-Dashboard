@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
-import { calcPlan, dn, hours, hr, money, planHours, shown, state, track, type Plan, type Task } from '../../../lib/pmPlan';
+import { STAGES, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
 import ImportExisting from './ImportExisting';
 import { newTask } from './actions';
 import { approvePlan, editPlan } from './planOps';
 import { CarryoverReview, Status, nextWeek } from './PlansView';
 import { closePlan } from './planOps';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
-import { Bar, Card, NumField, SentPill, StatePill, Warn, inputCls, muted, type Props } from './shared';
+import { Bar, Card, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
 export const ADHOC = 'Ad-hoc / random work';
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -24,6 +24,9 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     ?? plans[plans.length - 1];
   const [err, setErr] = useState<string | null>(null); const [closing, setClosing] = useState<Plan | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false);
+  const DEFAULT_STAGES: Stage[] = ['unpushed', 'assigned', 'progress', 'review', 'blocked'];
+  const [stages, setStages] = useState<Stage[]>(DEFAULT_STAGES);
+  const toggleStage = (k: Stage) => setStages((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]));
   const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
@@ -40,7 +43,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const edit = (fn: (x: Plan) => void) => editPlan(api, p.id, fn);
   const include = (taskId: number) => edit((x) => { if (!x.tids.includes(taskId)) x.tids.push(taskId); x.allocations ??= {}; const t = ctx.doc.tasks.find((y) => y.id === taskId); if (t) x.allocations[String(taskId)] ??= hours(t); });
   const remove = (taskId: number) => edit((x) => { x.tids = x.tids.filter((i) => i !== taskId); });
-  const unsent = doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st));
+  const unsent = doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st) && stage(ctx, t) === 'unpushed');
   const patchTask = (taskId: number, fn: (t: Task) => void) => api.update((d) => { const t = d.tasks.find((x) => x.id === taskId); if (t) fn(t); });
 
   /** Reschedule: take the task out of this week and into the next or previous open week (creating it if needed), moving its due date with it. */
@@ -74,7 +77,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     return <div key={t.id} className="border-t border-slate-100 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
-        <StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />
+        <StagePill ctx={ctx} t={t} />
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
           <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-20 !py-1" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
@@ -89,13 +92,16 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   };
 
   const card = (pid: number, title: string, adhoc = false) => {
-    const ts = inWeek.filter((t) => t.pid === pid); const h = ts.reduce((a, t) => a + planHours(p, t), 0);
+    const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter((t) => stages.includes(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
+    const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
     const isShut = shut.includes(pid);
     return <Card key={pid}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{ts.length} task{ts.length === 1 ? '' : 's'} · {hr(h)} this week</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
+        {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
         {!locked && !adhoc && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
       {!isShut && ts.map(row)}
-      {!isShut && !ts.length && <p className={`${muted} mt-2`}>{adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.'}</p>}
+      {!isShut && !ts.length && <p className={`${muted} mt-2`}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}
+      {!isShut && ts.length > 0 && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
       {adhoc && !locked && !isShut && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
         <input aria-label="Ad-hoc task title" className={`${inputCls} min-w-[14rem] flex-1`} placeholder="Quick task: what is it? (Enter to add)" value={qa.title} onChange={(e) => setQa({ ...qa, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }} />
         <PersonPicker api={api} ctx={ctx} value={qa.who} label="Who" from={p.start} to={p.end} onChange={(v) => setQa({ ...qa, who: v })} />
@@ -118,6 +124,12 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {p.status === 'approved' && <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
         {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
       </span></div>
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter tasks by status">
+      <span className={`${muted} mr-1`}>Show</span>
+      {STAGES.map((s) => { const n = inWeek.filter((t) => stage(ctx, t) === s.key).length; const on = stages.includes(s.key);
+        return <button key={s.key} type="button" aria-pressed={on} onClick={() => toggleStage(s.key)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${on ? s.on : `${s.cls} opacity-70 hover:opacity-100`}`}>{s.label} <span className="tabular-nums">{n}</span></button>; })}
+      {(stages.length !== DEFAULT_STAGES.length || stages.some((k) => !DEFAULT_STAGES.includes(k))) && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => setStages(DEFAULT_STAGES)}>Reset (hide completed)</button>}
+    </div>
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}

@@ -4,7 +4,7 @@ import TaskEditor, { AddTask, useSend } from './TaskEditor';
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { fetchCapacity, useCapacity } from '../../../lib/pmCapacity';
-import { calcPlan, dn, hours, hr, isDone, money, planHours, shown, state, track, type Plan } from '../../../lib/pmPlan';
+import { calcPlan, dn, hours, hr, isDone, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
 import { Bar, Card, ConfirmButton, H2, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: Record<Plan['status'], [string, string]> = { draft: ['Draft', 'bg-slate-100 text-slate-700'], approved: ['Approved', 'bg-indigo-50 text-indigo-700'], closed: ['Closed', 'bg-slate-100 text-slate-500'] };
@@ -43,6 +43,7 @@ export function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props
 export function PlansView({ api, ctx, go }: Props) {
   const { doc } = ctx; const [err, setErr] = useState<string | null>(null);
   const { send, busy, msg } = useSend(api);
+  const [showClosed, setShowClosed] = useState(false); const closedCount = doc.plans.filter((p) => p.status === 'closed').length;
   /** Tasks of a plan that are not in Taskmandu yet. */
   const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st));
   const approve = (p: Plan) => approvePlan(api, ctx, p, setErr);
@@ -53,10 +54,12 @@ export function PlansView({ api, ctx, go }: Props) {
       <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
     {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
-    {doc.plans.map((p) => { const R = calcPlan(ctx, p), k = track(ctx, p);
+    {closedCount > 0 && <button type="button" className="text-xs font-medium text-indigo-700 underline" onClick={() => setShowClosed(!showClosed)}>{showClosed ? 'Hide' : 'Show'} {closedCount} closed week{closedCount === 1 ? '' : 's'}</button>}
+    {doc.plans.filter((p) => showClosed || p.status !== 'closed').map((p) => { const R = calcPlan(ctx, p), k = track(ctx, p);
       return <Card key={p.id}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b className="text-base">{p.name}</b> <Status p={p} />
         <p className={muted}>{dn(p.start)} – {dn(p.end)} · {R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{R.warnings.length ? ` · ${R.warnings.length} warnings` : ''}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{p.status === 'closed' ? ` · carry-over ${k.carry}` : ''}</p>
-        {p.status !== 'draft' && k.c > 0 && <div className="mt-1.5 w-64"><Bar pct={k.d / k.c * 100} color="#16a34a" /></div>}</div>
+        {p.status !== 'draft' && k.c > 0 && <div className="mt-1.5 w-64"><Bar pct={k.d / k.c * 100} color="#16a34a" /></div>}
+        <div className="mt-1.5 flex flex-wrap gap-1.5">{STAGES.map((s) => { const n = R.tasks.filter((t) => stage(ctx, t) === s.key).length; return n ? <span key={s.key} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.cls}`}>{s.label} {n}</span> : null; })}</div></div>
         <div className="flex flex-wrap gap-2">{p.status === 'draft' && <button type="button" className={btnSecondary} onClick={() => approve(p)}>Approve plan</button>}
           {p.status === 'approved' && (() => { const n = unsentOf(p).length; return <button type="button" className={btnPrimary} disabled={busy || !n} title="Creates every task of this plan, with its subtasks, in Taskmandu" onClick={() => void send(unsentOf(p).map((t) => t.id), false)}>{busy ? 'Sending…' : n ? `Send ${n} to Taskmandu` : 'All sent to Taskmandu'}</button>; })()}
           {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close & review carry-over</button>}

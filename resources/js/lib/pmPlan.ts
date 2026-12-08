@@ -90,6 +90,24 @@ export function state(c: Ctx, t: Task): TaskState {
   }
   return t.st;
 }
+/** Where a task is on its way to done: not pushed yet, or the live Taskmandu status once it has been pushed. */
+export type Stage = 'unpushed' | 'assigned' | 'progress' | 'review' | 'blocked' | 'done' | 'cancelled';
+export function stage(c: Ctx, t: Task): Stage {
+  const k = state(c, t);
+  if (k === 'cancelled' || t.st === 'archived') return 'cancelled';
+  if (!t.tmid) return k === 'done' ? 'done' : 'unpushed';
+  const live = c.live[t.tmid];
+  if (!live) return 'assigned';
+  return live.status === 'Completed' ? 'done' : live.status === 'In Review' ? 'review' : live.status === 'Blocked' ? 'blocked' : live.status === 'In Progress' ? 'progress' : 'assigned';
+}
+export const STAGES: { key: Stage; label: string; cls: string; on: string }[] = [
+  { key: 'unpushed', label: 'Not pushed', cls: 'bg-white text-slate-700 ring-1 ring-slate-300', on: 'bg-slate-700 text-white' },
+  { key: 'assigned', label: 'Assigned', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-200', on: 'bg-sky-600 text-white' },
+  { key: 'progress', label: 'In progress', cls: 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200', on: 'bg-indigo-600 text-white' },
+  { key: 'review', label: 'In review', cls: 'bg-violet-50 text-violet-800 ring-1 ring-violet-200', on: 'bg-violet-600 text-white' },
+  { key: 'blocked', label: 'Blocked', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200', on: 'bg-rose-600 text-white' },
+  { key: 'done', label: 'Completed', cls: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200', on: 'bg-emerald-600 text-white' },
+];
 export const openIn = (c: Ctx, id: number) => c.doc.plans.some((p) => p.status !== 'closed' && p.tids.includes(id));
 export function shown(c: Ctx, t: Task): Shown { const k = state(c, t); return k !== 'todo' ? k : openIn(c, t.id) ? 'planned' : 'backlog'; }
 export const isDone = (c: Ctx, t: Task) => ['done', 'archived'].includes(state(c, t));

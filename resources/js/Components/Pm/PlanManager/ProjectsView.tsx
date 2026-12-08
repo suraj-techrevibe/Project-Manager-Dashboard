@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
 import { addToPlan, newTask, toBacklog } from './actions';
-import { Card, ConfirmButton, H2, NumField, SentPill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
+import { Card, ConfirmButton, H2, NumField, SentPill, StagePill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
 import TaskEditor, { AddTask, NewTaskForm, useSend } from './TaskEditor';
 
-const SHOWN_FILTERS = [['nb', 'Backlog', 'backlog'], ['fa', 'Archived', 'archived'], ['fc', 'Cancelled', 'cancelled']] as const;
+const SHOWN_FILTERS = [['nb', 'Backlog', 'backlog'], ['fd', 'Completed', 'done'], ['fa', 'Archived', 'archived'], ['fc', 'Cancelled', 'cancelled']] as const;
 
 export function useFilters() {
-  const [f, setF] = useState({ nb: true, fa: false, fc: false });
+  const [f, setF] = useState({ nb: true, fd: false, fa: false, fc: false });
   return { f, setF };
 }
 
@@ -26,7 +26,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
       <button type="button" className={btnPrimary} disabled={!pick} onClick={add}>Add project</button>{!api.projects.length && <span className="text-xs text-amber-700">Taskmandu projects did not load. Reload the page to try again.</span>}</div></Card>
     {doc.projects.map((pr) => {
       const all = doc.tasks.filter((t) => t.pid === pr.id), live = all.filter((t) => state(ctx, t) !== 'cancelled');
-      const ts = all.filter((t) => { const k = shown(ctx, t); return k === 'backlog' ? f.nb : k === 'archived' ? f.fa : k === 'cancelled' ? f.fc : true; });
+      const ts = all.filter((t) => { const k = shown(ctx, t); return k === 'backlog' ? f.nb : k === 'done' ? f.fd : k === 'archived' ? f.fa : k === 'cancelled' ? f.fc : true; });
       const h = live.reduce((a, t) => a + hours(t), 0), c = live.reduce((a, t) => a + cost(ctx, t), 0), u = pr.budget ? Math.round(c / pr.budget * 100) : 0;
       return <Card key={pr.id}><div className="flex flex-wrap items-start justify-between gap-2"><div><b className="text-base">{pr.name}</b> <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">{pr.kind ?? 'internal'}</span>{pr.client_name && <span className="text-xs text-slate-500">· {pr.client_name}</span>}
         <p className={muted}>{pr.estimate_hours ? `Whole project estimate ${hr(pr.estimate_hours)} · ` : ''}{live.length} tasks · {hr(h)} task estimate · {money(c)}{pr.budget ? ` · ${u}% of ${money(pr.budget)} budget` : ''}</p></div>
@@ -35,7 +35,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
         <div className="mt-2"><AddTask api={api} ctx={ctx} pid={pr.id} onDraft={onDraft} /></div>
         <div className="mt-2 overflow-x-auto">{ts.filter((t) => !drafts.includes(t.id)).map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);
           return <div key={t.id} className="grid min-w-[560px] grid-cols-[2fr_1fr_1fr_1fr] items-center gap-2 border-t border-slate-100 py-2 text-sm">
-            <span className="flex flex-wrap items-center gap-1.5">{t.title || 'Untitled'} <StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />
+            <span className="flex flex-wrap items-center gap-1.5">{t.title || 'Untitled'} <StagePill ctx={ctx} t={t} />
               {(k === 'planned' || k === 'progress') && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => toBacklog(api, t.id)}>Send to backlog</button>}
               {k === 'backlog' && <select aria-label="Add to plan" className={`${inputCls} !py-1 text-xs`} value="" onChange={(e) => e.target.value && addToPlan(api, t.id, +e.target.value)}><option value="">Add to plan…</option>{doc.plans.filter((p) => p.status !== 'closed').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</span>
             <span>{P?.name ?? 'Unassigned'}</span><span>{dn(t.due)}</span><span>{hr(hours(t))} estimate{t.remaining_hours == null ? '' : ` · ${hr(t.remaining_hours)} remaining`} · {money(cost(ctx, t))}</span></div>; })}</div></Card>;
@@ -53,7 +53,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
   const pr = ctx.doc.projects.find((p) => p.id === id); const { f, setF } = useFilters(); const { send, busy, msg } = useSend(api); const [adding, setAdding] = useState<number | null>(null);
   if (!pr) return <Warn>This project no longer exists.</Warn>;
   const all = ctx.doc.tasks.filter((t) => t.pid === pr.id), live = all.filter((t) => state(ctx, t) !== 'cancelled');
-  const ts = all.filter((t) => { const k = shown(ctx, t); return k === 'backlog' ? f.nb : k === 'archived' ? f.fa : k === 'cancelled' ? f.fc : true; });
+  const ts = all.filter((t) => { const k = shown(ctx, t); return k === 'backlog' ? f.nb : k === 'done' ? f.fd : k === 'archived' ? f.fa : k === 'cancelled' ? f.fc : true; });
   const c = live.reduce((a, t) => a + cost(ctx, t), 0), u = pr.budget ? Math.round(c / pr.budget * 100) : 0;
   const unsent = live.filter((t) => !t.tmid && t.title.trim() && ctx.people.find((p) => p.id === t.who)?.employee_id);
   return <div className="space-y-4">
