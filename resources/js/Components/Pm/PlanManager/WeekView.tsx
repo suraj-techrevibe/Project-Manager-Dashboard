@@ -7,7 +7,7 @@ import { newTask } from './actions';
 import { approvePlan, editPlan } from './planOps';
 import { CarryoverReview, Status, nextWeek } from './PlansView';
 import { closePlan } from './planOps';
-import { addExternal } from './extActions';
+import { addExternal, linkExternal } from './extActions';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { Bar, Card, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
@@ -105,12 +105,16 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   };
 
   const extRow = (x: ExtCard) => { const s = STAGES.find((y) => y.key === extStage(x))!; const who = (x.assignee ?? '').split(',')[0]?.trim() || 'Unassigned';
-    return <div key={x.task_id} className="-mx-2 flex flex-wrap items-center gap-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2 text-sm">
-      {x.url ? <a href={x.url} target="_blank" rel="noreferrer" className="min-w-0 max-w-[26rem] truncate font-medium text-slate-900 hover:text-indigo-700">{x.title}</a> : <b className="min-w-0 max-w-[26rem] truncate">{x.title}</b>}
+    const local = doc.tasks.find((t) => t.tmid === x.task_id); const isOpen = !!local && open === local.id;
+    const toggleExt = () => { if (local) { setOpen(isOpen ? null : local.id); return; } const id = linkExternal(api, ctx, x); if (id !== undefined) setOpen(id); };
+    return <div key={x.task_id} className="-mx-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2">
+     <div className="flex flex-wrap items-center gap-2 text-sm">
+      <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={toggleExt} aria-expanded={isOpen} title="Open to view and edit">{x.title}</button>
       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
       <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800" title="Open in Taskmandu, not part of this plan yet">In Taskmandu, not in plan</span>
       <span className="ml-auto flex flex-wrap items-center gap-3"><span className={muted}>{who}</span><span className={muted}>{x.hours ? hr(x.hours) : 'no estimate'}</span><span className={muted}>{x.due ? dn(x.due) : ''}</span>
-        {!locked && <button type="button" className="text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}</span></div>; };
+        {!locked && <button type="button" className="text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}</span></div>
+     {isOpen && local && <div>{x.url && <p className={`${muted} mt-1`}><a href={x.url} target="_blank" rel="noreferrer" className="underline hover:text-indigo-700">Open in Taskmandu ↗</a></p>}<TaskEditor api={api} ctx={ctx} task={local} send={send} busy={busy} /></div>}</div>; };
 
   const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
     const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter((t) => stages.includes(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
@@ -160,10 +164,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-3">
-        {!locked && <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
+        {<div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
+          {!locked && <><button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
           <button type="button" className={btnSecondary} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>
-          {addable.length > 0 && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => e.target.value && setExtra([...extra, +e.target.value])}><option value="">+ Add a project to this week…</option>{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</div>}
+          {addable.length > 0 && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => e.target.value && setExtra([...extra, +e.target.value])}><option value="">+ Add a project to this week…</option>{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</>}</div>}
         {pull && <Card><p className={`${muted} mb-2`}>Tasks waiting in project backlogs. Add puts them in this week with their full estimate; change the hours after.</p>
           {backlog.length ? backlog.map((t) => <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{t.title || 'Untitled'} <span className={muted}>· {doc.projects.find((x) => x.id === t.pid)?.name} · {hr(hours(t))}</span></span><button type="button" className={btnSecondary} onClick={() => { include(t.id); if (!pids.includes(t.pid)) setExtra([...extra, t.pid]); }}>Add</button></div>) : <p className="text-sm text-slate-500">The backlog is empty.</p>}</Card>}
         {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project', false, extByPid[pid] ?? []))}
