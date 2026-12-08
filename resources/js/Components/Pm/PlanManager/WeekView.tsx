@@ -81,6 +81,9 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     .map(([k, rows], i) => ({ pid: -(100 + i), title: api.projects.find((pr) => pr._id === k)?.name ?? rows[0].project_name ?? 'Taskmandu project', rows }));
   const pids = [...new Set([...inWeek.map((t) => t.pid), ...extra, ...Object.keys(extByPid).map(Number)])].filter((x) => x !== adhocId);
   const backlog = doc.tasks.filter((t) => shown(ctx, t) === 'backlog' && !p.tids.includes(t.id) && t.pid !== adhocId);
+  const freeTm = api.projects.filter((x) => !doc.projects.some((pr) => pr.taskmandu_project_id === x._id));
+  const addTmProject = (tmId: string) => { const tm = api.projects.find((x) => x._id === tmId); if (!tm) return; const id = doc.nid;
+    api.update((d) => { d.projects.push({ id: d.nid++, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); }); setExtra((l) => [...l, id]); };
   const addable = doc.projects.filter((x) => x.id !== adhocId && !pids.includes(x.id));
   const warns = [...R.warnings, ...capacityWarnings(cap, ctx.people.map((s) => s.id).filter((i) => R.staff[i]?.t.length))];
   const people = Object.values(cap?.people ?? {}).filter((c) => c.weekly_hours > 0).sort((a, b) => b.used_hours - a.used_hours);
@@ -168,7 +171,9 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
           <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
           {!locked && <><button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
           <button type="button" className={btnSecondary} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>
-          {addable.length > 0 && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => e.target.value && setExtra([...extra, +e.target.value])}><option value="">+ Add a project to this week…</option>{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</>}</div>}
+          {(addable.length > 0 || freeTm.length > 0) && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v.startsWith('tm:')) addTmProject(v.slice(3)); else setExtra([...extra, +v]); }}><option value="">+ Add a project to this week…</option>
+            {addable.length > 0 && <optgroup label="In Plan manager">{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
+            {freeTm.length > 0 && <optgroup label="From Taskmandu (added automatically)">{freeTm.map((x) => <option key={x._id} value={`tm:${x._id}`}>{x.name}</option>)}</optgroup>}</select>}</>}</div>}
         {pull && <Card><p className={`${muted} mb-2`}>Tasks waiting in project backlogs. Add puts them in this week with their full estimate; change the hours after.</p>
           {backlog.length ? backlog.map((t) => <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{t.title || 'Untitled'} <span className={muted}>· {doc.projects.find((x) => x.id === t.pid)?.name} · {hr(hours(t))}</span></span><button type="button" className={btnSecondary} onClick={() => { include(t.id); if (!pids.includes(t.pid)) setExtra([...extra, t.pid]); }}>Add</button></div>) : <p className="text-sm text-slate-500">The backlog is empty.</p>}</Card>}
         {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project', false, extByPid[pid] ?? []))}
