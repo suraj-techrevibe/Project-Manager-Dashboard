@@ -89,6 +89,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const addTmProject = (tmId: string) => { const tm = api.projects.find((x) => x._id === tmId); if (!tm) return; const id = doc.nid;
     api.update((d) => { d.projects.push({ id: d.nid++, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); }); setExtra((l) => [...l, id]); };
   const addable = doc.projects.filter((x) => x.id !== adhocId && !pids.includes(x.id));
+  const people = Object.values(cap?.people ?? {}).filter((c) => c.weekly_hours > 0).sort((a, b) => b.used_hours - a.used_hours);
   const warns = [...R.warnings, ...capacityWarnings(cap, ctx.people.map((s) => s.id).filter((i) => R.staff[i]?.t.length))];
 
   const row = (t: Task, showProject = false) => {
