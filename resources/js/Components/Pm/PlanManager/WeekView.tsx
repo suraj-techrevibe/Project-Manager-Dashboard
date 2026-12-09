@@ -36,6 +36,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
   const { send, busy, msg } = useSend(api);
+  const [group, setGroup] = useState<'project' | 'team'>('project');
   const [qa, setQa] = useState({ title: '', who: '', h: 1 });
   const { cap } = useCapacity(ctx, current?.start, current?.end);
 
@@ -91,12 +92,13 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const warns = [...R.warnings, ...capacityWarnings(cap, ctx.people.map((s) => s.id).filter((i) => R.staff[i]?.t.length))];
   const people = Object.values(cap?.people ?? {}).filter((c) => c.weekly_hours > 0).sort((a, b) => b.used_hours - a.used_hours);
 
-  const row = (t: Task) => {
+  const row = (t: Task, showProject = false) => {
     const who = ctx.people.find((s) => s.id === t.who);
     return <div key={t.id} className="border-t border-slate-100 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
         <StagePill ctx={ctx} t={t} />
+        {showProject && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{doc.projects.find((x) => x.id === t.pid)?.name ?? 'Project'}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
           <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-20 !py-1" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
@@ -122,6 +124,39 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {!locked && <button type="button" className="text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}</span></div>
      {isOpen && local && <div>{x.url && <p className={`${muted} mt-1`}><a href={x.url} target="_blank" rel="noreferrer" className="underline hover:text-indigo-700">Open in Taskmandu ↗</a></p>}<TaskEditor api={api} ctx={ctx} task={local} send={send} busy={busy} /></div>}</div>; };
 
+  // --- Team view: every person with what they carry this week and the hours it adds up to ---
+  const nameKey = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
+  const staffOfExt = (x: ExtCard) => { const names = (x.assignee ?? '').split(',').map(nameKey).filter(Boolean); return ctx.people.find((st) => names.includes(nameKey(st.name))); };
+  const teamCard = (key: string, title: string, mine: Task[], theirExt: ExtCard[], capRow?: (typeof people)[number]) => {
+    const visible = extOnlySel ? [] : mine.filter((t) => stageOk(stage(ctx, t)));
+    const visibleExt = theirExt.filter((x) => stageOk(extStage(x)));
+    const planned = mine.reduce((a, t) => a + planHours(p, t), 0); const extH = theirExt.reduce((a, x) => a + (x.hours || 0), 0);
+    const total = planned + extH; const count = mine.length + theirExt.length; const target = capRow?.target_hours ?? 0;
+    const over = target > 0 && total > target + 0.001; const hidden = count - visible.length - visibleExt.length;
+    return <Card key={key}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><div><h3 className="text-base font-semibold text-slate-900">{title}</h3>
+        <p className={muted}>{count} task{count === 1 ? '' : 's'} this week{extH > 0 ? ` (${theirExt.length} only in Taskmandu)` : ''}</p></div>
+        <div className="text-right"><div className={`text-lg font-semibold tabular-nums ${over ? 'text-amber-700' : 'text-slate-900'}`}>{hr(total)}{target > 0 && <span className="text-sm font-normal text-slate-500"> / {hr(target)}</span>}</div>
+          {target > 0 && <p className={`text-xs ${over ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{over ? `${hr(total - target)} over, warning only` : `${hr(target - total)} free`}</p>}</div></div>
+      {target > 0 && <div className="mt-2"><Bar pct={total / target * 100} color={over ? '#f59e0b' : '#4f46e5'} /></div>}
+      {visible.map((t) => row(t, true))}
+      {visibleExt.map(extRow)}
+      {count === 0 && <p className={`${muted} mt-2`}>Nothing planned this week.</p>}
+      {count > 0 && !visible.length && !visibleExt.length && <p className={`${muted} mt-2`}>{hidden} task{hidden === 1 ? ' is' : 's are'} hidden by the status filter.</p>}
+      {(visible.length > 0 || visibleExt.length > 0) && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
+    </Card>;
+  };
+  const teamView = () => {
+    const live = inWeek.filter((t) => t.pid !== undefined);
+    const cards = ctx.people.map((st) => ({ st, mine: live.filter((t) => t.who === st.id), ext: weekExt.filter((x) => staffOfExt(x)?.id === st.id), cap: people.find((c) => c.id === st.id) }))
+      .filter((r) => r.mine.length || r.ext.length || (r.cap && r.cap.weekly_hours > 0))
+      .sort((a, b) => (b.mine.reduce((n, t) => n + planHours(p, t), 0) + b.ext.reduce((n, x) => n + (x.hours || 0), 0)) - (a.mine.reduce((n, t) => n + planHours(p, t), 0) + a.ext.reduce((n, x) => n + (x.hours || 0), 0)));
+    const none = live.filter((t) => !ctx.people.some((st) => st.id === t.who)); const noneExt = weekExt.filter((x) => !staffOfExt(x));
+    return <>{cards.map((r) => teamCard(r.st.id, r.st.name, r.mine, r.ext, r.cap))}
+      {(none.length > 0 || noneExt.length > 0) && teamCard('none', 'Unassigned', none, noneExt)}
+      {!cards.length && !none.length && !noneExt.length && <Card><p className="text-sm text-slate-600">No tasks in this week yet.</p></Card>}</>;
+  };
+
   const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
     const all = inWeek.filter((t) => t.pid === pid); const ts = extOnlySel ? [] : all.filter((t) => stageOk(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
@@ -130,7 +165,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
         {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
         {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
-      {!isShut && ts.map(row)}
+      {!isShut && ts.map((t) => row(t))}
       {!isShut && extRows.map(extRow)}
       {!isShut && !ts.length && !extRows.length && <p className={`${muted} mt-2`}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}
       {!isShut && ts.length > 0 && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
@@ -156,6 +191,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {p.status === 'approved' && <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
         {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
       </span></div>
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Group this week by">
+      <span className="mr-1 text-xs text-slate-500">View</span>
+      {([['project', 'By project'], ['team', 'By team member']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={group === k} onClick={() => setGroup(k)}
+        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${group === k ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200 ring-offset-1' : 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200 hover:brightness-95'}`}>{label}</button>)}
+    </div>
     <FilterChips
       chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
         { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
@@ -177,10 +217,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
             {freeTm.length > 0 && <optgroup label="From Taskmandu (added automatically)">{freeTm.map((x) => <option key={x._id} value={`tm:${x._id}`}>{x.name}</option>)}</optgroup>}</select>}</>}</div>}
         {pull && <Card><p className={`${muted} mb-2`}>Tasks waiting in project backlogs. Add puts them in this week with their full estimate; change the hours after.</p>
           {backlog.length ? backlog.map((t) => <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{t.title || 'Untitled'} <span className={muted}>· {doc.projects.find((x) => x.id === t.pid)?.name} · {hr(hours(t))}</span></span><button type="button" className={btnSecondary} onClick={() => { include(t.id); if (!pids.includes(t.pid)) setExtra([...extra, t.pid]); }}>Add</button></div>) : <p className="text-sm text-slate-500">The backlog is empty.</p>}</Card>}
+        {group === 'team' ? teamView() : <>
         {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project', false, extByPid[pid] ?? []))}
         {!pids.length && !extOnly.length && <Card><p className="text-sm text-slate-600">No project work in this week yet. Pull tasks from the backlog or add a project above.</p></Card>}
         {card(adhocId ?? -1, ADHOC, true)}
-        {extOnly.map((g) => card(g.pid, g.title, false, g.rows))}
+        {extOnly.map((g) => card(g.pid, g.title, false, g.rows))}</>}
       </div>
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Team this week">
         <Card><h3 className="text-sm font-semibold text-slate-900">Team this week</h3><p className={`${muted} mb-2`}>Planned vs productive hours, including work already in Taskmandu. Leave is taken off automatically. This only warns.</p>
