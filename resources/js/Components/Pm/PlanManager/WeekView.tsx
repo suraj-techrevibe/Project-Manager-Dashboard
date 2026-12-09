@@ -9,6 +9,7 @@ import { CarryoverReview, Status, nextWeek } from './PlansView';
 import { closePlan } from './planOps';
 import { addExternal, linkExternal } from './extActions';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
+import { FilterChips, useChipSelection } from './TaskFilters';
 import { Bar, Card, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
 export const ADHOC = 'Ad-hoc / random work';
@@ -25,10 +26,12 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     ?? plans[plans.length - 1];
   const [err, setErr] = useState<string | null>(null); const [closing, setClosing] = useState<Plan | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false);
+  // Nothing selected = default view (open work, completed hidden) and every chip is light. Selected chips are bright.
   const DEFAULT_STAGES: Stage[] = ['unpushed', 'assigned', 'progress', 'review', 'blocked'];
-  const [stages, setStages] = useState<Stage[]>(DEFAULT_STAGES);
-  const toggleStage = (k: Stage) => setStages((l) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]));
-  const [showExt, setShowExt] = useState(true);
+  const { selected, toggle: toggleSel, reset: resetSel } = useChipSelection();
+  const stageSel = selected.filter((k) => k !== 'ext');
+  const extOnlySel = selected.includes('ext') && stageSel.length === 0;
+  const stageOk = (k: Stage) => (stageSel.length ? stageSel.includes(k) : DEFAULT_STAGES.includes(k));
   const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
@@ -74,7 +77,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const matchedTm = new Set(Object.values(ctx.matches ?? {}).map((m) => m.task_id));
   const weekExt = ctx.ext.filter((x) => !!x.due && x.due >= p.start && x.due <= p.end && !inPlanTm.has(x.task_id) && !matchedTm.has(x.task_id));
   const extStage = (x: ExtCard): Stage => (x.status === 'In Review' ? 'review' : x.status === 'Blocked' ? 'blocked' : x.status === 'In Progress' ? 'progress' : 'assigned');
-  const extShown = showExt ? weekExt.filter((x) => stages.includes(extStage(x))) : [];
+  const extShown = weekExt.filter((x) => stageOk(extStage(x)));
   const docPid = (x: ExtCard) => doc.projects.find((pr) => pr.taskmandu_project_id === x.project_id)?.id;
   const extByPid = extShown.reduce<Record<number, ExtCard[]>>((m, x) => { const k = docPid(x); if (k !== undefined) (m[k] ??= []).push(x); return m; }, {});
   const extOnly = Object.entries(extShown.filter((x) => docPid(x) === undefined).reduce<Record<string, ExtCard[]>>((m, x) => { (m[x.project_id ?? 'none'] ??= []).push(x); return m; }, {}))
@@ -120,12 +123,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
      {isOpen && local && <div>{x.url && <p className={`${muted} mt-1`}><a href={x.url} target="_blank" rel="noreferrer" className="underline hover:text-indigo-700">Open in Taskmandu ↗</a></p>}<TaskEditor api={api} ctx={ctx} task={local} send={send} busy={busy} /></div>}</div>; };
 
   const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
-    const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter((t) => stages.includes(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
+    const all = inWeek.filter((t) => t.pid === pid); const ts = extOnlySel ? [] : all.filter((t) => stageOk(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
     const isShut = shut.includes(pid);
     return <Card key={pid}>
       <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
-        {!locked && extRows.length > 0 && !isShut && <button type="button" className={btnSecondary} onClick={() => addExternal(api, ctx, p, extRows)}>Add {extRows.length} from Taskmandu</button>}
         {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
         {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
       {!isShut && ts.map(row)}
@@ -154,13 +156,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {p.status === 'approved' && <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
         {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
       </span></div>
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter tasks by status">
-      <span className={`${muted} mr-1`}>Show</span>
-      {STAGES.map((s) => { const n = inWeek.filter((t) => stage(ctx, t) === s.key).length; const on = stages.includes(s.key);
-        return <button key={s.key} type="button" aria-pressed={on} onClick={() => toggleStage(s.key)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${on ? s.on : `${s.cls} opacity-70 hover:opacity-100`}`}>{s.label} <span className="tabular-nums">{n}</span></button>; })}
-      <button type="button" aria-pressed={showExt} onClick={() => setShowExt(!showExt)} title="Open Taskmandu tasks due this week that are not in the plan" className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 transition ${showExt ? 'bg-sky-600 text-white ring-sky-600' : 'bg-white text-sky-800 ring-sky-300 opacity-70 hover:opacity-100'}`}>In Taskmandu only <span className="tabular-nums">{weekExt.length}</span></button>
-      {(stages.length !== DEFAULT_STAGES.length || stages.some((k) => !DEFAULT_STAGES.includes(k))) && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => setStages(DEFAULT_STAGES)}>Reset (hide completed)</button>}
-    </div>
+    <FilterChips
+      chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
+        { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
+      selected={selected} onToggle={toggleSel} onReset={resetSel}
+      hint="Showing open work. Completed is hidden until you pick it." />
     {matched.length > 0 && !locked && <Warn tone="i">{matched.length} task{matched.length === 1 ? ' in this week already exists' : 's in this week already exist'} in Taskmandu (same title). They are not counted as unsent and will never be created twice. <button type="button" className="ml-1 font-semibold underline" disabled={busy} onClick={() => void send(matched.map((t) => t.id), false)}>Link {matched.length === 1 ? 'it' : 'them'} now</button></Warn>}
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}

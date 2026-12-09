@@ -1,11 +1,13 @@
 import { btnPrimary, btnSecondary } from '../ui/kit';
-import { PHASES, PHASE_COLOR, cost, dn, hours, hr, money, num, person, quote, state } from '../../../lib/pmPlan';
+import { PHASES, PHASE_COLOR, cost, dn, hours, hr, money, num, person, quote, shown } from '../../../lib/pmPlan';
 import { Bar, Card, Table, Warn, muted, td, th, type Props } from './shared';
 
 /** The page you print or save as PDF for your boss. */
 export default function ProposalView({ ctx, go, id }: Props & { id: number }) {
   const pr = ctx.doc.projects.find((p) => p.id === id); if (!pr) return <Warn>This project no longer exists.</Warn>;
-  const ts = ctx.doc.tasks.filter((t) => t.pid === pr.id && state(ctx, t) !== 'cancelled');
+  // A proposal prices work that still needs approval: backlog only. Anything planned, assigned, started or done is already approved.
+  const ts = ctx.doc.tasks.filter((t) => t.pid === pr.id && shown(ctx, t) === 'backlog');
+  const approved = ctx.doc.tasks.filter((t) => t.pid === pr.id && !['backlog', 'cancelled', 'archived'].includes(shown(ctx, t))).length;
   const h = ts.reduce((a, t) => a + hours(t), 0), c = ts.reduce((a, t) => a + cost(ctx, t), 0), expenses = num(pr.exp), m = ctx.doc.margin, qt = quote(ctx, c + expenses);
   const ph: Record<string, number> = {}, st: Record<string, number> = {};
   ts.forEach((t) => { t.subs.forEach((u) => { ph[u.phase] = (ph[u.phase] ?? 0) + num(u.hrs); }); st[t.who] = (st[t.who] ?? 0) + hours(t); });
@@ -13,6 +15,7 @@ export default function ProposalView({ ctx, go, id }: Props & { id: number }) {
   const Hd = ({ n, t }: { n: number; t: string }) => <h2 className="mb-2 mt-6 text-base font-semibold text-slate-900">{n}. {t}</h2>;
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })}>‹ Projects</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit project</button><button type="button" className={btnPrimary} onClick={() => window.print()}>Print or save as PDF</button></div>
+    <p className="text-xs text-slate-500 print:hidden">This proposal lists backlog tasks only, the work that still needs approval.{approved > 0 ? ` ${approved} task${approved === 1 ? ' is' : 's are'} already planned or in progress and not included.` : ''}</p>
     <Card><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Proposal</p><h1 className="text-2xl font-semibold text-slate-900">{pr.name}</h1>
       {pr.client_name && <p className="text-sm font-medium text-slate-700">Client: {pr.client_name}</p>}
       {pr.estimate_hours ? <p className={muted}>Whole-project estimate: {hr(pr.estimate_hours)}</p> : null}

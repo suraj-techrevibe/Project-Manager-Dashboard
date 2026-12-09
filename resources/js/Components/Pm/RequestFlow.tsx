@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
 import { TaskComposerModal } from './TaskComposer';
+import { taskInputCls } from './TaskForm';
 import type { PmAllocation, PmFit, PmFreePerson, PmIntake, PmMove, PmRoom, PmRoomItem, Project } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
@@ -17,7 +18,7 @@ function weekStart(offset: number): string {
 }
 const h = (n: number) => `${Math.round(n * 10) / 10}h`;
 const money = (n: number) => `NPR ${Math.round(n).toLocaleString('en-US')}`;
-const box = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm';
+const box = taskInputCls; // same controls as every other create-task form
 const label = 'block text-xs font-semibold text-slate-700';
 
 /** Work of one overloaded person. Each task gets one choice: keep it, push it to next week, or give it to someone with room. */
@@ -214,7 +215,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
         {draft.source === 'client' && <label className={label}>Client name<input className={`${box} mt-1 w-full font-normal`} value={draft.client_name} onChange={(e) => setDraft({ ...draft, client_name: e.target.value })} placeholder="Client or organisation" /></label>}
         <label className={label}>Priority<select className={`${box} mt-1 w-full font-normal`} value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as Draft['priority'] })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
         <label className={label}>Wanted by<input type="date" className={`${box} mt-1 w-full font-normal`} value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} /></label>
-        <label className={`${label} sm:col-span-4`}>Details (optional)<input className={`${box} mt-1 w-full font-normal`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></label>
+        <label className={`${label} sm:col-span-4`}>Details (optional)<textarea rows={3} className={`${box} mt-1 w-full font-normal`} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="What is wanted and why. Paste or drop screenshots here." /></label>
       </div>
 
       <h4 className="mt-5 text-sm font-semibold text-slate-900">Tasks</h4>

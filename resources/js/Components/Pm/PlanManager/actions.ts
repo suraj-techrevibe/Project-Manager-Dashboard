@@ -28,3 +28,14 @@ export function addStandardPhases(d: Doc, t: Task) {
     if (p !== 'Build' && x >= 0.25 && !t.subs.some((u) => u.phase === p)) t.subs.push({ id: d.nid++, phase: p, title: p, hrs: x, act: '' });
   });
 }
+
+/** Put every given task into one open week at once, each with its full estimate (change the hours in the week). */
+export const planAll = (api: PlanApi, taskIds: number[], planId: number) => api.update((d) => {
+  const p = d.plans.find((x) => x.id === planId); if (!p || p.status === 'closed') return;
+  p.allocations ??= {};
+  taskIds.forEach((id) => {
+    const t = findTask(d, id); if (!t) return;
+    if (!p.tids.includes(id)) p.tids.push(id);
+    p.allocations![String(id)] ??= t.subs.reduce((a, u) => a + num(u.hrs), 0);
+  });
+});
