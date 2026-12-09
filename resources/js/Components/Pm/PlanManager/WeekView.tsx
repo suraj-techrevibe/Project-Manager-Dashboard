@@ -90,7 +90,6 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     api.update((d) => { d.projects.push({ id: d.nid++, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); }); setExtra((l) => [...l, id]); };
   const addable = doc.projects.filter((x) => x.id !== adhocId && !pids.includes(x.id));
   const warns = [...R.warnings, ...capacityWarnings(cap, ctx.people.map((s) => s.id).filter((i) => R.staff[i]?.t.length))];
-  const people = Object.values(cap?.people ?? {}).filter((c) => c.weekly_hours > 0).sort((a, b) => b.used_hours - a.used_hours);
 
   const row = (t: Task, showProject = false) => {
     const who = ctx.people.find((s) => s.id === t.who);
@@ -205,7 +204,8 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    {warns.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2"><summary className="cursor-pointer text-sm font-semibold text-amber-900">{warns.length} warning{warns.length === 1 ? '' : 's'} for this week</summary><div className="mt-2 space-y-1.5">{warns.slice(0, 12).map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{warns.length > 12 && <p className={muted}>and {warns.length - 12} more in Week settings.</p>}</div></details>}
+    <div>
       <div className="space-y-3">
         {<div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
@@ -223,16 +223,6 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {card(adhocId ?? -1, ADHOC, true)}
         {extOnly.map((g) => card(g.pid, g.title, false, g.rows))}</>}
       </div>
-      <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Team this week">
-        <Card><h3 className="text-sm font-semibold text-slate-900">Team this week</h3><p className={`${muted} mb-2`}>Planned vs productive hours, including work already in Taskmandu. Leave is taken off automatically. This only warns.</p>
-          {people.length ? <div className="space-y-2.5">{people.map((c) => { const pct = c.target_hours ? c.used_hours / c.target_hours * 100 : 0; const bad = c.status !== 'ok';
-            return <div key={c.id}><div className="flex items-baseline justify-between text-sm"><b>{c.name}</b><span className={`tabular-nums ${bad ? 'font-semibold text-amber-700' : 'text-slate-600'}`}>{hr(c.used_hours)} / {hr(c.target_hours)}</span></div>
-              <Bar pct={pct} color={c.status === 'over_paid' ? '#dc2626' : bad ? '#f59e0b' : '#4f46e5'} />
-              {(c.leave_hours > 0 || bad) && <p className={muted}>{c.leave_hours > 0 ? `Leave ${hr(c.leave_hours)}` : ''}{c.leave_hours > 0 && bad ? ' · ' : ''}{bad ? (c.free_hours < 0 ? `${hr(-c.free_hours)} over` : 'Over target') : ''}</p>}</div>; })}</div>
-            : <p className="text-sm text-slate-500">{cap ? 'No staff with working hours.' : 'Calculating…'}</p>}
-          <button type="button" className={`${btnSecondary} mt-3 w-full`} onClick={() => go({ v: 'calendar' })}>Open leave calendar</button></Card>
-        {warns.length > 0 && <Card><h3 className="mb-2 text-sm font-semibold text-slate-900">{warns.length} warning{warns.length === 1 ? '' : 's'}</h3><div className="space-y-1.5">{warns.slice(0, 12).map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{warns.length > 12 && <p className={muted}>and {warns.length - 12} more in Week settings.</p>}</div></Card>}
-      </aside>
     </div>
     {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items) => { closePlan(api, ctx, closing, items); setClosing(null); }} />}
   </div>;

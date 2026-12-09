@@ -33,12 +33,25 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
   const sent = !!t.tmid; const custom = !!t.who && !ctx.people.find((p) => p.id === t.who)?.employee_id;
   const k = t.st;
   const subEdit = (id: number, fn: (s: Task['subs'][number]) => void) => edit((x) => { const s = x.subs.find((y) => y.id === id); if (s) fn(s); });
-  const project = doc.projects.find((p) => p.id === t.pid);
+  // A task that is already in Taskmandu saves its edits there by itself, a moment after you stop typing.
+  const sig = JSON.stringify([t.title.trim(), t.desc, t.who, t.due, t.pri, t.subs.map((s) => [s.phase, s.title, s.hrs])]);
+  const last = useRef(sig); const pending = useRef(false); const latest = useRef({ send, id: t.id }); latest.current = { send, id: t.id };
+  const [sync, setSync] = useState<'idle' | 'wait' | 'saving' | 'saved'>('idle');
+  const syncable = sent && !custom && !!t.title.trim() && !!t.due && !!t.who && !['cancelled', 'archived'].includes(t.st);
+  useEffect(() => {
+    if (sig === last.current) return;
+    if (!syncable) { last.current = sig; return; }
+    pending.current = true; setSync('wait');
+    const h = setTimeout(async () => { pending.current = false; last.current = sig; setSync('saving'); try { await latest.current.send([latest.current.id], true); } finally { setSync('saved'); } }, 1500);
+    return () => clearTimeout(h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+  useEffect(() => () => { if (pending.current) { pending.current = false; void latest.current.send([latest.current.id], true); } }, []);
   return <div className="mt-2"><TaskForm
-    title={t.title} onTitle={(v) => edit((x) => { x.title = v; })} titleDisabled={sent} titleHint={sent ? 'Already in Taskmandu, so the title is fixed. Change it in Taskmandu.' : undefined}
+    title={t.title} onTitle={(v) => edit((x) => { x.title = v; })} titleHint={sent ? 'Changes save to Taskmandu automatically' : undefined}
     description={t.desc} onDescription={(v) => edit((x) => { x.desc = v; })}
     owner={<PersonPicker api={api} ctx={ctx} value={t.who} onChange={(id) => edit((x) => { x.who = id; })} label="Owner" from={t.due} />}
-    project={<span className={`${inputCls} flex items-center truncate bg-slate-50 text-slate-600`} title="The business this task belongs to">{project?.name ?? 'No project'}</span>}
+    project={<select aria-label="Project" className={`${inputCls} truncate`} value={t.pid} disabled={sent} title={sent ? 'Taskmandu cannot move a task to another project. Create it in the right project instead.' : 'The project this task belongs to'} onChange={(e) => edit((x) => { x.pid = Number(e.target.value); })}>{doc.projects.some((p) => p.id === t.pid) ? null : <option value={t.pid}>No project</option>}{doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
     priority={<select aria-label="Priority" className={inputCls} value={t.pri} onChange={(e) => edit((x) => { x.pri = e.target.value; })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>}
     due={<input type="date" aria-label="Due date" className={inputCls} value={t.due} onChange={(e) => edit((x) => { x.due = e.target.value; })} />}
     notices={(() => { const away = leaveIn(ctx, ctx.people.find((s) => s.id === t.who), t.due); return away.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{ctx.people.find((s) => s.id === t.who)?.name} is on leave on the due date: {away.map(leaveText).join(', ')}. Pick another owner or change the due date.</p> : null; })()}
@@ -65,7 +78,8 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
         <span className={muted}>Hours are planned per phase. Plan h drives cost; Actual h tracks what it really took.</span>
         <span className="ml-auto flex flex-wrap gap-2">
           {custom && !sent && <span className={muted}>Outside person: stays here only</span>}
-          {t.imported ? <span className="text-xs text-slate-500">Existing Taskmandu task. Edit it in Taskmandu; hours here are for planning and cost only.</span> : !custom && <button type="button" className={sent ? btnSecondary : btnPrimary} disabled={busy} onClick={() => send([t.id], sent)}>{sent ? 'Update in Taskmandu' : 'Send to Taskmandu'}</button>}
+          {sent && !custom && <span className={`text-xs ${sync === 'saved' ? 'text-green-700' : 'text-slate-500'}`} aria-live="polite">{sync === 'wait' ? 'Edited…' : sync === 'saving' ? 'Saving to Taskmandu…' : sync === 'saved' ? 'Saved to Taskmandu ✓' : 'Edits save to Taskmandu automatically'}</span>}
+          {!custom && <button type="button" className={sent ? btnSecondary : btnPrimary} disabled={busy} onClick={() => send([t.id], sent)}>{sent ? 'Update in Taskmandu' : 'Send to Taskmandu'}</button>}
           {!sent && <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id); d.plans.forEach((p) => { p.tids = p.tids.filter((i) => i !== t.id); p.base = p.base.filter((i) => i !== t.id); }); })} />}
         </span>
       </div>

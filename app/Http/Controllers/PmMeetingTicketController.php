@@ -130,9 +130,12 @@ class PmMeetingTicketController extends Controller
         if($projectId && empty($ticket['project_confirmed'])) throw new RuntimeException('Project confirmation is required before this Work Item can be pushed.');
         $assigneeId=$ticket['assignee_employee_id']; $dueGiven=$ticket['due_date']??null; $due=$dueGiven??now()->addWeek()->toDateString(); $priority=$ticket['priority']??'Medium'; $hours=isset($ticket['estimate_hours'])?(float)$ticket['estimate_hours']:null; $level=$ticket['level']??null; $extra=['priority'=>$priority,'estimatedHours'=>$hours,'tags'=>$level?[$level]:[],'attachments'=>array_values($ticket['attachments']??[])]; $fallback='Level: '.($level?:'-').' | Est: '.($hours??'?').'h | Priority: '.$priority;
 
-        $existing=$projectId
+        // A task we already hold the Taskmandu id for is found by that id, so renaming it updates it instead of looking like a new task.
+        $byId=! empty($ticket['existing_task_id']) ? PmCard::query()->where('task_id',(string)$ticket['existing_task_id'])->first() : null;
+        if($byId && $byId->project_id) $projectId=$byId->project_id;
+        $existing=$byId ?: ($projectId
             ? PmCard::query()->where('project_id',$projectId)->where('title',$ticket['title'])->whereNotNull('task_id')->first()
-            : PmCard::query()->whereNull('project_id')->where('title',$ticket['title'])->whereNotNull('task_id')->first();
+            : PmCard::query()->whereNull('project_id')->where('title',$ticket['title'])->whereNotNull('task_id')->first());
 
         if ($existing && ! $updateExisting) {
             throw new RuntimeException('A matching Taskmandu task already exists in this project. No duplicate was created.');
@@ -145,7 +148,8 @@ class PmMeetingTicketController extends Controller
             $taskId=(string)$existing->task_id;
             if($projectId){
                 $task=$this->taskmandu->getProjectTask($projectId,$taskId);
-                $res=$this->taskmandu->updateProjectTask($projectId,$taskId,$ticket['title'],trim($ticket['description']??''),$assigneeId,$assignedBy,$due,$extra);
+                $desc=trim($ticket['description']??''); if($desc==='' && ! empty($ticket['keep_description'])) $desc=trim((string)($task['description']??$existing->description??''));
+                $res=$this->taskmandu->updateProjectTask($projectId,$taskId,$ticket['title'],$desc,$assigneeId,$assignedBy,$due,$extra);
                 $subSync=$this->taskmandu->syncProjectTaskSubtasks($projectId,$taskId,$subtasks,$assignedBy);
                 $projectName=$existing->project_name??$ticket['project_name']??null; $updatedTasks=$res['data']['tasks']??[]; $task=collect($updatedTasks)->firstWhere('_id',$taskId)??$this->taskmandu->getProjectTask($projectId,$taskId); $subtasksCount=count($subtasks);
                 $url=rtrim((string)config('services.taskmandu.frontend_url'),'/')."/projects/{$projectId}";

@@ -122,7 +122,12 @@ export function usePlanManager() {
     await flush();
     if (stateRef.current === 'conflict' || stateRef.current === 'error') throw new Error('Fix the save problem first.');
     const { data } = await pmApi.sendPlanManager(ids, update_);
-    docRef.current = data.doc ?? docRef.current; revision.current = data.revision; setDoc(data.doc ?? null); setLive(data.live ?? {}); setMatches(data.matches ?? {});
+    const incoming = data.doc ?? docRef.current; let next = incoming;
+    if (dirty.current && docRef.current && incoming) { // keep anything typed while the request was running; take only the Taskmandu link fields from the server
+      next = JSON.parse(JSON.stringify(docRef.current)) as Doc; const byId = new Map(incoming.tasks.map((x) => [x.id, x]));
+      next.tasks.forEach((x) => { const s = byId.get(x.id); if (s) { x.tmid = s.tmid; x.sent_at = s.sent_at; x.send_error = s.send_error; } });
+    }
+    docRef.current = next; revision.current = data.revision; setDoc(next ?? null); setLive(data.live ?? {}); setMatches(data.matches ?? {});
     return data.results;
   }, [flush]);
 

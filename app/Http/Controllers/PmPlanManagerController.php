@@ -124,7 +124,7 @@ class PmPlanManagerController extends Controller
                 ! $project || empty($project['taskmandu_project_id']) => 'Link the project to a Taskmandu project first.',
                 ! $person || empty($person['employee_id']) => 'This person is not in Taskmandu, so the task stays here only.',
                 empty($task['due']) => 'Choose a due date first.',
-                ! empty($task['imported']) => 'This task already exists in Taskmandu. Edit it there.',
+                ! empty($task['imported']) && ! ($request->boolean('update') && ! empty($task['tmid'])) => 'This task already exists in Taskmandu. Open it and use Update to change it.',
                 in_array($task['st'] ?? 'todo', ['cancelled', 'archived'], true) => 'Cancelled and archived tasks are not sent.',
                 default => null,
             };
@@ -147,7 +147,9 @@ class PmPlanManagerController extends Controller
                 'project_id' => $project['taskmandu_project_id'],
                 'project_name' => $project['name'],
                 'project_confirmed' => true,
-                'subtasks' => collect($task['subs'])->filter(fn ($s) => trim((string) ($s['title'] ?: $s['phase'])) !== '')->map(fn ($s) => [
+                'existing_task_id' => ! empty($task['tmid']) ? (string) $task['tmid'] : null,
+                'keep_description' => ! empty($task['imported']) && trim((string) ($task['desc'] ?? '')) === '',
+                'subtasks' => collect($task['subs'])->filter(fn ($s) => trim((string) ($s['title'] ?: $s['phase'])) !== '' && ! (! empty($task['imported']) && ($s['phase'] ?? '') === 'Build' && trim((string) ($s['title'] ?? '')) === trim((string) $task['title'])))->map(fn ($s) => [
                     'title' => trim(($s['phase'] ?? '').': '.($s['title'] ?: ($s['phase'] ?? ''))),
                     'assignee_employee_id' => $person['employee_id'],
                     'due_date' => $due,
