@@ -93,10 +93,23 @@ class TeamCalendarService
                     continue;
                 }
                 $src = (string) ($e['source'] ?? '');
-                if ($src === 'LEAVE' && $leaves === [] && $notes !== []) {
-                    // The leave list was not allowed: fall back to the company calendar's approved leave (name only).
+                if ($src === 'LEAVE') {
+                    // /leaves only returns what this login may see; the company calendar lists every approved leave (name only).
+                    $id = (string) ($e['id'] ?? '');
                     [$name, $type] = array_pad(explode(' · ', (string) ($e['title'] ?? ''), 2), 2, 'Leave');
-                    $leaves[] = ['id' => (string) ($e['id'] ?? ''), 'employee_id' => '', 'name' => trim($name), 'type' => trim($type), 'start' => (string) $e['startDateAd'], 'end' => (string) $e['endDateAd'], 'status' => 'Approved', 'reason' => ''];
+                    $name = trim($name);
+                    $start = substr((string) ($e['startDateAd'] ?? ''), 0, 10);
+                    $end = substr((string) ($e['endDateAd'] ?? $e['startDateAd'] ?? ''), 0, 10);
+                    $dup = false;
+                    foreach ($leaves as $l) {
+                        if (($id !== '' && str_contains($id, $l['id']) && $l['id'] !== '') || (strcasecmp($l['name'], $name) === 0 && $l['start'] === $start && $l['end'] === $end)) {
+                            $dup = true;
+                            break;
+                        }
+                    }
+                    if (! $dup && $name !== '' && $start !== '') {
+                        $leaves[] = ['id' => $id, 'employee_id' => $this->employeeIdByName($name), 'name' => $name, 'type' => trim($type), 'start' => $start, 'end' => $end, 'status' => 'Approved', 'reason' => ''];
+                    }
 
                     continue;
                 }
@@ -114,5 +127,26 @@ class TeamCalendarService
         usort($leaves, fn ($a, $b) => [$a['start'], $a['name']] <=> [$b['start'], $b['name']]);
 
         return ['from' => $from, 'to' => $to, 'leaves' => $leaves, 'days_off' => $daysOff, 'events' => $events, 'notes' => $notes];
+    }
+
+    private ?array $names = null;
+
+    private function employeeIdByName(string $name): string
+    {
+        if ($this->names === null) {
+            $this->names = [];
+            try {
+                foreach ($this->client->paginate('/employees') as $e) {
+                    $n = mb_strtolower(trim(($e['firstName'] ?? '').' '.($e['lastName'] ?? '')));
+                    if ($n !== '' && ! empty($e['employeeId'])) {
+                        $this->names[$n] = (string) $e['employeeId'];
+                    }
+                }
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $this->names[mb_strtolower($name)] ?? '';
     }
 }

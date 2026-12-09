@@ -36,6 +36,10 @@ return [
         // Overdue / blocked / stuck board tasks added when carrying work into a new meeting.
         'carry_board_limit' => (int) env('PM_CARRY_BOARD_LIMIT', 12),
     ],
+    'capacity' => [
+        // Hours taken off a person's week for each approved leave day (Sunday to Friday).
+        'leave_hours_per_day' => (float) env('PM_LEAVE_HOURS_PER_DAY', 6),
+    ],
     'qa' => [
         // A Taskmandu task joins the QA queue while its status (or one of its tags) is in these lists.
         // Taskmandu uses In Review as its review status; optional trigger tags are configured separately.

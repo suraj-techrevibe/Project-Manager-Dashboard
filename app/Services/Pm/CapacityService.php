@@ -243,7 +243,7 @@ class CapacityService
                 $overhead = max($overhead, array_sum(array_map(fn ($k) => max(0, (float) ($o[$k] ?? 0)), ['meetings', 'qa', 'coordination', 'other'])));
             }
             // Approved Taskmandu leave counts as leave hours too. A manual adjustment above it still wins.
-            $leave = max($leave, (float) ($away[(string) $id] ?? 0) * $p['weekly'] / 6);
+            $leave = max($leave, (float) ($away[(string) $id] ?? 0) * (float) config('pm.capacity.leave_hours_per_day', 6));
             $paid = max(0.0, $p['weekly'] / 6 * $days - $leave);
             $target = $paid * min(100, max(0, $p['util'])) / 100;
             $items = $ledger[$id] ?? [];

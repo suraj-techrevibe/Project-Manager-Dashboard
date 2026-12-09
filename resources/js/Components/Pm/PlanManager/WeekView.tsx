@@ -10,7 +10,7 @@ import { closePlan } from './planOps';
 import { addExternal, linkExternal } from './extActions';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { FilterChips, useChipSelection } from './TaskFilters';
-import { Bar, Card, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
+import { Card, HealthBar, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
 export const ADHOC = 'Ad-hoc / random work';
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -124,6 +124,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {!locked && <button type="button" className="text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}</span></div>
      {isOpen && local && <div>{x.url && <p className={`${muted} mt-1`}><a href={x.url} target="_blank" rel="noreferrer" className="underline hover:text-indigo-700">Open in Taskmandu ↗</a></p>}<TaskEditor api={api} ctx={ctx} task={local} send={send} busy={busy} /></div>}</div>; };
 
+  const healthOf = (ts: Task[], ex: ExtCard[]) => { const h: Record<string, number> = {}; ts.forEach((t) => { const k = stage(ctx, t); const kk = k === 'cancelled' ? 'unpushed' : k; h[kk] = (h[kk] || 0) + planHours(p, t); }); ex.forEach((x) => { h.ext = (h.ext || 0) + (x.hours || 0); }); return h; };
   // --- Team view: every person with what they carry this week and the hours it adds up to ---
   const nameKey = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
   const staffOfExt = (x: ExtCard) => { const names = (x.assignee ?? '').split(',').map(nameKey).filter(Boolean); return ctx.people.find((st) => names.includes(nameKey(st.name))); };
@@ -138,7 +139,8 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         <p className={muted}>{count} task{count === 1 ? '' : 's'} this week{extH > 0 ? ` (${theirExt.length} only in Taskmandu)` : ''}</p></div>
         <div className="text-right"><div className={`text-lg font-semibold tabular-nums ${over ? 'text-amber-700' : 'text-slate-900'}`}>{hr(total)}{target > 0 && <span className="text-sm font-normal text-slate-500"> / {hr(target)}</span>}</div>
           {target > 0 && <p className={`text-xs ${over ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{over ? `${hr(total - target)} over, warning only` : `${hr(target - total)} free`}</p>}</div></div>
-      {target > 0 && <div className="mt-2"><Bar pct={total / target * 100} color={over ? '#f59e0b' : '#4f46e5'} /></div>}
+      <HealthBar hours={healthOf(mine, theirExt)} cap={target > 0 ? target : undefined} />
+      {capRow && capRow.leave_hours > 0 && <p className="mt-1 text-xs text-amber-700">On leave: {Math.round(capRow.leave_hours / 6 * 10) / 10} day(s), {hr(capRow.leave_hours)} off. Capacity {hr(capRow.weekly_hours)} → {hr(capRow.paid_hours)}.</p>}
       {visible.map((t) => row(t, true))}
       {visibleExt.map(extRow)}
       {count === 0 && <p className={`${muted} mt-2`}>Nothing planned this week.</p>}
@@ -152,7 +154,9 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       .filter((r) => r.mine.length || r.ext.length || (r.cap && r.cap.weekly_hours > 0))
       .sort((a, b) => (b.mine.reduce((n, t) => n + planHours(p, t), 0) + b.ext.reduce((n, x) => n + (x.hours || 0), 0)) - (a.mine.reduce((n, t) => n + planHours(p, t), 0) + a.ext.reduce((n, x) => n + (x.hours || 0), 0)));
     const none = live.filter((t) => !ctx.people.some((st) => st.id === t.who)); const noneExt = weekExt.filter((x) => !staffOfExt(x));
-    return <>{cards.map((r) => teamCard(r.st.id, r.st.name, r.mine, r.ext, r.cap))}
+    const cp = cards.map((r) => r.cap).filter(Boolean) as typeof people; const tw = cp.reduce((a, c) => a + c.weekly_hours, 0); const tl = cp.reduce((a, c) => a + c.leave_hours, 0); const tp = cp.reduce((a, c) => a + c.paid_hours, 0);
+    return <>{tw > 0 && <Card><p className="text-sm"><b>Team capacity this week: {hr(tp)}</b> <span className={muted}>({hr(tw)} standard{tl > 0 ? `, minus ${hr(tl)} leave` : ''})</span></p></Card>}
+      {cards.map((r) => teamCard(r.st.id, r.st.name, r.mine, r.ext, r.cap))}
       {(none.length > 0 || noneExt.length > 0) && teamCard('none', 'Unassigned', none, noneExt)}
       {!cards.length && !none.length && !noneExt.length && <Card><p className="text-sm text-slate-600">No tasks in this week yet.</p></Card>}</>;
   };
@@ -165,6 +169,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
         {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
         {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
+      <HealthBar hours={healthOf(all, extRows)} compact={isShut} />
       {!isShut && ts.map((t) => row(t))}
       {!isShut && extRows.map(extRow)}
       {!isShut && !ts.length && !extRows.length && <p className={`${muted} mt-2`}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}

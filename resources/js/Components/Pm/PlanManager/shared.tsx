@@ -16,6 +16,30 @@ export const H2 = ({ children }: { children: ReactNode }) => <h2 className="text
 export const Stat = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: string }) => (
   <div className={card}><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-2xl font-semibold tabular-nums ${tone ?? 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>
 );
+export const HEALTH: { key: string; label: string; color: string }[] = [
+  { key: 'done', label: 'Completed', color: '#059669' },
+  { key: 'review', label: 'In review', color: '#8b5cf6' },
+  { key: 'progress', label: 'In progress', color: '#4f46e5' },
+  { key: 'assigned', label: 'Assigned', color: '#0ea5e9' },
+  { key: 'blocked', label: 'Blocked', color: '#e11d48' },
+  { key: 'ext', label: 'In Taskmandu only', color: '#bae6fd' },
+  { key: 'unpushed', label: 'Not pushed', color: '#cbd5e1' },
+];
+/** Two overlapping bars. Top: hours by Taskmandu status (grey = still only in the plan). Bottom: pushed share (green) over the whole plan (grey), with a capacity marker when given. */
+export function HealthBar({ hours, cap, compact }: { hours: Record<string, number>; cap?: number; compact?: boolean }) {
+  const sum = HEALTH.reduce((a, h) => a + (hours[h.key] || 0), 0); const scale = Math.max(sum, cap ?? 0, 0.0001);
+  const pushed = (hours.done || 0) + (hours.review || 0) + (hours.progress || 0) + (hours.assigned || 0) + (hours.blocked || 0);
+  const plan = sum - (hours.ext || 0); const pct = (n: number) => `${(n / scale) * 100}%`;
+  const tip = HEALTH.filter((h) => hours[h.key] > 0).map((h) => `${h.label}: ${Math.round(hours[h.key] * 10) / 10}h`).join(' · ') || 'Nothing planned';
+  if (sum <= 0 && !cap) return null;
+  return <div className="mt-2" title={tip} role="img" aria-label={`Health: ${tip}`}>
+    <div className="relative h-2.5 overflow-hidden rounded-full bg-slate-100">
+      <div className="flex h-full">{HEALTH.map((h) => hours[h.key] > 0 && <div key={h.key} style={{ width: pct(hours[h.key]), background: h.color }} />)}</div>
+      {cap !== undefined && cap > 0 && <div className="absolute inset-y-0 w-0.5 bg-slate-900/70" style={{ left: pct(cap) }} title={`Capacity ${Math.round(cap * 10) / 10}h`} />}</div>
+    <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-200"><div className="h-1 bg-emerald-500" style={{ width: plan > 0 ? `${Math.min(100, (pushed / plan) * 100)}%` : '0%' }} /></div>
+    {!compact && <p className="mt-1 text-[11px] text-slate-500">{HEALTH.filter((h) => hours[h.key] > 0).map((h) => <span key={h.key} className="mr-2 inline-flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: h.color }} />{h.label} {Math.round(hours[h.key] * 10) / 10}h</span>)}<span className="mr-2">· Pushed {plan > 0 ? Math.round((pushed / plan) * 100) : 0}% of plan</span></p>}
+  </div>;
+}
 export const Bar = ({ pct, color = '#4f46e5' }: { pct: number; color?: string }) => <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-2" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>;
 export const Warn = ({ tone = 'w', children }: { tone?: 'w' | 'r' | 'i'; children: ReactNode }) => (
   <div className={`rounded-lg px-3 py-2 text-xs ${tone === 'r' ? 'bg-red-50 text-red-700' : tone === 'i' ? 'bg-indigo-50 text-slate-800' : 'bg-amber-50 text-amber-800'}`}>{children}</div>
