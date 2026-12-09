@@ -25,7 +25,7 @@ export default function StaffView({ api, ctx }: Props) {
         <span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-900">{s.name}</span><span className={muted}>{s.employee_id ? 'In Taskmandu' : 'Outside person · saved here only'}</span></span>
         <NumField aria-label={`${s.name} monthly cost`} value={s.monthly} onCommit={(n) => save(s.id, { monthly: n })} />
         <NumField aria-label={`${s.name} paid hours a week`} step="1" value={weeklyOf(s)} onCommit={(n) => save(s.id, { weekly: Math.min(168, n || 40) })} />
-        <NumField aria-label={`${s.name} utilization`} value={s.util} onCommit={(n) => save(s.id, { util: Math.min(100, n || 70) })} />
+        <NumField aria-label={`${s.name} utilization`} value={s.util} onCommit={(n) => save(s.id, { util: Math.min(100, n || 100) })} />
         <b className="text-sm">{s.monthly ? money(baseRate(s)) : '–'}</b><span />
         {s.employee_id ? <span /> : <ConfirmButton label="Remove" sure="Sure?" onConfirm={() => api.update((d) => { d.staff = d.staff.filter((x) => x.id !== s.id); d.tasks.forEach((t) => { if (t.who === s.id) t.who = ''; }); })} />}
       </div>)}

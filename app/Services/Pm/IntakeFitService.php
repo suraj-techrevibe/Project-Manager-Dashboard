@@ -80,7 +80,7 @@ class IntakeFitService
                 $weekly = (float) (($s['weekly'] ?? 0) ?: config('pm.weekly_capacity_hours', 40));
                 $rate = $monthly > 0 ? $monthly / ($weekly * 52 / 12) : 0.0;
                 if ($over > 0.001) {
-                    $errors[] = "{$p['name']} has {$this->n(max(0.0, $free))} h free in the week of {$week}; this request needs {$this->n($p['hours'])} h.";
+                    $warnings[] = "{$p['name']} has {$this->n(max(0.0, $free))} h free in the week of {$week}; this request needs {$this->n($p['hours'])} h.";
                 }
                 if ($rate <= 0) {
                     $warnings[] = "{$p['name']} has no cost rate, so their hours add nothing to the labour cost. Set a monthly cost in Plan Manager > Staff.";
@@ -101,7 +101,7 @@ class IntakeFitService
                 if (($m['action'] ?? '') === 'move') {
                     $r = $cap['people'][$m['to_id'] ?? ''] ?? null;
                     if ($r && $r['free_hours'] < -0.001) {
-                        $errors[] = "{$r['name']} would be over their free hours after taking \"{$m['title']}\" in the week of {$week}.";
+                        $warnings[] = "{$r['name']} would be over their free hours after taking \"{$m['title']}\" in the week of {$week}.";
                     }
                 } elseif (($m['action'] ?? '') === 'defer' && ($m['source'] ?? '') === 'plan' && ! $this->planFor($doc, CarbonImmutable::parse($week)->addDays(7)->toDateString())) {
                     $errors[] = "\"{$m['title']}\" cannot be deferred: there is no open weekly plan for next week to move it into.";

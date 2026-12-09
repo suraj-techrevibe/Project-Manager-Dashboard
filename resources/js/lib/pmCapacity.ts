@@ -15,7 +15,7 @@ export type Capacity = { from: string; to: string; days: number; default_task_ho
 
 export const capacityBody = (ctx: Ctx, from: string, to: string) => ({
   from, to,
-  people: ctx.people.map((s) => ({ id: s.id, name: s.name, weekly: weeklyOf(s), util: s.util || 70 })),
+  people: ctx.people.map((s) => ({ id: s.id, name: s.name, weekly: weeklyOf(s), util: s.util || 100 })),
   doc: { staff: ctx.doc.staff, plans: ctx.doc.plans, tasks: ctx.doc.tasks },
 });
 
@@ -53,7 +53,7 @@ export function capacityWarnings(cap: Capacity | null, ids: string[]): ['w' | 'r
 export function useCapacityMap(ctx: Ctx | null, windows: { from: string; to: string }[]) {
   const [map, setMap] = useState<Record<string, Capacity>>({});
   const keys = [...new Set(windows.map((w) => `${w.from}|${w.to}`))].sort().join(',');
-  const body = useMemo(() => (ctx ? JSON.stringify({ doc: { staff: ctx.doc.staff, plans: ctx.doc.plans, tasks: ctx.doc.tasks }, people: ctx.people.map((s) => ({ id: s.id, name: s.name, weekly: weeklyOf(s), util: s.util || 70 })) }) : null), [ctx?.doc, ctx?.people]); // eslint-disable-line react-hooks/exhaustive-deps
+  const body = useMemo(() => (ctx ? JSON.stringify({ doc: { staff: ctx.doc.staff, plans: ctx.doc.plans, tasks: ctx.doc.tasks }, people: ctx.people.map((s) => ({ id: s.id, name: s.name, weekly: weeklyOf(s), util: s.util || 100 })) }) : null), [ctx?.doc, ctx?.people]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!body || !keys) return; let live = true; const base = JSON.parse(body);
     const t = setTimeout(() => { keys.split(',').forEach((k) => { const [from, to] = k.split('|'); pmApi.capacity({ ...base, from, to }).then(({ data }) => { if (live) setMap((m) => ({ ...m, [k]: data })); }).catch(() => undefined); }); }, 350);

@@ -17,7 +17,7 @@ return [
     // Paid hours per person per week (6 working days, Sunday to Friday).
     'weekly_capacity_hours' => (float) env('PM_WEEKLY_CAPACITY_HOURS', 40),
     // Share of paid hours that can be booked with task work; the rest is meetings, QA and coordination.
-    'default_utilization' => (float) env('PM_DEFAULT_UTILIZATION', 70),
+    'default_utilization' => (float) env('PM_DEFAULT_UTILIZATION', 100),
     // Hours assumed for an open Taskmandu task that has no estimate (it is flagged "assumed", never counted as 0).
     'default_task_hours' => (float) env('PM_DEFAULT_TASK_HOURS', 2),
     'automation' => [

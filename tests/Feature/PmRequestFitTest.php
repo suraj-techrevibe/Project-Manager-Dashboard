@@ -17,7 +17,7 @@ class PmRequestFitTest extends TestCase
     {
         $w = PmPlanWorkspace::current();
         $w->data = $extra + [
-            'staff' => [['id' => 'E1', 'name' => 'Ashim Rai', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 70]],
+            'staff' => [['id' => 'E1', 'name' => 'Ashim Rai', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 100]],
             'plans' => [], 'tasks' => [], 'margin' => 20, 'nid' => 100,
         ];
         $w->save();
@@ -56,17 +56,19 @@ class PmRequestFitTest extends TestCase
         ]);
     }
 
-    public function test_approval_is_blocked_when_someone_would_exceed_free_hours(): void
+    public function test_over_capacity_only_warns_and_never_blocks_approval(): void
     {
         $this->workspace();
         $user = User::factory()->create();
-        $i = $this->intake(['estimate_hours' => 40, 'allocations' => $this->alloc(30)]);   // free is 28 (40 x 0.7)
+        $i = $this->intake(['estimate_hours' => 50, 'allocations' => $this->alloc(50)]);   // free is 40 (full week), request needs 50
 
-        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['status' => 'approved'])
-            ->assertStatus(422)->assertJsonPath('fit.ok', false);
-        $this->assertSame('in_review', $i->fresh()->status);
+        $this->actingAs($user)->postJson("/pm/api/intakes/{$i->id}/fit")
+            ->assertOk()->assertJsonPath('fit.ok', true)->assertJsonPath('fit.weeks.0.people.0.free', 40)
+            ->assertJsonPath('fit.weeks.0.people.0.over_by', 10);
+        $fit = $this->actingAs($user)->postJson("/pm/api/intakes/{$i->id}/fit")->json('fit');
+        $this->assertStringContainsString('40 h free', implode(' ', $fit['warnings']));
 
-        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['status' => 'approved', 'allocations' => $this->alloc(20)])->assertOk();
+        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['status' => 'approved'])->assertOk();
         $this->assertSame('approved', $i->fresh()->status);
     }
 
@@ -77,10 +79,9 @@ class PmRequestFitTest extends TestCase
         $a = $this->intake(['estimate_hours' => 20, 'allocations' => $this->alloc(20)]);
         $this->actingAs($user)->patchJson("/pm/api/intakes/{$a->id}", ['status' => 'approved'])->assertOk();
 
-        $b = $this->intake(['title' => 'Other', 'estimate_hours' => 10, 'allocations' => $this->alloc(10)]);   // free is now 8
+        $b = $this->intake(['title' => 'Other', 'estimate_hours' => 30, 'allocations' => $this->alloc(30)]);   // free is now 20
         $this->actingAs($user)->postJson("/pm/api/intakes/{$b->id}/fit")
-            ->assertOk()->assertJsonPath('fit.ok', false)->assertJsonPath('fit.weeks.0.people.0.free', 8);
-        $this->actingAs($user)->patchJson("/pm/api/intakes/{$b->id}", ['status' => 'approved'])->assertStatus(422);
+            ->assertOk()->assertJsonPath('fit.ok', true)->assertJsonPath('fit.weeks.0.people.0.free', 20)->assertJsonPath('fit.weeks.0.people.0.over_by', 10);
     }
 
     public function test_needs_a_project_and_custom_names_are_allowed_unpriced(): void
@@ -127,8 +128,8 @@ class PmRequestFitTest extends TestCase
     {
         $this->workspace([
             'staff' => [
-                ['id' => 'E1', 'name' => 'Ashim Rai', 'employee_id' => 'E1', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 70],
-                ['id' => 'E2', 'name' => 'Bina Rai', 'employee_id' => 'E2', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 70],
+                ['id' => 'E1', 'name' => 'Ashim Rai', 'employee_id' => 'E1', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 100],
+                ['id' => 'E2', 'name' => 'Bina Rai', 'employee_id' => 'E2', 'monthly' => 173333.33, 'weekly' => 40, 'util' => 100],
             ],
             'plans' => [
                 ['id' => 1, 'name' => 'W1', 'start' => '2026-11-29', 'end' => '2026-12-04', 'status' => 'approved', 'tids' => [10, 11], 'allocations' => ['10' => 14, '11' => 10]],
@@ -145,9 +146,8 @@ class PmRequestFitTest extends TestCase
 
     public function test_staged_move_makes_room_and_apply_changes_the_plan_once(): void
     {
-        [$user, $i] = $this->twoPeopleWithWork();   // E1: 24 used of 28 -> 10 more does not fit
+        [$user, $i] = $this->twoPeopleWithWork();   // over-capacity only warns now, so the move is optional
 
-        $this->actingAs($user)->patchJson("/pm/api/intakes/{$i->id}", ['status' => 'approved'])->assertStatus(422);
 
         $move = ['week' => '2026-11-29', 'source' => 'plan', 'item_id' => '11', 'title' => 'Small job', 'action' => 'move', 'from_id' => 'E1', 'from_name' => 'Ashim Rai', 'to_id' => 'E2', 'to_name' => 'Bina Rai'];
         $this->actingAs($user)->postJson("/pm/api/intakes/{$i->id}/fit", ['staged_moves' => [$move]])->assertOk()->assertJsonPath('fit.ok', true);
@@ -195,6 +195,6 @@ class PmRequestFitTest extends TestCase
         ], 'status' => 'approved'])->assertOk();
 
         $free = $this->actingAs($user)->postJson('/pm/api/intake-free', ['week' => '2026-12-02'])->assertOk()->json('people');
-        $this->assertEquals(18, $free[0]['free']);            // 28 target - 10 reserved (two tasks counted separately)
+        $this->assertEquals(30, $free[0]['free']);            // 40 h week - 10 reserved (two tasks counted separately)
     }
 }

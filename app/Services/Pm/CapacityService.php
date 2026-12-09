@@ -56,7 +56,7 @@ class CapacityService
         $days = $this->workingDays($from, $to);
         $defaultHours = (float) config('pm.default_task_hours', 2);
         $weeklyDefault = (float) config('pm.weekly_capacity_hours', 40);
-        $utilDefault = (float) config('pm.default_utilization', 70);
+        $utilDefault = (float) config('pm.default_utilization', 100);
 
         // ---- people: the ones passed in, plus saved staff, plus anyone named on an open task
         $byId = [];

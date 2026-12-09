@@ -48,7 +48,7 @@ function RoomList({ intakeId, week, personId, personName, moves, onStage }: { in
             }}>
               <option value="keep">Keep with {personName}</option>
               <option value="defer" disabled={!it.can_defer}>{it.can_defer ? 'Push to next week' : 'Push to next week (already started)'}</option>
-              {room.targets.map((t) => { const ok = t.free >= it.hours && (it.source === 'plan' || t.taskmandu); return <option key={t.id} value={`to:${t.id}`} disabled={!ok}>{ok ? `Give to ${t.name} (${h(t.free)} free)` : `Give to ${t.name} (no room)`}</option>; })}
+              {room.targets.map((t) => { const usable = it.source === 'plan' || t.taskmandu; const ok = t.free >= it.hours; return <option key={t.id} value={`to:${t.id}`} disabled={!usable}>{!usable ? `Give to ${t.name} (not in Taskmandu)` : ok ? `Give to ${t.name} (${h(t.free)} free)` : `Give to ${t.name} (over by ${h(it.hours - Math.max(0, t.free))})`}</option>; })}
             </select>
           )}
         </div>
@@ -155,7 +155,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const stageMove = (m: PmMove) => setMoves((cur) => [...cur.filter((x) => !(x.source === m.source && x.item_id === m.item_id)), m]);
   const remoteMoves = moves.filter((m) => m.source === 'taskmandu');
   const overRows = worked.filter((r) => r.person_id && !r.person_id.startsWith('name:') && remaining(r.person_id, r.week, r.key) < r.hours);
-  const canApprove = !!intake && ready && hasProject && total > 0 && unassigned.length === 0 && overRows.length === 0 && !!fit?.ok && (remoteMoves.length === 0 || tick);
+  const canApprove = !!intake && ready && hasProject && total > 0 && unassigned.length === 0 && !!fit?.ok && (remoteMoves.length === 0 || tick);
 
   async function approve(confirmed: boolean) {
     if (!intake) return;
@@ -243,7 +243,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
                     else { const p = cands.find((x) => x.id === e.target.value); patch(r.key, { person_id: e.target.value, name: p?.name ?? '', custom: false }); }
                   }}>
                     <option value="">Owner…</option>
-                    {cands.map((p) => { const fits = p.rem >= r.hours || p.id === r.person_id; return <option key={p.id} value={p.id} disabled={!fits}>{fits ? `${p.name} · ${h(Math.max(0, p.rem))} free` : `${p.name} · no room (${h(Math.max(0, p.rem))} free)`}</option>; })}
+                    {cands.map((p) => { const fits = p.rem >= r.hours || p.id === r.person_id; return <option key={p.id} value={p.id}>{fits ? `${p.name} · ${h(Math.max(0, p.rem))} free` : `${p.name} · over by ${h(r.hours - Math.max(0, p.rem))} (${h(Math.max(0, p.rem))} free)`}</option>; })}
                     <option value="__custom">Someone not in the list…</option>
                   </select>
                   {r.custom && <input autoFocus placeholder="Name" className={`${box} w-28`} value={r.name} onChange={(e) => { const n = e.target.value; patch(r.key, { name: n, person_id: n.trim() ? `name:${n.trim().toLowerCase()}` : '' }); }} />}
@@ -313,6 +313,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
         <div className="rounded-lg bg-slate-50 p-3 text-sm"><div className="text-xs text-slate-500">Suggested price{fit ? ` (+${fit.margin}%)` : ''}</div><b>{fit ? money(fit.suggested_quote) : '–'}</b></div>
       </div>
       {fit?.warnings?.map((w) => <p key={w} className="mt-1 text-xs text-amber-700">{w}</p>)}
+      {overRows.length > 0 && <p role="status" className="mt-1 text-xs text-amber-700">Warning only, you can still approve: {overRows.map((r) => `${r.name || 'Someone'} is over their free hours for "${r.task || 'a task'}"`).join('; ')}.</p>}
       {(remoteMoves.length > 0 || needConfirm) && (
         <label className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
           <input type="checkbox" className="mt-1" checked={tick} onChange={(e) => setTick(e.target.checked)} />
@@ -325,7 +326,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
       </div>
       {!canApprove && (
         <p className="mt-2 text-xs text-slate-500">
-          {!ready ? 'Add a request title.' : !hasProject ? 'Choose an existing project or name the project before approval.' : total <= 0 ? 'Add at least one task with hours.' : unassigned.length ? `Assign ${unassigned.length} more task(s).` : overRows.length ? 'Someone does not have enough free time for their task.' : fit && !fit.ok ? fit.errors[0] : remoteMoves.length && !tick ? 'Tick the confirmation above.' : 'Checking…'}
+          {!ready ? 'Add a request title.' : !hasProject ? 'Choose an existing project or name the project before approval.' : total <= 0 ? 'Add at least one task with hours.' : unassigned.length ? `Assign ${unassigned.length} more task(s).` : fit && !fit.ok ? fit.errors[0] : remoteMoves.length && !tick ? 'Tick the confirmation above.' : 'Checking…'}
         </p>
       )}
     </div>

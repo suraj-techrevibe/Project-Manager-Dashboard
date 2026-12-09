@@ -48,7 +48,7 @@ export const dn = (d: string): string => { const x = new Date(`${d}T00:00:00Z`);
 export const num = (v: unknown): number => Math.max(0, Number(v) || 0);
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function blankStaff(over: Partial<Staff> = {}): Staff { return { id: '', employee_id: null, name: '', monthly: 0, weekly: 40, util: 70, ...over }; }
+export function blankStaff(over: Partial<Staff> = {}): Staff { return { id: '', employee_id: null, name: '', monthly: 0, weekly: 40, util: 100, ...over }; }
 
 /** Everyone you can assign: all Taskmandu staff (rate 0 until you set one) plus people you typed in. */
 export function mergePeople(saved: Staff[], employees: Employee[]): Staff[] {
