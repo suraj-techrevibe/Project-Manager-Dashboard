@@ -100,7 +100,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         <StagePill ctx={ctx} t={t} />
         {showProject && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{doc.projects.find((x) => x.id === t.pid)?.name ?? 'Project'}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
-          <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
+          <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
           <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-20 !py-1" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
           <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} !py-1`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
           {!locked && <><button type="button" className="text-xs text-indigo-700 underline" title="Move to the previous open week and shift the due date" onClick={() => move(t, -1)}>← Prev week</button>
@@ -171,7 +171,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       {!isShut && ts.length > 0 && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
       {adhoc && !locked && !isShut && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
         <input aria-label="Ad-hoc task title" className={`${inputCls} min-w-[14rem] flex-1`} placeholder="Quick task: what is it? (Enter to add)" value={qa.title} onChange={(e) => setQa({ ...qa, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }} />
-        <PersonPicker api={api} ctx={ctx} value={qa.who} label="Who" from={p.start} to={p.end} onChange={(v) => setQa({ ...qa, who: v })} />
+        <PersonPicker api={api} ctx={ctx} value={qa.who} label="Who" from={p.start} to={p.end} strict onChange={(v) => setQa({ ...qa, who: v })} />
         <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label="Ad-hoc hours" step="0.5" className="w-20 !py-1" value={qa.h} onCommit={(n) => setQa((q) => ({ ...q, h: n }))} /></label>
         <button type="button" className={btnSecondary} disabled={!qa.title.trim()} onClick={quickAdd}>Add</button></div>}
     </Card>;

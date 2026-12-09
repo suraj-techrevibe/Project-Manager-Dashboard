@@ -7,7 +7,7 @@ import { ConfirmButton, NumField, SentPill, StatePill, Warn, inputCls, muted } f
 import type { PlanApi } from './usePlanManager';
 
 /** `from`/`to` (a due date or plan period) mark people who are on leave then, so you see it before assigning. */
-export function PersonPicker({ api, ctx, value, onChange, label = 'Person', from, to }: { api: PlanApi; ctx: Ctx; value: string; onChange: (id: string) => void; label?: string; from?: string; to?: string }) {
+export function PersonPicker({ api, ctx, value, onChange, label = 'Person', from, to, strict = false }: { api: PlanApi; ctx: Ctx; value: string; onChange: (id: string) => void; label?: string; from?: string; to?: string; strict?: boolean }) {
   const tag = (p: Ctx['people'][number]) => { const l = from ? leaveIn(ctx, p, from, to ?? from) : []; return l.length ? ` — on leave: ${l.map(leaveText).join(', ')}` : ''; };
   const [adding, setAdding] = useState(false); const [name, setName] = useState('');
   const taskmandu = ctx.people.filter((p) => p.employee_id), outside = ctx.people.filter((p) => !p.employee_id);
@@ -21,8 +21,8 @@ export function PersonPicker({ api, ctx, value, onChange, label = 'Person', from
   return <select aria-label={label} className={inputCls} value={value} onChange={(e) => (e.target.value === '__new' ? setAdding(true) : onChange(e.target.value))}>
     <option value="">Unassigned</option>
     <optgroup label="Taskmandu staff">{taskmandu.map((p) => <option key={p.id} value={p.id}>{p.name}{tag(p)}</option>)}</optgroup>
-    {outside.length > 0 && <optgroup label="Outside (saved here only)">{outside.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>}
-    <option value="__new">+ Add outside person…</option>
+    {outside.length > 0 && <optgroup label={strict ? 'Not in Taskmandu (cannot be pushed)' : 'Outside (saved here only)'}>{outside.map((p) => <option key={p.id} value={p.id} disabled={strict && p.id !== value}>{p.name}{strict ? ' (not in Taskmandu)' : ''}</option>)}</optgroup>}
+    {!strict && <option value="__new">+ Add outside person…</option>}
   </select>;
 }
 
@@ -35,6 +35,8 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
   const subEdit = (id: number, fn: (s: Task['subs'][number]) => void) => edit((x) => { const s = x.subs.find((y) => y.id === id); if (s) fn(s); });
   // A task that is already in Taskmandu saves its edits there by itself, a moment after you stop typing.
   const sig = JSON.stringify([t.title.trim(), t.desc, t.who, t.due, t.pri, t.subs.map((s) => [s.phase, s.title, s.hrs])]);
+  const proj = doc.projects.find((p) => p.id === t.pid);
+  const whyNot = !t.title.trim() ? 'Add a title first' : !proj?.taskmandu_project_id ? 'Link the project to a Taskmandu project first' : !t.who ? 'Choose an owner first' : custom ? 'This owner is not in Taskmandu' : !t.due ? 'Choose a due date first' : null;
   const last = useRef(sig); const pending = useRef(false); const latest = useRef({ send, id: t.id }); latest.current = { send, id: t.id };
   const [sync, setSync] = useState<'idle' | 'wait' | 'saving' | 'saved'>('idle');
   const syncable = sent && !custom && !!t.title.trim() && !!t.due && !!t.who && !['cancelled', 'archived'].includes(t.st);
@@ -50,8 +52,8 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
   return <div className="mt-2"><TaskForm
     title={t.title} onTitle={(v) => edit((x) => { x.title = v; })} titleHint={sent ? 'Changes save to Taskmandu automatically' : undefined}
     description={t.desc} onDescription={(v) => edit((x) => { x.desc = v; })}
-    owner={<PersonPicker api={api} ctx={ctx} value={t.who} onChange={(id) => edit((x) => { x.who = id; })} label="Owner" from={t.due} />}
-    project={<select aria-label="Project" className={`${inputCls} truncate`} value={t.pid} disabled={sent} title={sent ? 'Taskmandu cannot move a task to another project. Create it in the right project instead.' : 'The project this task belongs to'} onChange={(e) => edit((x) => { x.pid = Number(e.target.value); })}>{doc.projects.some((p) => p.id === t.pid) ? null : <option value={t.pid}>No project</option>}{doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+    owner={<PersonPicker api={api} ctx={ctx} value={t.who} onChange={(id) => edit((x) => { x.who = id; })} label="Owner" from={t.due} strict />}
+    project={<select aria-label="Project" className={`${inputCls} truncate`} value={t.pid} disabled={sent} title={sent ? 'Taskmandu cannot move a task to another project. Create it in the right project instead.' : 'The project this task belongs to'} onChange={(e) => edit((x) => { x.pid = Number(e.target.value); })}>{doc.projects.some((p) => p.id === t.pid) ? null : <option value={t.pid}>No project</option>}{doc.projects.map((p) => <option key={p.id} value={p.id} disabled={!p.taskmandu_project_id && p.id !== t.pid}>{p.name}{p.taskmandu_project_id ? '' : ' (not linked to Taskmandu)'}</option>)}</select>}
     priority={<select aria-label="Priority" className={inputCls} value={t.pri} onChange={(e) => edit((x) => { x.pri = e.target.value; })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>}
     due={<input type="date" aria-label="Due date" className={inputCls} value={t.due} onChange={(e) => edit((x) => { x.due = e.target.value; })} />}
     notices={(() => { const away = leaveIn(ctx, ctx.people.find((s) => s.id === t.who), t.due); return away.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{ctx.people.find((s) => s.id === t.who)?.name} is on leave on the due date: {away.map(leaveText).join(', ')}. Pick another owner or change the due date.</p> : null; })()}
@@ -79,7 +81,8 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
         <span className="ml-auto flex flex-wrap gap-2">
           {custom && !sent && <span className={muted}>Outside person: stays here only</span>}
           {sent && !custom && <span className={`text-xs ${sync === 'saved' ? 'text-green-700' : 'text-slate-500'}`} aria-live="polite">{sync === 'wait' ? 'Edited…' : sync === 'saving' ? 'Saving to Taskmandu…' : sync === 'saved' ? 'Saved to Taskmandu ✓' : 'Edits save to Taskmandu automatically'}</span>}
-          {!custom && <button type="button" className={sent ? btnSecondary : btnPrimary} disabled={busy} onClick={() => send([t.id], sent)}>{sent ? 'Update in Taskmandu' : 'Send to Taskmandu'}</button>}
+          {whyNot && !sent && <span className="text-xs text-amber-700">Cannot send yet: {whyNot.toLowerCase()}</span>}
+          <button type="button" className={sent ? btnSecondary : btnPrimary} disabled={busy || !!whyNot} title={whyNot ?? undefined} onClick={() => send([t.id], sent)}>{sent ? 'Update in Taskmandu' : 'Send to Taskmandu'}</button>
           {!sent && <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== t.id); d.plans.forEach((p) => { p.tids = p.tids.filter((i) => i !== t.id); p.base = p.base.filter((i) => i !== t.id); }); })} />}
         </span>
       </div>
