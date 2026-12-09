@@ -124,29 +124,80 @@ class TeamCalendarService
             $notes[] = 'Could not read the company calendar from Taskmandu: '.$e->getMessage();
         }
 
+        // Leave rows carry Taskmandu's internal employee _id; staff here use the employee code. Map both to the code,
+        // and fall back to the name (first name + last-name start) so nobody on leave is dropped.
+        foreach ($leaves as &$l) {
+            $l['employee_id'] = $this->resolveEmployee($l['employee_id'], $l['name']);
+        }
+        unset($l);
+
         usort($leaves, fn ($a, $b) => [$a['start'], $a['name']] <=> [$b['start'], $b['name']]);
 
         return ['from' => $from, 'to' => $to, 'leaves' => $leaves, 'days_off' => $daysOff, 'events' => $events, 'notes' => $notes];
     }
 
+    private ?array $byId = null;
+
     private ?array $names = null;
+
+    private function loadEmployees(): void
+    {
+        if ($this->names !== null) {
+            return;
+        }
+        $this->names = [];
+        $this->byId = [];
+        try {
+            foreach ($this->client->paginate('/employees') as $e) {
+                $code = (string) ($e['employeeId'] ?? '');
+                $n = mb_strtolower(trim(($e['firstName'] ?? '').' '.($e['lastName'] ?? '')));
+                if ($code === '') {
+                    continue;
+                }
+                foreach (['employeeId', '_id', 'userId'] as $k) {
+                    if (! empty($e[$k]) && is_string($e[$k])) {
+                        $this->byId[$e[$k]] = $code;
+                    }
+                }
+                if ($n !== '') {
+                    $this->names[$n] = $code;
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function resolveEmployee(string $id, string $name): string
+    {
+        $this->loadEmployees();
+        if ($id !== '' && isset($this->byId[$id])) {
+            return $this->byId[$id];
+        }
+
+        return $this->employeeIdByName($name);
+    }
 
     private function employeeIdByName(string $name): string
     {
-        if ($this->names === null) {
-            $this->names = [];
-            try {
-                foreach ($this->client->paginate('/employees') as $e) {
-                    $n = mb_strtolower(trim(($e['firstName'] ?? '').' '.($e['lastName'] ?? '')));
-                    if ($n !== '' && ! empty($e['employeeId'])) {
-                        $this->names[$n] = (string) $e['employeeId'];
-                    }
-                }
-            } catch (Throwable $e) {
-                report($e);
+        $this->loadEmployees();
+        $key = mb_strtolower(trim(preg_replace('/\s+/', ' ', $name)));
+        if ($key === '') {
+            return '';
+        }
+        if (isset($this->names[$key])) {
+            return $this->names[$key];
+        }
+        // "Sooraj Ydv" vs "Sooraj Yadav": same first name and the last names start alike.
+        [$first, $last] = array_pad(explode(' ', $key, 2), 2, '');
+        $hits = [];
+        foreach ($this->names as $n => $code) {
+            [$f, $l] = array_pad(explode(' ', $n, 2), 2, '');
+            if ($f === $first && ($last === '' || $l === '' || str_starts_with($l, mb_substr($last, 0, 2)) || str_starts_with($last, mb_substr($l, 0, 2)))) {
+                $hits[$code] = true;
             }
         }
 
-        return $this->names[mb_strtolower($name)] ?? '';
+        return count($hits) === 1 ? (string) array_key_first($hits) : '';
     }
 }

@@ -4,7 +4,7 @@ import { shown, stage, type Ctx, type Task } from '../../../lib/pmPlan';
 export type Chip = { key: string; label: string; cls: string; on: string; count?: number };
 
 /**
- * Status filter chips. Nothing selected = the default view and every chip is light.
+ * Status filter chips. Nothing selected = every task is shown and every chip is light.
  * Click a chip to select it (bright); the list then shows only the selected statuses. "Show all" clears it.
  */
 export function FilterChips({ chips, selected, onToggle, onReset, label = 'Filter by status', hint, extra }: {
@@ -41,13 +41,11 @@ export const TASK_BUCKETS: Chip[] = [
   { key: 'archived', label: 'Archived', cls: 'bg-slate-50 text-slate-600 ring-1 ring-slate-200', on: 'bg-slate-500 text-white' },
   { key: 'cancelled', label: 'Cancelled', cls: 'bg-slate-50 text-slate-500 ring-1 ring-slate-200', on: 'bg-slate-400 text-white' },
 ];
-/** Hidden unless chosen: finished and dropped work. */
-const HIDDEN_BY_DEFAULT = ['done', 'archived', 'cancelled'];
 
 export function bucket(ctx: Ctx, t: Task): string {
   const k = shown(ctx, t);
   if (k === 'backlog' || k === 'planned' || k === 'archived' || k === 'cancelled') return k;
   return stage(ctx, t) === 'cancelled' ? 'cancelled' : stage(ctx, t);
 }
-export const passes = (selected: string[], b: string) => (selected.length ? selected.includes(b) : !HIDDEN_BY_DEFAULT.includes(b));
+export const passes = (selected: string[], b: string) => (selected.length ? selected.includes(b) : true);
 export const bucketChips = (ctx: Ctx, tasks: Task[]): Chip[] => TASK_BUCKETS.map((c) => ({ ...c, count: tasks.filter((t) => bucket(ctx, t) === c.key).length }));

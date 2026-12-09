@@ -46,7 +46,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const dn = (d: string): string => { const x = new Date(`${d}T00:00:00Z`); return Number.isNaN(x.getTime()) ? 'No date' : `${DAYS[x.getUTCDay()]} ${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]}`; };
 export const num = (v: unknown): number => Math.max(0, Number(v) || 0);
-export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const sameName = (a: string, b: string) => {
+  const [x, y] = [a, b].map((n) => n.trim().toLowerCase().replace(/\s+/g, ' '));
+  if (x === y) return true;
+  const [f1, l1 = ''] = x.split(' '), [f2, l2 = ''] = y.split(' ');
+  const rest = (n: string) => n.split(' ').slice(1).join(' ');
+  return f1 === f2 && !!f1 && (!rest(x) || !rest(y) || rest(x).startsWith(rest(y).slice(0, 2)) || rest(y).startsWith(rest(x).slice(0, 2))) && (l1 || l2 ? l1.slice(0, 1) === l2.slice(0, 1) : true);
+};
 
 export function blankStaff(over: Partial<Staff> = {}): Staff { return { id: '', employee_id: null, name: '', monthly: 0, weekly: 40, util: 100, ...over }; }
 
@@ -63,7 +69,7 @@ export function mergePeople(saved: Staff[], employees: Employee[]): Staff[] {
 /** Leave of one person that touches a date range (matched by Taskmandu employee id, else by name). */
 export function leaveIn(c: Ctx, s: Staff | undefined, from: string, to = from): TeamLeave[] {
   if (!s || !c.cal || !from) return [];
-  return c.cal.leaves.filter((l) => l.start <= to && l.end >= from && ((l.employee_id && l.employee_id === s.employee_id) || (!l.employee_id && sameName(l.name, s.name))));
+  return c.cal.leaves.filter((l) => l.start <= to && l.end >= from && ((l.employee_id && l.employee_id === s.employee_id) || ((!l.employee_id || !s.employee_id) && sameName(l.name, s.name))));
 }
 export const leaveText = (l: TeamLeave) => `${l.type} ${l.start === l.end ? dn(l.start) : `${dn(l.start)} – ${dn(l.end)}`}${l.status === 'Pending' ? ' (not approved yet)' : ''}`;
 

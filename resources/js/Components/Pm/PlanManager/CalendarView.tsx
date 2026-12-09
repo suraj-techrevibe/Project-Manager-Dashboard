@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { btnSecondary } from '../ui/kit';
 import { pmApi } from '../../../lib/pmApi';
-import { dn, leaveIn, leaveText, type Staff, type TeamCal } from '../../../lib/pmPlan';
+import { dn, leaveIn, leaveText, sameName, type Staff, type TeamCal } from '../../../lib/pmPlan';
 import { Card, H2, Warn, inputCls, muted, type Props } from './shared';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -17,11 +17,13 @@ export default function CalendarView({ ctx }: Props) {
   useEffect(() => { load(); }, [start, weeks]); // eslint-disable-line react-hooks/exhaustive-deps
   const days = useMemo(() => Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i)), [start, weeks]);
   const view = cal ? { ...ctx, cal } : ctx;
-  const people: Staff[] = ctx.people.filter((p) => p.employee_id);
+  const known: Staff[] = ctx.people.filter((p) => p.employee_id);
+  // Anyone on leave who cannot be matched to a staff member still gets a row, so nobody is hidden.
+  const strays: Staff[] = []; (cal?.leaves ?? []).forEach((l) => { if (l.name && !ctx.people.some((p) => leaveIn(view, p, l.start, l.end).includes(l)) && !strays.some((s) => sameName(s.name, l.name))) strays.push({ id: `name:${l.name}`, employee_id: null, name: l.name, monthly: 0, util: 100 }); });
+  const people: Staff[] = [...known, ...strays];
   const off = (d: string) => cal?.days_off.find((h) => h.start <= d && h.end >= d);
   const leaveNames = new Set(people.filter((p) => leaveIn(view, p, start, end).length).map((p) => p.id));
   const shown = all ? people : people.filter((p) => leaveNames.has(p.id));
-  const unknown = (cal?.leaves ?? []).filter((l) => !l.employee_id && !ctx.people.some((p) => leaveIn(view, p, l.start, l.end).includes(l)));
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Team calendar</h2><p className={muted}>Leave and holidays from Taskmandu. Staff on leave are marked when you assign a task, and their leave hours come off their capacity. Read only.</p></div>
       <div className="flex flex-wrap items-center gap-2"><button type="button" className={btnSecondary} onClick={() => setStart(addDays(start, -7))}>‹ Week</button><button type="button" className={btnSecondary} onClick={() => setStart(sunday(ctx.today))}>This week</button><button type="button" className={btnSecondary} onClick={() => setStart(addDays(start, 7))}>Week ›</button>
@@ -40,7 +42,6 @@ export default function CalendarView({ ctx }: Props) {
           {!shown.length && <tr><td colSpan={days.length + 1} className="px-2 py-4 text-center text-sm text-slate-500">{busy ? 'Loading…' : 'Nobody is on leave in this period.'}</td></tr>}</tbody></table></div>
       <p className={`${muted} mt-2`}><span className="rounded bg-emerald-100 px-1.5 text-emerald-800">Off</span> approved leave · <span className="rounded bg-amber-100 px-1.5 text-amber-800">?</span> waiting for approval · <span className="rounded bg-red-50 px-1.5 text-red-700">red</span> office closed. Hover a cell for details.</p>
     </Card>
-    {unknown.length > 0 && <Card><H2>Leave not matched to a staff member</H2><ul className="mt-1 text-sm text-slate-700">{unknown.map((l) => <li key={l.id}>{l.name || 'Unknown'} · {leaveText(l)}</li>)}</ul></Card>}
     {(cal?.events.length ?? 0) > 0 && <Card><H2>Company events</H2><ul className="mt-1 text-sm text-slate-700">{cal!.events.map((e, i) => <li key={i}>{dn(e.start)}{e.end !== e.start ? ` – ${dn(e.end)}` : ''} · {e.title}</li>)}</ul></Card>}
     {(cal?.days_off.length ?? 0) > 0 && <Card><H2>Holidays</H2><ul className="mt-1 text-sm text-slate-700">{cal!.days_off.map((h, i) => <li key={i}>{dn(h.start)}{h.end !== h.start ? ` – ${dn(h.end)}` : ''} · {h.title}{h.office_closed ? ' · office closed' : ''}</li>)}</ul></Card>}
   </div>;

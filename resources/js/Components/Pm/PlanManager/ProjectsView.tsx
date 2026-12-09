@@ -17,7 +17,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Projects and tasks</h2><p className={muted}>Step 1: each business is a Taskmandu project with its full list of tasks, including backlog. Step 2: pick tasks from here into a Weekly plan. Open the proposal to show your boss.</p></div>
     </div>
-    <FilterChips chips={bucketChips(ctx, doc.tasks)} selected={sel.selected} onToggle={sel.toggle} onReset={sel.reset} hint="Showing open work. Completed, archived and cancelled are hidden until you pick them." />
+    <FilterChips chips={bucketChips(ctx, doc.tasks)} selected={sel.selected} onToggle={sel.toggle} onReset={sel.reset} hint="Showing all tasks. Pick a badge to filter." />
     <Card><div className="flex flex-wrap items-end gap-2"><label className={lbl}>Add a business from Taskmandu<select className={`${inputCls} mt-1 block w-72`} value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose a Taskmandu project…</option>{free.map((p) => <option key={p._id} value={p._id}>{p.name}</option>)}</select></label>
       <button type="button" className={btnPrimary} disabled={!pick} onClick={add}>Add project</button>{!api.projects.length && <span className="text-xs text-amber-700">Taskmandu projects did not load. Reload the page to try again.</span>}</div></Card>
     {doc.projects.map((pr) => {
@@ -64,7 +64,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-2" style={{ width: `${Math.min(100, u)}%`, background: u > 100 ? '#dc2626' : u > 80 ? '#f59e0b' : '#16a34a' }} /></div>
       <p className={muted}>{money(c)} planned for all tasks{pr.budget ? ` · ${u}% of budget` : ''}</p></Card>
     <div className="flex flex-wrap items-center gap-3"><H2>Tasks ({ts.length})</H2>
-      <div className="basis-full"><FilterChips chips={bucketChips(ctx, all)} selected={sel.selected} onToggle={sel.toggle} onReset={sel.reset} hint="Showing open work. Completed, archived and cancelled are hidden until you pick them." /></div>
+      <div className="basis-full"><FilterChips chips={bucketChips(ctx, all)} selected={sel.selected} onToggle={sel.toggle} onReset={sel.reset} hint="Showing all tasks. Pick a badge to filter." /></div>
       <span className="ml-auto flex flex-wrap gap-2"><ImportExisting api={api} ctx={ctx} pid={pr.id} /><PlanAll api={api} ctx={ctx} pid={pr.id} /><button type="button" className={btnSecondary} onClick={() => api.update((d) => { const t = newTask(d, pr.id); d.tasks.push(t); setAdding(t.id); })}>+ Add task</button>
         <button type="button" className={btnPrimary} disabled={busy || !unsent.length || !pr.taskmandu_project_id} onClick={() => send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : !pr.taskmandu_project_id ? 'Link Taskmandu project first' : `Send ${unsent.length} to Taskmandu`}</button></span></div>
     {(() => { const bare = [...new Set(live.map((t) => ctx.people.find((p) => p.id === t.who)).filter((p) => p && !p.monthly).map((p) => p!.name))]; return bare.length ? <Warn>No cost rate yet for {bare.join(', ')}, so their tasks show NPR 0. Set monthly cost in Staff rates.</Warn> : null; })()}

@@ -26,12 +26,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     ?? plans[plans.length - 1];
   const [err, setErr] = useState<string | null>(null); const [closing, setClosing] = useState<Plan | null>(null);
   const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false);
-  // Nothing selected = default view (open work, completed hidden) and every chip is light. Selected chips are bright.
-  const DEFAULT_STAGES: Stage[] = ['unpushed', 'assigned', 'progress', 'review', 'blocked'];
+  // Nothing selected = every task is shown and every chip is light. Selecting chips filters down to them (bright).
   const { selected, toggle: toggleSel, reset: resetSel } = useChipSelection();
   const stageSel = selected.filter((k) => k !== 'ext');
   const extOnlySel = selected.includes('ext') && stageSel.length === 0;
-  const stageOk = (k: Stage) => (stageSel.length ? stageSel.includes(k) : DEFAULT_STAGES.includes(k));
+  const stageOk = (k: Stage) => (stageSel.length ? stageSel.includes(k) : true);
   const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
@@ -205,7 +204,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
         { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
       selected={selected} onToggle={toggleSel} onReset={resetSel}
-      hint="Showing open work. Completed is hidden until you pick it." />
+      hint="Showing all tasks. Pick a badge to filter." />
     {matched.length > 0 && !locked && <Warn tone="i">{matched.length} task{matched.length === 1 ? ' in this week already exists' : 's in this week already exist'} in Taskmandu (same title). They are not counted as unsent and will never be created twice. <button type="button" className="ml-1 font-semibold underline" disabled={busy} onClick={() => void send(matched.map((t) => t.id), false)}>Link {matched.length === 1 ? 'it' : 'them'} now</button></Warn>}
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
