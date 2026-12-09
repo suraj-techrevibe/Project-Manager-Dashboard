@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
 import { TaskComposerModal } from './TaskComposer';
 import { taskInputCls } from './TaskForm';
+import { blankSubtask } from '../../lib/briefHeuristics';
 import type { PmAllocation, PmFit, PmFreePerson, PmIntake, PmMove, PmRoom, PmRoomItem, Project } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
 
-type Row = { key: number; task: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; hours: number; week: string; person_id: string; name: string; custom?: boolean };
+type Sub = { uid: number; title: string; person_id: string; name: string; due: string };
+type Row = { subs: Sub[]; key: number; task: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; hours: number; week: string; person_id: string; name: string; custom?: boolean };
 export type Draft = { title: string; description: string; priority: 'low' | 'medium' | 'high' | 'critical'; due: string; source: PmIntake['source_type']; client_name: string; linked_project_id: string; project_to_create: string };
 export const blankDraft = (): Draft => ({ title: '', description: '', priority: 'medium', due: '', source: 'boss', client_name: '', linked_project_id: '', project_to_create: '' });
 
@@ -63,7 +65,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   const keyN = useRef(1);
   const [rows, setRows] = useState<Row[]>(() => {
     const a = initial?.allocations ?? [];
-    return a.length ? a.map((x) => ({ key: keyN.current++, task: x.task ?? '', description: x.description ?? '', priority: x.priority ?? 'medium', due: x.due ?? '', hours: x.hours, week: x.week, person_id: x.person_id === 'unassigned' ? '' : x.person_id, name: x.name, custom: x.person_id.startsWith('name:') })) : [{ key: keyN.current++, task: '', description: '', priority: 'medium', due: '', hours: 0, week: thisWeek, person_id: '', name: '' }];
+    return a.length ? a.map((x) => ({ key: keyN.current++, task: x.task ?? '', description: x.description ?? '', priority: x.priority ?? 'medium', due: x.due ?? '', hours: x.hours, week: x.week, person_id: x.person_id === 'unassigned' ? '' : x.person_id, name: x.name, custom: x.person_id.startsWith('name:'), subs: (x.subtasks ?? []).map((u) => ({ uid: keyN.current++, title: u.title, person_id: u.person_id ?? '', name: u.name ?? '', due: u.due ?? '' })) })) : [{ subs: [], key: keyN.current++, task: '', description: '', priority: 'medium', due: '', hours: 0, week: thisWeek, person_id: '', name: '' }];
   });
   const [moves, setMoves] = useState<PmMove[]>(initial?.staged_moves ?? []);
   const [free, setFree] = useState<Record<string, PmFreePerson[]>>({});
@@ -88,7 +90,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   }, [intake?.id, movesKey]);
 
   const worked = rows.filter((r) => r.hours > 0);
-  const allocations: PmAllocation[] = useMemo(() => worked.map((r) => ({ week: r.week, person_id: r.person_id || 'unassigned', name: r.person_id ? r.name : '', hours: r.hours, task: r.task.trim() || undefined, description: r.description.trim() || undefined, priority: r.priority, due: r.due || undefined })), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allocations: PmAllocation[] = useMemo(() => worked.map((r) => ({ week: r.week, person_id: r.person_id || 'unassigned', name: r.person_id ? r.name : '', hours: r.hours, task: r.task.trim() || undefined, description: r.description.trim() || undefined, priority: r.priority, due: r.due || undefined, ...(r.subs.some((u) => u.title.trim()) ? { subtasks: r.subs.filter((u) => u.title.trim()).map((u) => ({ title: u.title.trim(), person_id: u.person_id || undefined, name: u.person_id ? u.name : undefined, due: u.due || undefined })) } : {}) })), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = worked.reduce((a, r) => a + r.hours, 0);
   const project = projects.find((p) => p._id === draft.linked_project_id);
   const fields = () => ({ title: draft.title.trim(), description: draft.description.trim() || null, priority: draft.priority, requested_due_at: draft.due || null, source_type: draft.source, source_name: draft.source === 'client' ? (draft.client_name.trim() || null) : null, client_name: draft.source === 'client' ? (draft.client_name.trim() || null) : null, linked_project_id: project?._id ?? null, linked_project_name: project?.name ?? null, project_to_create: project ? null : (draft.project_to_create.trim() || null) });
@@ -133,6 +135,8 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
   };
   const candidates = (r: Row) => [...(free[r.week] ?? [])].map((p) => ({ ...p, rem: remaining(p.id, r.week, r.key) })).sort((a, b) => b.rem - a.rem);
   const patch = (key: number, p: Partial<Row>) => setRows((c) => c.map((r) => (r.key === key ? { ...r, ...p } : r)));
+  const patchSub = (key: number, uid: number, p: Partial<Sub>) => setRows((c) => c.map((r) => (r.key === key ? { ...r, subs: r.subs.map((u) => (u.uid === uid ? { ...u, ...p } : u)) } : r)));
+  const people = [...new Map(Object.values(free).flat().map((p) => [p.id, p])).values()];
 
   function autoAssign() {
     setRows((cur) => {
@@ -186,6 +190,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
               const due = intake.requested_due_at && intake.requested_due_at < iso(friday) ? intake.requested_due_at : iso(friday);
               const emp = Object.values(free).flat().find((p) => p.id === a.person_id)?.employee_id ?? '';
               return { title: a.task || intake.title, description: a.description || intake.description || '', estimate_hours: a.hours, priority: ({ low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' } as const)[a.priority ?? intake.priority], assigneeId: emp, dueDate: a.due || due,
+                subtasks: (a.subtasks ?? []).map((u) => blankSubtask({ title: u.title, assigneeId: Object.values(free).flat().find((p) => p.id === u.person_id)?.employee_id ?? emp, dueDate: u.due || a.due || due })),
                 ...(intake.linked_project_id ? {} : { projectName: intake.project_to_create ?? '', projectNeedsConfirmation: true, projectConfirmed: Boolean(intake.project_to_create) }) };
             })}
             onClose={() => setComposing(false)}
@@ -230,7 +235,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
               <TaskForm
                 index={i}
                 title={r.task} onTitle={(v) => patch(r.key, { task: v })}
-                onRemove={() => setRows((c) => (c.length > 1 ? c.filter((x) => x.key !== r.key) : [{ ...r, task: '', description: '', hours: 0, person_id: '', name: '' }]))}
+                onRemove={() => setRows((c) => (c.length > 1 ? c.filter((x) => x.key !== r.key) : [{ ...r, task: '', description: '', hours: 0, person_id: '', name: '', subs: [] }]))}
                 description={r.description} onDescription={(v) => patch(r.key, { description: v })}
                 owner={<div className="flex gap-1">
                   <select aria-label="Assign to" className={`${box} min-w-0 flex-1`} value={r.custom && !r.person_id ? '__custom' : r.person_id} onChange={(e) => {
@@ -246,6 +251,14 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
                 project={<input aria-label="Project" className={`${box} w-full`} disabled readOnly value={project?.name ?? (draft.project_to_create || 'New project')} />}
                 priority={<select aria-label="Priority" className={`${box} w-full`} value={r.priority} onChange={(e) => patch(r.key, { priority: e.target.value as Row['priority'] })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select>}
                 due={<input aria-label="Due date" type="date" className={`${box} w-full`} value={r.due} onChange={(e) => patch(r.key, { due: e.target.value })} />}
+                subtaskCols="md:grid-cols-[1fr_180px_140px_auto]"
+                onAddSubtask={() => patch(r.key, { subs: [...r.subs, { uid: keyN.current++, title: '', person_id: r.person_id, name: r.name, due: r.due }] })}
+                subtasks={r.subs.map((u) => ({ key: u.uid, cells: [
+                  <input aria-label="Sub-task" className={`${box} w-full`} value={u.title} onChange={(e) => patchSub(r.key, u.uid, { title: e.target.value })} placeholder="Action Item" />,
+                  <select aria-label="Sub-task owner" className={`${box} w-full`} value={u.person_id} onChange={(e) => { const p = people.find((x) => x.id === e.target.value); patchSub(r.key, u.uid, { person_id: e.target.value, name: p?.name ?? '' }); }}><option value="">Owner…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>,
+                  <input aria-label="Sub-task due date" type="date" className={`${box} w-full`} value={u.due} onChange={(e) => patchSub(r.key, u.uid, { due: e.target.value })} />,
+                  <button type="button" className="text-red-600" onClick={() => patch(r.key, { subs: r.subs.filter((x) => x.uid !== u.uid) })}>Remove</button>,
+                ] }))}
                 toolbar={<>
                   <label className="flex items-center gap-1 text-xs text-slate-500">Hours <input aria-label="Hours" type="number" min="0" step="0.5" className={`${box} w-20`} value={r.hours || ''} onChange={(e) => patch(r.key, { hours: Math.max(0, Number(e.target.value) || 0) })} /></label>
                   <label className="flex items-center gap-1 text-xs text-slate-500">Week <select aria-label="Week" className={box} value={r.week} onChange={(e) => patch(r.key, { week: e.target.value, person_id: '', name: '', custom: false })}><option value={thisWeek}>This week</option><option value={nextWeek}>Next week</option></select></label>
@@ -266,7 +279,7 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
         })}
       </div>
       <div className="mt-2 flex flex-wrap gap-3">
-        <button type="button" className="text-sm font-medium text-indigo-700" onClick={() => setRows((c) => [...c, { key: keyN.current++, task: '', description: '', priority: 'medium', due: '', hours: 0, week: c[c.length - 1]?.week ?? thisWeek, person_id: '', name: '' }])}>+ Add task</button>
+        <button type="button" className="text-sm font-medium text-indigo-700" onClick={() => setRows((c) => [...c, { subs: [], key: keyN.current++, task: '', description: '', priority: 'medium', due: '', hours: 0, week: c[c.length - 1]?.week ?? thisWeek, person_id: '', name: '' }])}>+ Add task</button>
         <button type="button" className="text-sm font-medium text-indigo-700" onClick={autoAssign}>Auto-assign free people</button>
       </div>
 
