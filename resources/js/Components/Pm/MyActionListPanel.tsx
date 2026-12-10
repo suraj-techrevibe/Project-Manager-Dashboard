@@ -138,6 +138,13 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     void patch(item, { status });
   };
 
+  const archiveDone = async () => {
+    const n = items.filter((i) => i.status === 'Done').length;
+    if (!n || !window.confirm(`Move ${n} completed item${n === 1 ? '' : 's'} to the archive?`)) return;
+    try { const { data } = await api.post('/action-items/archive-done'); await load(); flash(`${data.archived} completed item${data.archived === 1 ? '' : 's'} moved to the archive.`); }
+    catch { setError('Could not archive the completed items.'); }
+  };
+
   const beginEdit = (i: Item) => {
     setEditing(i.id);
     setForm({ kind: KINDS.includes(i.kind) && i.kind !== 'Note' ? i.kind : (i.organised_at ? 'Note' : 'Action'), title: i.title, notes: rest(i), business: i.business ?? '', project: i.project_name ?? '', priority: i.priority, due: day(i.due_date) ?? '', follow: day(i.follow_up_date) ?? '', waiting: i.waiting_for ?? '' });
@@ -343,6 +350,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
           <label className="flex items-center gap-2 text-xs text-slate-500">From<input type="date" value={fFrom} onChange={(e) => setFFrom(e.target.value)} className={`${inField} min-w-0 flex-1`} /></label>
           <label className="flex items-center gap-2 text-xs text-slate-500">To<input type="date" value={fTo} onChange={(e) => setFTo(e.target.value)} className={`${inField} min-w-0 flex-1`} /></label>
         </div>}
+        {view === 'done' && items.some((i) => i.status === 'Done') && <button type="button" onClick={() => void archiveDone()} className="mb-2 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">Archive all completed ({items.filter((i) => i.status === 'Done').length})</button>}
         <p className="text-xs text-slate-500">Showing {visible.length} of {items.filter(isActive).length} unfinished{view === 'done' || view === 'archived' || view === 'all' ? ' (plus finished items in this view)' : ''}.
           {filtersOn && hidden >= 0 && <> Filters are on. <button type="button" onClick={clearFilters} className="font-semibold text-indigo-700 underline">Clear filters</button></>}</p>
       </div>

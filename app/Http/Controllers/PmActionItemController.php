@@ -118,6 +118,14 @@ class PmActionItemController extends Controller
         return response()->json(['item' => $item->fresh()]);
     }
 
+    /** Move every finished item of this user into the archive. */
+    public function archiveDone(Request $request): JsonResponse
+    {
+        $n = PmActionItem::query()->where('user_id', $request->user()->id)->where('status', 'Done')->update(['status' => 'Archived']);
+
+        return response()->json(['archived' => $n]);
+    }
+
     /** Record a follow-up that was just made, and (optionally) when to chase next. Never closes the item. */
     public function followUp(Request $request, PmActionItem $item): JsonResponse
     {
