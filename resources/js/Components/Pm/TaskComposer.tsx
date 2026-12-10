@@ -8,6 +8,7 @@ import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
 import { MediaPreview } from './Projects/MediaPreview';
 import { mediaIn } from '../../lib/pasteMedia';
+import { TASK_NOTE_TEMPLATE, parseTaskNote } from '../../lib/parseTaskNote';
 
 /**
  * The one way to create Taskmandu tasks. The card is the Brief to tickets card; Brief, Projects, All tasks,
@@ -124,6 +125,38 @@ export function duplicateWarnings(tickets: EditableTicket[], titles: ExistingTit
   return out;
 }
 
+/** "Paste note": paste tasks written in the template format (for example by an AI chatbot) and the form fills itself. */
+function PasteNote({ employees, projects, fallbackDue, onFill }: { employees: Employee[]; projects: Project[]; fallbackDue: string; onFill: (tickets: EditableTicket[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(TASK_NOTE_TEMPLATE);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [copied, setCopied] = useState(false);
+  const untouched = text.trim() === TASK_NOTE_TEMPLATE.trim();
+  const fill = () => {
+    const r = parseTaskNote(text, employees, projects, fallbackDue);
+    setWarnings(r.warnings);
+    if (!r.tickets.length) return;
+    onFill(r.tickets);
+    if (!r.warnings.length) setOpen(false);
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(TASK_NOTE_TEMPLATE); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* select and copy by hand */ } };
+  return (
+    <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+      <button type="button" className="text-sm font-semibold text-indigo-700" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} Paste note to fill the form</button>
+      {open && <div className="mt-2 space-y-2">
+        <p className="text-xs text-slate-600">Copy the template, give it to an AI chatbot with your idea or notes, then paste its answer here. Each “TASK” block becomes a task in this form. Nothing is created until you press Create.</p>
+        <textarea aria-label="Paste note" className={`${inputCls} h-56 w-full font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => { if (untouched) e.currentTarget.select(); }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btnPrimary} disabled={!text.trim() || untouched} title={untouched ? 'Replace the template with your note first' : undefined} onClick={fill}>Fill the form</button>
+          <button type="button" className={btnSecondary} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy template'}</button>
+          <button type="button" className={btnSecondary} onClick={() => { setText(''); setWarnings([]); }}>Clear</button>
+        </div>
+        {warnings.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">{warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+      </div>}
+    </div>
+  );
+}
+
 export type CreatedInfo = { results: PushResult[]; tickets: EditableTicket[]; projectIds: string[] };
 
 /**
@@ -182,6 +215,8 @@ export function TaskComposerModal({ initial, lockedProject, intakeId, heading = 
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {ctxError && <p className="text-sm text-amber-700">{ctxError}</p>}
+          <PasteNote employees={employees} projects={projects} fallbackDue={localISO(new Date(Date.now() + 86400000))}
+            onFill={(list) => ed.setTickets((prev) => { const keep = prev.filter((t) => t.state === 'pushed' || t.title.trim() || t.description.trim()); return [...keep, ...list.map((t) => blankTicket({ ...t, ...lock }))].slice(0, maxTasks); })} />
           {tickets.map((t, i) => (
             <TicketCard key={t.uid} t={t} index={i} employees={employees} projects={projects} lockProject={Boolean(lockedProject)} allowNewProject={!lockedProject} duplicate={duplicates[t.uid]} busy={busy}
               onChange={(p) => ed.update(t.uid, p)} onSubtask={(si, p) => ed.updateSubtask(t.uid, si, p)} onAddSubtask={() => ed.addSubtask(t.uid)} onRemoveSubtask={(si) => ed.removeSubtask(t.uid, si)}
