@@ -127,7 +127,7 @@ function ensureProject(d: Doc, tm: { _id: string; name: string }): number {
 }
 
 /** Paste tasks written in the template format (e.g. by an AI chatbot): each TASK block becomes a task in the chosen business. */
-function PasteTasks({ api, ctx, pid, pick, plan, onPlanned }: { api: PlanApi; ctx: Ctx; pid?: number; pick: string; plan?: Plan; onPlanned?: (taskId: number) => void }) {
+export function PasteTasks({ api, ctx, pid, pick, plan, onPlanned }: { api: PlanApi; ctx: Ctx; pid?: number; pick: string; plan?: Plan; onPlanned?: (taskId: number) => void }) {
   const [open, setOpen] = useState(false); const [text, setText] = useState(TASK_NOTE_TEMPLATE); const [notes, setNotes] = useState<string[]>([]); const [copied, setCopied] = useState(false);
   const untouched = text.trim() === TASK_NOTE_TEMPLATE.trim();
   const fill = () => {
@@ -162,7 +162,7 @@ function PasteTasks({ api, ctx, pid, pick, plan, onPlanned }: { api: PlanApi; ct
     {notes.length > 0 && !open && <p className="mt-1 text-xs text-emerald-700">{notes[0]}</p>}
     {open && <div className="mt-2 space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
       <p className="text-xs text-slate-600">Copy the template, give it to an AI chatbot with your idea or notes, then paste its answer here. Each “TASK” block becomes a task{pid === undefined ? ' (in the business you chose above, unless the note names a project)' : ''}.</p>
-      <textarea aria-label="Paste note" className={`${inputCls} h-56 w-full font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => { if (untouched) e.currentTarget.select(); }} />
+      <textarea aria-label="Paste note" className={`${inputCls} min-h-56 w-full font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => { if (untouched) e.currentTarget.select(); }} />
       <div className="flex flex-wrap gap-2"><button type="button" className={btnPrimary} disabled={!text.trim() || untouched} onClick={fill}>Add the tasks</button><button type="button" className={btnSecondary} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy template'}</button><button type="button" className={btnSecondary} onClick={() => { setText(''); setNotes([]); }}>Clear</button></div>
       {notes.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">{notes.map((w) => <li key={w}>{w}</li>)}</ul>}
     </div>}

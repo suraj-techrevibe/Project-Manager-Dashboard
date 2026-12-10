@@ -30,7 +30,7 @@ export default function TaskForm({
         <input aria-label="Task title" className={`${taskInputCls} flex-1 font-medium`} value={title} disabled={titleDisabled} title={titleHint} onChange={(e) => onTitle(e.target.value)} placeholder="Task title / Requirement" />
         {onRemove && <button type="button" className="text-red-600" onClick={onRemove}>Remove</button>}
       </div>
-      <textarea aria-label="Description" className={`${taskInputCls} mt-2 w-full`} rows={2} value={description} onChange={(e) => onDescription(e.target.value)} placeholder="Discussion / description: what needs to be done, and what done looks like. Paste or drop screenshots here." />
+      <textarea aria-label="Description" className={`${taskInputCls} mt-2 min-h-32 w-full`} rows={5} value={description} onChange={(e) => onDescription(e.target.value)} placeholder="Discussion / description: what needs to be done, and what done looks like. Paste or drop screenshots here." />
       <div className={`mt-2 grid gap-2 ${project ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>{owner}{project}{priority}{due}</div>
       <AssignedByField className="mt-2" />
       {belowGrid}

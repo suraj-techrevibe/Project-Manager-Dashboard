@@ -13,6 +13,19 @@ body {
     font-feature-settings: 'cv11', 'ss01';
 }
 
+/* Long text fields grow with what is typed or pasted (field-sizing where the browser has it,
+   resources/js/lib/autoGrowTextareas.ts elsewhere). A taller start, a cap so a huge paste scrolls
+   inside the box, and a manual drag handle. rows="1" boxes (one-line comments) keep their size. */
+textarea {
+    field-sizing: content;
+    min-height: 6rem;
+    max-height: 70vh;
+    resize: vertical;
+}
+textarea[rows='1'] {
+    min-height: 0;
+}
+
 /* Visible, consistent keyboard focus everywhere. */
 :focus-visible {
     outline: 2px solid #6366f1;
