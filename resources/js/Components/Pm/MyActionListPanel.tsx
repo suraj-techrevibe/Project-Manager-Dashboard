@@ -400,9 +400,14 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                 {i.original_text && i.original_text.trim() !== i.title && <li className="whitespace-pre-wrap border-t border-slate-200 pt-1 [overflow-wrap:anywhere]">Original text: <Linkify>{i.original_text}</Linkify></li>}
               </ul>}
               {taskFor === i.id && (() => {
-                const match = projects.find((p) => p.name.toLowerCase() === (i.project_name ?? '').toLowerCase());
+                const low = (v?: string | null) => (v ?? '').trim().toLowerCase();
+                const match = projects.find((p) => low(p.name) === low(i.project_name)) ?? projects.find((p) => low(p.name) === low(i.business));
+                // "Waiting for" is who it is with, so that person is the assignee: exact name, else a unique first-name match.
+                const wf = low(i.waiting_for); const firstHits = wf ? people.filter((p) => low(p.name).split(' ')[0] === wf.split(' ')[0]) : [];
+                const who = wf ? (people.find((p) => low(p.name) === wf) ?? (firstHits.length === 1 ? firstHits[0] : undefined)) : undefined;
+                const body = [rest(i) || i.original_text || '', i.original_text && rest(i) && i.original_text.trim() !== (i.notes ?? '').trim() && !rest(i).includes(i.original_text.trim()) ? `Original text: ${i.original_text.trim()}` : ''].filter(Boolean).join('\n\n');
                 return <TaskComposerModal heading="Create a Taskmandu task from your note" onClose={() => setTaskFor(null)}
-                  initial={[{ title: i.title, description: rest(i) || i.original_text || '', priority: i.priority === 'High' ? 'High' : i.priority === 'Low' ? 'Low' : 'Medium', dueDate: day(i.due_date) ?? '', ...(match ? { projectId: match.id, projectName: match.name, projectConfirmed: true } : {}) }]}
+                  initial={[{ title: i.title, description: body, ...(who ? { assigneeId: who.id } : {}), priority: i.priority === 'High' ? 'High' : i.priority === 'Low' ? 'Low' : 'Medium', dueDate: day(i.due_date) ?? day(i.follow_up_date) ?? '', ...(match ? { projectId: match.id, projectName: match.name, projectConfirmed: true } : {}) }]}
                   maxTasks={1} onCreated={({ results, tickets }) => { if (results[0]?.ok) void taskCreated(i, tickets[0]?.projectName ?? ''); }} />;
               })()}
               {editing === i.id && <form onSubmit={saveEdit} className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
