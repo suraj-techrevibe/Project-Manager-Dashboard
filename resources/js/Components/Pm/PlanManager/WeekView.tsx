@@ -36,6 +36,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
   const { send, busy, msg } = useSend(api);
   const [group, setGroup] = useState<'project' | 'team'>('project');
+  const [q, setQ] = useState(''); const [sortBy, setSortBy] = useState<'plan' | 'due' | 'priority' | 'hours' | 'title' | 'person' | 'status'>('plan');
   const [qa, setQa] = useState({ title: '', who: '', h: 1 });
   const { cap } = useCapacity(ctx, current?.start, current?.end);
   // Weeks run Sunday to Friday. Snap any open week that is shorter or off by a day (e.g. Sat 12 to Thu 17) to a full Sun to Fri week, so capacity is the full 40h.
@@ -77,11 +78,22 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
 
   const matched = doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && ctx.matches?.[String(t.id)]);
   const adhocId = doc.projects.find((x) => x.name === ADHOC)?.id;
-  const inWeek = doc.tasks.filter((t) => p.tids.includes(t.id) && state(ctx, t) !== 'cancelled' && !drafts.includes(t.id));
+  const needle = q.trim().toLowerCase();
+  const who = (id: string) => ctx.people.find((x) => x.id === id)?.name ?? '';
+  const projName = (pid: number) => doc.projects.find((x) => x.id === pid)?.name ?? '';
+  const PRI: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
+  const STAGE_ORDER = STAGES.map((x) => x.key as string);
+  const hit = (...parts: (string | null | undefined)[]) => !needle || parts.some((x) => (x ?? '').toLowerCase().includes(needle));
+  const cmp = (a: { title: string; due: string; pri: string; hrs: number; who: string; st: number }, b: typeof a) => sortBy === 'due' ? (a.due || '9999').localeCompare(b.due || '9999') : sortBy === 'priority' ? (PRI[a.pri] ?? 9) - (PRI[b.pri] ?? 9) : sortBy === 'hours' ? b.hrs - a.hrs : sortBy === 'title' ? a.title.localeCompare(b.title) : sortBy === 'person' ? (a.who || '~').localeCompare(b.who || '~') : sortBy === 'status' ? a.st - b.st : 0;
+  const keyOf = (t: Task) => ({ title: t.title, due: t.due, pri: t.pri, hrs: planHours(p, t), who: who(t.who), st: STAGE_ORDER.indexOf(stage(ctx, t)) });
+  const inWeek = doc.tasks.filter((t) => p.tids.includes(t.id) && state(ctx, t) !== 'cancelled' && !drafts.includes(t.id))
+    .filter((t) => hit(t.title, t.desc, who(t.who), projName(t.pid), ...t.subs.map((u) => u.title)))
+    .sort((a, b) => cmp(keyOf(a), keyOf(b)));
   // Open Taskmandu tasks due this week that are not in the plan (not linked to it, not matched by title).
   const inPlanTm = new Set(doc.tasks.filter((t) => p.tids.includes(t.id) && t.tmid).map((t) => String(t.tmid)));
   const matchedTm = new Set(Object.values(ctx.matches ?? {}).map((m) => m.task_id));
-  const weekExt = ctx.ext.filter((x) => !!x.due && x.due >= p.start && x.due <= p.end && !inPlanTm.has(x.task_id) && !matchedTm.has(x.task_id));
+  const weekExt = ctx.ext.filter((x) => !!x.due && x.due >= p.start && x.due <= p.end && !inPlanTm.has(x.task_id) && !matchedTm.has(x.task_id) && hit(x.title, x.assignee, x.project_name))
+  weekExt.sort((a, b) => cmp({ title: a.title, due: a.due ?? '', pri: a.priority ?? 'Medium', hrs: a.hours, who: a.assignee ?? '', st: 0 }, { title: b.title, due: b.due ?? '', pri: b.priority ?? 'Medium', hrs: b.hours, who: b.assignee ?? '', st: 0 }));
   const extStage = (x: ExtCard): Stage => (x.status === 'In Review' ? 'review' : x.status === 'Blocked' ? 'blocked' : x.status === 'In Progress' ? 'progress' : 'assigned');
   const extShown = weekExt.filter((x) => stageOk(extStage(x)));
   const docPid = (x: ExtCard) => doc.projects.find((pr) => pr.taskmandu_project_id === x.project_id)?.id;
@@ -201,6 +213,13 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {p.status === 'approved' && <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
         {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
       </span></div>
+    <div className="flex flex-wrap items-center gap-2">
+      <input type="search" aria-label="Search this week's tasks" placeholder="Search tasks, people, projects…" className={`${inputCls} w-64 max-w-full`} value={q} onChange={(e) => setQ(e.target.value)} />
+      <label className="flex items-center gap-1.5 text-xs text-slate-500">Sort<select aria-label="Sort tasks" className={`${inputCls} !py-1.5`} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+        <option value="plan">Plan order</option><option value="due">Due date</option><option value="priority">Priority</option><option value="hours">Hours (most first)</option><option value="status">Status</option><option value="person">Person</option><option value="title">Title A–Z</option></select></label>
+      {needle && <span className="text-xs text-amber-700">Search is on: hours and counts below cover matching tasks only.</span>}
+      {(q || sortBy !== 'plan') && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => { setQ(''); setSortBy('plan'); }}>Reset</button>}
+    </div>
     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Group this week by">
       <span className="mr-1 text-xs text-slate-500">View</span>
       {([['project', 'By project'], ['team', 'By team member']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={group === k} onClick={() => setGroup(k)}
