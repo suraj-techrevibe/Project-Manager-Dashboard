@@ -542,17 +542,17 @@ class PmQaCenterTest extends TestCase
 
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
-            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Pending'])
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Assigned'])
             ->andReturn([]);
 
-        // One action records the failure and sends the Taskmandu task back to Pending.
+        // One action records the failure and sends the Taskmandu task back to Assigned.
         $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])
             ->assertOk()->assertJsonPath('item.stage', 'Failed');
 
         $failed = $review->fresh();
         $this->assertSame('Failed', $failed->qa_status);
         $this->assertSame('Failed', $failed->qa_stage);
-        $this->assertSame('Pending', $failed->task_status);
+        $this->assertSame('Assigned', $failed->task_status);
         $this->assertFalse($failed->qa_in_trigger);
         $this->assertTrue($failed->qa_keep);
         $this->assertSame(1, $failed->cycle, 'the current cycle remains recorded as failed until the task is resubmitted');
@@ -616,7 +616,7 @@ class PmQaCenterTest extends TestCase
 
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
-            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Pending'])
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Assigned'])
             ->andReturn([]);
         $client->shouldReceive('patch')->once()
             ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Completed'])
@@ -645,7 +645,7 @@ class PmQaCenterTest extends TestCase
         ]);
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()
-            ->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd', ['status' => 'Pending'])
+            ->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd', ['status' => 'Assigned'])
             ->andThrow(new \RuntimeException('Taskmandu said no (403).'));
 
         $url = '/pm/api/qa-center/items/task/'.$review->id;

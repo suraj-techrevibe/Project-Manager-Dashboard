@@ -526,7 +526,7 @@ class QaCenterService
             }
         }
 
-        // Failing a Taskmandu task sends it back to Pending immediately. Update Taskmandu first:
+        // Failing a Taskmandu task sends it back to the fail status (Assigned by default). Update Taskmandu first:
         // if it refuses, leave the QA item untouched so the two systems do not disagree.
         // A task awaiting review in Taskmandu is returned through its review call, with the failure note as feedback.
         if ($stage === QaStage::FAILED && $kind === self::TASK) {
@@ -597,7 +597,7 @@ class QaCenterService
             // The developer can now work on the task in Taskmandu. Keep the failed QA result
             // visible, and mark it as having left the QA trigger so the next In Review opens
             // the next QA cycle.
-            $review->task_status = 'Pending';
+            $review->task_status = (string) config('pm.qa.fail_status', 'Assigned');
             $review->qa_in_trigger = false;
             $review->qa_keep = true;
         }
