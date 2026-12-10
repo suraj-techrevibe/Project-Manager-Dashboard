@@ -4,13 +4,13 @@ import TaskEditor, { AddTask, useSend } from './TaskEditor';
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { fetchCapacity, useCapacity } from '../../../lib/pmCapacity';
-import { calcPlan, dn, hours, hr, isDone, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
+import { calcPlan, localToday, nextWeekStartAfter, weekEnd, dn, hours, hr, isDone, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
 import { Bar, Card, ConfirmButton, H2, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: Record<Plan['status'], [string, string]> = { draft: ['Draft', 'bg-slate-100 text-slate-700'], approved: ['Approved', 'bg-indigo-50 text-indigo-700'], closed: ['Closed', 'bg-slate-100 text-slate-500'] };
 export const Status = ({ p }: { p: Plan }) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[p.status][1]}`}>{STATUS[p.status][0]}</span>;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-export function nextWeek(): { start: string; end: string } { const s = new Date(); s.setUTCDate(s.getUTCDate() + ((7 - s.getUTCDay()) % 7)); const e = new Date(s); e.setUTCDate(e.getUTCDate() + 5); return { start: iso(s), end: iso(e) }; }
+export function nextWeek(): { start: string; end: string } { const start = nextWeekStartAfter(localToday()); return { start, end: weekEnd(start) }; }
 
 
 type CarryItem = { task_id: number; remaining_hours: number; allocated_hours: number };

@@ -183,3 +183,15 @@ export const cheapest = (c: Ctx) => c.people.filter((s) => s.monthly > 0).sort((
 export function newId(d: Doc): number { return d.nid++; }
 export function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v)); }
 export const today = () => new Date().toISOString().slice(0, 10);
+
+// ---- Weeks run Sunday to Friday (Saturday is the day off), so a full week is always six working days = the weekly hours.
+const isoOf = (d: Date) => d.toISOString().slice(0, 10);
+export const shiftDay = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return isoOf(d); };
+const dow = (s: string) => new Date(`${s}T00:00:00Z`).getUTCDay();
+/** The Sunday that starts the working week containing this date (a Saturday belongs to the week that follows). */
+export const weekStart = (s: string) => { const w = dow(s); return shiftDay(s, w === 6 ? 1 : -w); };
+export const weekEnd = (start: string) => shiftDay(start, 5);
+/** Local calendar date today (not UTC), so Sydney mornings do not land on yesterday. */
+export const localToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
+/** Start of the first week that begins after the given date (a Sunday). */
+export const nextWeekStartAfter = (s: string) => shiftDay(weekStart(s), 7);

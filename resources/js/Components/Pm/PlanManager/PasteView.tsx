@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
 import { PLAN_EXAMPLE, PLAN_TEMPLATE, parsePlanText, type PastedPlan, type PastedProject, type PastedTask, type PastedWeek, type ProjectKey } from '../../../lib/parsePlanText';
-import { PHASES, PRIORITIES, blankStaff, hours, hr, money, num, rate, person, sameName, type Doc, type Project, type Task } from '../../../lib/pmPlan';
+import { nextWeekStartAfter, weekEnd, PHASES, PRIORITIES, blankStaff, hours, hr, money, num, rate, person, sameName, type Doc, type Project, type Task } from '../../../lib/pmPlan';
 import { editPlan } from './planOps';
 import { PersonPicker } from './TaskEditor';
 import { Card, H2, NumField, Warn, inputCls, lbl, muted, type Props } from './shared';
@@ -154,7 +154,7 @@ export default function PasteView({ api, ctx, go, id, forPlan }: Props & { id?: 
 
     <Card><H2>Weekly plan</H2>
       <div className="mt-2 flex flex-wrap gap-3">
-        <label className={lbl}>Add these tasks to<select className={`${inputCls} mt-1 block w-64`} value={planPick} onChange={(e) => { setPlanPick(e.target.value); if (e.target.value === 'new' && !week.start) { const start = addDays(ctx.today, (7 - new Date(`${ctx.today}T00:00:00Z`).getUTCDay()) % 7); setWeek({ name: 'New plan', start, end: addDays(start, 5), notes: '' }); } }}>
+        <label className={lbl}>Add these tasks to<select className={`${inputCls} mt-1 block w-64`} value={planPick} onChange={(e) => { setPlanPick(e.target.value); if (e.target.value === 'new' && !week.start) { const start = nextWeekStartAfter(ctx.today); setWeek({ name: 'New plan', start, end: weekEnd(start), notes: '' }); } }}>
           <option value="">Backlog only (no weekly plan)</option><option value="new">New weekly plan</option>{drafts.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}{target_ && target_.status !== 'draft' && <option value={target_.id}>{target_.name} (approved)</option>}</select></label>
         {planPick === 'new' && <>
           <label className={lbl}>Name<input className={`${inputCls} mt-1 block w-60`} value={week.name} onChange={(e) => setWeek({ ...week, name: e.target.value })} /></label>

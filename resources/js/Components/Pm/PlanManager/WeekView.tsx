@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
-import { STAGES, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
+import { STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
 import ImportExisting from './ImportExisting';
 import { newTask } from './actions';
 import { approvePlan, editPlan } from './planOps';
@@ -38,9 +38,15 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const [group, setGroup] = useState<'project' | 'team'>('project');
   const [qa, setQa] = useState({ title: '', who: '', h: 1 });
   const { cap } = useCapacity(ctx, current?.start, current?.end);
+  // Weeks run Sunday to Friday. Snap any open week that is shorter or off by a day (e.g. Sat 12 to Thu 17) to a full Sun to Fri week, so capacity is the full 40h.
+  useEffect(() => {
+    const odd = doc.plans.filter((x) => x.status !== 'closed' && x.start && x.end && x.end >= x.start && shiftDay(x.start, 7) > x.end && (x.start !== weekStart(x.start) || x.end !== weekEnd(weekStart(x.start))));
+    if (!odd.length) return;
+    api.update((d) => { for (const x of d.plans) { if (odd.some((o) => o.id === x.id)) { x.start = weekStart(x.start); x.end = weekEnd(x.start); } } });
+  }, [doc.plans]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const newWeek = () => { const w = nextWeek(); const last = plans[plans.length - 1]; const start = last && last.end >= w.start ? addDays(last.end, 1) : w.start; const nid = doc.nid;
-    api.update((d) => { d.plans.push({ id: d.nid++, name: 'New week', start, end: addDays(start, 5), notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'week', id: nid }); };
+  const newWeek = () => { const w = nextWeek(); const last = plans[plans.length - 1]; const after = last ? nextWeekStartAfter(last.start) : w.start; const start = after > w.start ? after : w.start; const nid = doc.nid;
+    api.update((d) => { d.plans.push({ id: d.nid++, name: 'New week', start, end: weekEnd(start), notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'week', id: nid }); };
   if (!current) return <Card><p className="text-sm text-slate-600">No weeks yet. A week is where you pick projects and tasks and see whether the team can carry them.</p><button type="button" className={`${btnPrimary} mt-3`} onClick={newWeek}>+ Create the first week</button></Card>;
 
   const p = current; const locked = p.status === 'closed'; const R = calcPlan(ctx, p); const k = track(ctx, p);
@@ -56,7 +62,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     const hrsNow = planHours(p, t);
     let target = dir === 1 ? plans.find((x) => x.start > p.end && x.status !== 'closed') : [...plans].reverse().find((x) => x.end < p.start && x.status !== 'closed');
     const tid = target?.id ?? doc.nid;
-    if (!target) { const s = dir === 1 ? addDays(p.end, 1) : addDays(p.start, -6); target = { id: tid, name: 'New week', start: s, end: addDays(s, 5), notes: '', tids: [], base: [], status: 'draft' }; const made = target; api.update((d) => { d.plans.push({ ...made, id: d.nid++ }); }); }
+    if (!target) { const s = dir === 1 ? nextWeekStartAfter(p.start) : shiftDay(weekStart(p.start), -7); target = { id: tid, name: 'New week', start: s, end: weekEnd(s), notes: '', tids: [], base: [], status: 'draft' }; const made = target; api.update((d) => { d.plans.push({ ...made, id: d.nid++ }); }); }
     const dest = target;
     api.update((d) => { const x = d.plans.find((y) => y.id === tid); if (!x) return; if (!x.tids.includes(t.id)) x.tids.push(t.id); x.allocations ??= {}; x.allocations[String(t.id)] = hrsNow; const tk = d.tasks.find((y) => y.id === t.id); if (tk && (tk.due < dest.start || tk.due > dest.end)) tk.due = dest.end; });
     remove(t.id);
