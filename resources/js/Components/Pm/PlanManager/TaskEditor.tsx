@@ -3,6 +3,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
 import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, leaveIn, leaveText, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
 import { addStandardPhases, findTask, newTask, setState } from './actions';
+import { TASK_NOTE_TEMPLATE, parseTaskNote } from '../../../lib/parseTaskNote';
 import { ConfirmButton, NumField, SentPill, StatePill, Warn, inputCls, muted } from './shared';
 import type { PlanApi } from './usePlanManager';
 
@@ -125,6 +126,49 @@ function ensureProject(d: Doc, tm: { _id: string; name: string }): number {
   const id = d.nid++; d.projects.push({ id, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); return id;
 }
 
+/** Paste tasks written in the template format (e.g. by an AI chatbot): each TASK block becomes a task in the chosen business. */
+function PasteTasks({ api, ctx, pid, pick, plan, onPlanned }: { api: PlanApi; ctx: Ctx; pid?: number; pick: string; plan?: Plan; onPlanned?: (taskId: number) => void }) {
+  const [open, setOpen] = useState(false); const [text, setText] = useState(TASK_NOTE_TEMPLATE); const [notes, setNotes] = useState<string[]>([]); const [copied, setCopied] = useState(false);
+  const untouched = text.trim() === TASK_NOTE_TEMPLATE.trim();
+  const fill = () => {
+    const staff = ctx.people.map((p) => ({ employeeId: p.employee_id ?? p.id, name: p.name })) as any[];
+    const projs = [...ctx.doc.projects.map((p) => ({ _id: `doc:${p.id}`, name: p.name })), ...api.projects.filter((p) => !ctx.doc.projects.some((x) => x.taskmandu_project_id === p._id)).map((p) => ({ _id: p._id, name: p.name }))] as any[];
+    const r = parseTaskNote(text, staff, projs); const out = [...r.warnings]; const made: number[] = [];
+    api.update((d) => {
+      const fallback = pid ?? (pick.startsWith('tm:') ? (() => { const tm = api.projects.find((p) => p._id === pick.slice(3)); return tm ? ensureProject(d, tm) : undefined; })() : pick ? Number(pick) : undefined);
+      r.tickets.forEach((tk, i) => {
+        let target: number | undefined;
+        if (tk.projectId.startsWith('doc:')) target = Number(tk.projectId.slice(4));
+        else if (tk.projectId) { const tm = api.projects.find((p) => p._id === tk.projectId); if (tm) target = ensureProject(d, tm); }
+        target ??= fallback;
+        if (!target) { out.push(`Task ${i + 1} (${tk.title.slice(0, 40)}): no business, so it was skipped. Choose a business first or name the project in the note.`); return; }
+        const who = ctx.people.find((p) => (p.employee_id ?? p.id) === tk.assigneeId)?.id ?? '';
+        const t = newTask(d, target, who); t.title = tk.title; t.desc = tk.description; t.pri = (tk.priority === 'Critical' ? 'Critical' : tk.priority) as Task['pri'];
+        if (tk.dueDate) t.due = tk.dueDate; if (plan && (t.due < plan.start || t.due > plan.end)) t.due = plan.end;
+        const total = Number(tk.estimate_hours) || 0; const rows = tk.subtasks.length ? tk.subtasks : [];
+        const per = rows.length ? Math.round((total / rows.length) * 4) / 4 : total;
+        t.subs = rows.length ? rows.map((sb) => { const m = sb.title.match(/^(Planning|Requirements|Build|Test|QA|Rework)\s*:\s*(.*)$/i); const phase = m ? (PHASES.find((x) => x.toLowerCase() === m[1].toLowerCase()) ?? 'Build') : 'Build'; return { id: d.nid++, phase, title: m ? m[2] : sb.title, hrs: per, act: '' }; })
+          : [{ id: d.nid++, phase: 'Build', title: '', hrs: total, act: '' }];
+        d.tasks.push(t); made.push(t.id);
+      });
+    });
+    made.forEach((id) => onPlanned?.(id));
+    if (made.length) out.unshift(`${made.length} task${made.length === 1 ? '' : 's'} added. Open each one to check it.`);
+    setNotes(out); if (made.length && out.length === 1) setOpen(false);
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(TASK_NOTE_TEMPLATE); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* copy by hand */ } };
+  return <div className="w-full">
+    <button type="button" className={btnSecondary} aria-expanded={open} onClick={() => setOpen(!open)}>Paste note</button>
+    {notes.length > 0 && !open && <p className="mt-1 text-xs text-emerald-700">{notes[0]}</p>}
+    {open && <div className="mt-2 space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+      <p className="text-xs text-slate-600">Copy the template, give it to an AI chatbot with your idea or notes, then paste its answer here. Each “TASK” block becomes a task{pid === undefined ? ' (in the business you chose above, unless the note names a project)' : ''}.</p>
+      <textarea aria-label="Paste note" className={`${inputCls} h-56 w-full font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => { if (untouched) e.currentTarget.select(); }} />
+      <div className="flex flex-wrap gap-2"><button type="button" className={btnPrimary} disabled={!text.trim() || untouched} onClick={fill}>Add the tasks</button><button type="button" className={btnSecondary} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy template'}</button><button type="button" className={btnSecondary} onClick={() => { setText(''); setNotes([]); }}>Clear</button></div>
+      {notes.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-xs text-amber-700">{notes.map((w) => <li key={w}>{w}</li>)}</ul>}
+    </div>}
+  </div>;
+}
+
 /**
  * "+ Add task", which opens the standard task form in place. With `pid` it adds to that business; without it you choose one first.
  * With `plan`, the new task goes straight into that weekly plan.
@@ -155,5 +199,6 @@ export function AddTask({ api, ctx, pid, plan, onPlanned, onDraft }: { api: Plan
       {ctx.doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       {fresh.length > 0 && <optgroup label="More from Taskmandu">{fresh.map((p) => <option key={p._id} value={`tm:${p._id}`}>{p.name}</option>)}</optgroup>}</select>}
     <button type="button" className={btnPrimary} disabled={pid === undefined && !pick} onClick={start}>+ Add task</button>
+    <PasteTasks api={api} ctx={ctx} pid={pid} pick={pick} plan={plan} onPlanned={onPlanned} />
   </div>;
 }
