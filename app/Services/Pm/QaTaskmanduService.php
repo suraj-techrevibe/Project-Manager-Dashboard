@@ -123,13 +123,22 @@ class QaTaskmanduService
             throw ValidationException::withMessages(['task' => 'This QA item is not linked to a Taskmandu task, so its status can\'t be changed there.']);
         }
         try {
-            if (blank($review->project_id)) {
-                $this->client->patch('/tasks/'.$review->task_id.'/status', ['status' => $status]);
-            } else {
-                $this->client->patch($this->base($review), ['status' => $status]);
-            }
+            $res = blank($review->project_id)
+                ? $this->client->patch('/tasks/'.$review->task_id.'/status', ['status' => $status])
+                : $this->client->patch($this->base($review), ['status' => $status]);
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['taskmandu' => "Taskmandu did not accept the change to {$status}, so nothing was changed here either. ".$e->getMessage()]);
+        }
+
+        // Taskmandu can answer 200 and still leave the status as it was. When the response carries the task,
+        // check it, so a silent no-op shows an error instead of QA saying Completed while Taskmandu says In Review.
+        $saved = data_get($res, 'data.status', data_get($res, 'status'));
+        if (is_string($saved) && strcasecmp(trim($saved), $status) !== 0) {
+            \Illuminate\Support\Facades\Log::warning('Taskmandu ignored status change', [
+                'task_id' => $review->task_id, 'project_id' => $review->project_id,
+                'wanted' => $status, 'got' => $saved, 'reviewStatus' => data_get($res, 'data.reviewStatus'),
+            ]);
+            throw ValidationException::withMessages(['taskmandu' => "Taskmandu answered OK but kept the task as {$saved} instead of {$status}, so nothing was changed here either."]);
         }
     }
 
