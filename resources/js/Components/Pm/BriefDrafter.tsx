@@ -9,7 +9,7 @@ import type { BriefContext, PmIntake, Project, PushTicket } from '../../types/pm
 import MeetingPicker, { buildTicketsFromMeeting } from './MeetingPicker';
 import IntakePicker, { buildTicketFromIntake } from './IntakePicker';
 import { visitPm } from '../../lib/pmNav';
-import { TicketCard, pushProblem, toPushPayload } from './TaskComposer';
+import { PasteNote, TicketCard, pushProblem, toPushPayload } from './TaskComposer';
 import { EmptyState, PageHeader, Section, btnPrimary, btnSecondary } from './ui/kit';
 
 const inputCls = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -202,6 +202,8 @@ export default function BriefDrafter() {
           setDraftError(null);
         }} onError={setDraftError} />
       </div>
+      <div className="mt-3"><PasteNote employees={employees} projects={projects} fallbackDue={localISO(new Date(Date.now() + 86400000))} hint="Nothing goes to Taskmandu until you press Push."
+        onFill={(list) => { loadDrafts(list); setNotice(`${list.length} task${list.length === 1 ? '' : 's'} added from the note. Review them below, then push.`); setDraftError(null); }} /></div>
       {draftError && <p className="mt-2 text-sm text-red-600">{draftError}</p>}
       {notice && <p className="mt-2 text-sm text-slate-600">{notice}</p>}
       {ctxError && <p className="mt-2 text-sm text-amber-700">{ctxError}</p>}

@@ -4,7 +4,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
 import { addToPlan, newTask, toBacklog } from './actions';
 import { Card, ConfirmButton, H2, NumField, SentPill, StagePill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
-import TaskEditor, { AddTask, NewTaskForm, useSend } from './TaskEditor';
+import TaskEditor, { AddTask, NewTaskForm, PasteTasks, useSend } from './TaskEditor';
 import PlanAll from './PlanAll';
 import { FilterChips, bucket, bucketChips, passes, useChipSelection } from './TaskFilters';
 
@@ -69,6 +69,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
         <button type="button" className={btnPrimary} disabled={busy || !unsent.length || !pr.taskmandu_project_id} onClick={() => send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : !pr.taskmandu_project_id ? 'Link Taskmandu project first' : `Send ${unsent.length} to Taskmandu`}</button></span></div>
     {(() => { const bare = [...new Set(live.map((t) => ctx.people.find((p) => p.id === t.who)).filter((p) => p && !p.monthly).map((p) => p!.name))]; return bare.length ? <Warn>No cost rate yet for {bare.join(', ')}, so their tasks show NPR 0. Set monthly cost in Staff rates.</Warn> : null; })()}
     {pr.kind === 'client' && !pr.taskmandu_project_id && <Warn tone="i">This client project is saved in PM only. Link an existing Taskmandu project above before publishing its tasks.</Warn>}
+    <PasteTasks api={api} ctx={ctx} pid={pr.id} pick="" />
     {msg && <Warn tone="i">{msg}</Warn>}
     <NewTaskForm api={api} ctx={ctx} projectName={pr.name} id={adding} onClose={() => setAdding(null)} send={send} busy={busy} />
     {ts.filter((t) => t.id !== adding).map((t) => <TaskEditor key={t.id} api={api} ctx={ctx} task={t} send={send} busy={busy} />)}

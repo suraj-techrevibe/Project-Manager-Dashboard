@@ -126,7 +126,7 @@ export function duplicateWarnings(tickets: EditableTicket[], titles: ExistingTit
 }
 
 /** "Paste note": paste tasks written in the template format (for example by an AI chatbot) and the form fills itself. */
-function PasteNote({ employees, projects, fallbackDue, onFill }: { employees: Employee[]; projects: Project[]; fallbackDue: string; onFill: (tickets: EditableTicket[]) => void }) {
+export function PasteNote({ employees, projects, fallbackDue, onFill, hint }: { employees: Employee[]; projects: Project[]; fallbackDue: string; onFill: (tickets: EditableTicket[]) => void; hint?: string }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(TASK_NOTE_TEMPLATE);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -144,8 +144,8 @@ function PasteNote({ employees, projects, fallbackDue, onFill }: { employees: Em
     <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
       <button type="button" className="text-sm font-semibold text-indigo-700" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} Paste note to fill the form</button>
       {open && <div className="mt-2 space-y-2">
-        <p className="text-xs text-slate-600">Copy the template, give it to an AI chatbot with your idea or notes, then paste its answer here. Each “TASK” block becomes a task in this form. Nothing is created until you press Create.</p>
-        <textarea aria-label="Paste note" className={`${inputCls} h-56 w-full font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => { if (untouched) e.currentTarget.select(); }} />
+        <p className="text-xs text-slate-600">Copy the template, give it to an AI chatbot with your idea or notes, then paste its answer here. Each “TASK” block becomes a task in this form. {hint ?? 'Nothing is created until you press Create.'}</p>
+        <textarea aria-label="Paste note" className={`${inputCls} min-h-56 w-full font-mono text-xs`} value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => { if (untouched) e.currentTarget.select(); }} />
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btnPrimary} disabled={!text.trim() || untouched} title={untouched ? 'Replace the template with your note first' : undefined} onClick={fill}>Fill the form</button>
           <button type="button" className={btnSecondary} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy template'}</button>

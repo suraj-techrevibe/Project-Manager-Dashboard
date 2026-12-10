@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../lib/pmApi';
-import { TaskComposerModal } from './TaskComposer';
+import { PasteNote, TaskComposerModal } from './TaskComposer';
 import { taskInputCls } from './TaskForm';
 import { blankSubtask } from '../../lib/briefHeuristics';
-import type { PmAllocation, PmFit, PmFreePerson, PmIntake, PmMove, PmRoom, PmRoomItem, Project } from '../../types/pm';
+import type { Employee, PmAllocation, PmFit, PmFreePerson, PmIntake, PmMove, PmRoom, PmRoomItem, Project } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
 
@@ -225,6 +225,13 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
 
       <h4 className="mt-5 text-sm font-semibold text-slate-900">Tasks</h4>
       <p className="text-xs text-slate-500">Write the tasks and their hours, then pick who does each one. Only people with enough free time are offered.</p>
+      <div className="mt-2"><PasteNote employees={people.map((p) => ({ employeeId: p.id, name: p.name })) as Employee[]} projects={[]} fallbackDue={draft.due} hint="Tasks are added to this request; nothing goes to Taskmandu yet."
+        onFill={(list) => setRows((cur) => [...cur.filter((r) => r.task.trim() || r.description.trim()), ...list.map((t): Row => {
+          const who = people.find((p) => p.id === t.assigneeId);
+          const pri = (t.priority || 'Medium').toLowerCase() as Row['priority'];
+          return { key: keyN.current++, task: t.title, description: t.description, priority: ['low', 'medium', 'high', 'critical'].includes(pri) ? pri : 'medium', due: t.dueDate || draft.due, hours: Number(t.estimate_hours) || 0, week: cur[cur.length - 1]?.week ?? thisWeek, person_id: who?.id ?? '', name: who?.name ?? '',
+            subs: t.subtasks.map((u) => { const sp = people.find((p) => p.id === u.assigneeId); return { uid: keyN.current++, title: u.title, person_id: sp?.id ?? who?.id ?? '', name: sp?.name ?? who?.name ?? '', due: u.dueDate || t.dueDate || draft.due }; }) };
+        })])} /></div>
       <div className="mt-2 space-y-2">
         {rows.map((r, i) => {
           const cands = candidates(r);
