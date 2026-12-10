@@ -95,13 +95,14 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
 
 
 /** The standard new-task form, shown in the page itself: the same form as editing, with Add / Discard. */
-export function NewTaskForm({ api, ctx, projectName, id, onClose, onDiscard, send, busy, msg }: { api: PlanApi; ctx: Ctx; projectName: string; id: number | null; onClose: () => void; onDiscard?: () => void; send: (ids: number[], update: boolean) => void; busy: boolean; msg?: string | null }) {
+export function NewTaskForm({ api, ctx, projectName, id, onClose, onDiscard, send, busy, msg, plan, onPlanned }: { api: PlanApi; ctx: Ctx; projectName: string; id: number | null; onClose: () => void; onDiscard?: () => void; send: (ids: number[], update: boolean) => void; busy: boolean; msg?: string | null; plan?: Plan; onPlanned?: (taskId: number) => void }) {
   if (id === null) return null;
   const nt = ctx.doc.tasks.find((x) => x.id === id);
   if (!nt) return null;
   const discard = () => { api.update((d) => { d.tasks = d.tasks.filter((x) => x.id !== id); d.plans.forEach((p) => { p.tids = p.tids.filter((x) => x !== id); }); }); (onDiscard ?? onClose)(); };
   return <section aria-label={`New task in ${projectName}`} className="my-2 w-full rounded-xl border border-indigo-200 bg-white p-3">
     <h3 className="text-sm font-semibold text-slate-900">New task in {projectName}</h3>
+    <div className="mt-2"><PasteTasks api={api} ctx={ctx} pid={nt.pid} pick="" into={nt.id} plan={plan} onPlanned={onPlanned} /></div>
     <TaskEditor api={api} ctx={ctx} task={nt} send={send} busy={busy} />
     {msg && <div className="mt-2"><Warn tone="i">{msg}</Warn></div>}
     <div className="mt-3 flex justify-end gap-2"><button type="button" className={btnSecondary} onClick={discard}>Discard</button><button type="button" className={btnPrimary} disabled={!nt.title.trim()} onClick={onClose}>{nt.title.trim() ? 'Add task' : 'Give the task a title'}</button></div>
@@ -127,7 +128,7 @@ function ensureProject(d: Doc, tm: { _id: string; name: string }): number {
 }
 
 /** Paste tasks written in the template format (e.g. by an AI chatbot): each TASK block becomes a task in the chosen business. */
-export function PasteTasks({ api, ctx, pid, pick, plan, onPlanned }: { api: PlanApi; ctx: Ctx; pid?: number; pick: string; plan?: Plan; onPlanned?: (taskId: number) => void }) {
+export function PasteTasks({ api, ctx, pid, pick, plan, onPlanned, into }: { api: PlanApi; ctx: Ctx; pid?: number; pick: string; plan?: Plan; onPlanned?: (taskId: number) => void; into?: number }) {
   const [open, setOpen] = useState(false); const [text, setText] = useState(TASK_NOTE_TEMPLATE); const [notes, setNotes] = useState<string[]>([]); const [copied, setCopied] = useState(false);
   const untouched = text.trim() === TASK_NOTE_TEMPLATE.trim();
   const fill = () => {
@@ -143,18 +144,21 @@ export function PasteTasks({ api, ctx, pid, pick, plan, onPlanned }: { api: Plan
         target ??= fallback;
         if (!target) { out.push(`Task ${i + 1} (${tk.title.slice(0, 40)}): no business, so it was skipped. Choose a business first or name the project in the note.`); return; }
         const who = ctx.people.find((p) => (p.employee_id ?? p.id) === tk.assigneeId)?.id ?? '';
-        const t = newTask(d, target, who); t.title = tk.title; t.desc = tk.description; t.pri = (tk.priority === 'Critical' ? 'Critical' : tk.priority) as Task['pri'];
+        // Inside an open new-task form, the first TASK block fills that form; any others become extra tasks.
+        const draft = i === 0 && into !== undefined ? d.tasks.find((x) => x.id === into) : undefined;
+        const t = draft ?? newTask(d, target, who); if (draft && who) t.who = who; t.title = tk.title; t.desc = tk.description; t.pri = (tk.priority === 'Critical' ? 'Critical' : tk.priority) as Task['pri'];
         if (tk.dueDate) t.due = tk.dueDate; if (plan && (t.due < plan.start || t.due > plan.end)) t.due = plan.end;
         const total = Number(tk.estimate_hours) || 0; const rows = tk.subtasks.length ? tk.subtasks : [];
         const per = rows.length ? Math.round((total / rows.length) * 4) / 4 : total;
         t.subs = rows.length ? rows.map((sb) => { const m = sb.title.match(/^(Planning|Requirements|Build|Test|QA|Rework)\s*:\s*(.*)$/i); const phase = m ? (PHASES.find((x) => x.toLowerCase() === m[1].toLowerCase()) ?? 'Build') : 'Build'; return { id: d.nid++, phase, title: m ? m[2] : sb.title, hrs: per, act: '' }; })
           : [{ id: d.nid++, phase: 'Build', title: '', hrs: total, act: '' }];
-        d.tasks.push(t); made.push(t.id);
+        if (!draft) { d.tasks.push(t); made.push(t.id); }
       });
     });
     made.forEach((id) => onPlanned?.(id));
-    if (made.length) out.unshift(`${made.length} task${made.length === 1 ? '' : 's'} added. Open each one to check it.`);
-    setNotes(out); if (made.length && out.length === 1) setOpen(false);
+    const filled = into !== undefined && r.tickets.length > 0;
+    if (made.length || filled) out.unshift(`${filled ? 'This form was filled from the note' : ''}${filled && made.length ? ', and ' : ''}${made.length ? `${made.length} more task${made.length === 1 ? '' : 's'} added` : ''}. Check ${made.length ? 'each one' : 'it'} before sending.`);
+    setNotes(out); if ((made.length || (into !== undefined && r.tickets.length > 0)) && out.length === 1) setOpen(false);
   };
   const copy = async () => { try { await navigator.clipboard.writeText(TASK_NOTE_TEMPLATE); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* copy by hand */ } };
   return <div className="w-full">
@@ -192,7 +196,7 @@ export function AddTask({ api, ctx, pid, plan, onPlanned, onDraft }: { api: Plan
     });
     if (made.v) { draft.current = made.v.task; onDraft?.(made.v.task, true); setAdding(made.v); }
   };
-  if (adding) return <NewTaskForm api={api} ctx={ctx} projectName={ctx.doc.projects.find((p) => p.id === adding.pid)?.name ?? 'this business'} id={adding.task} send={send} busy={busy} msg={msg}
+  if (adding) return <NewTaskForm api={api} ctx={ctx} projectName={ctx.doc.projects.find((p) => p.id === adding.pid)?.name ?? 'this business'} id={adding.task} send={send} busy={busy} msg={msg} plan={plan} onPlanned={onPlanned}
     onClose={() => { if (ctx.doc.tasks.some((t) => t.id === adding.task)) onPlanned?.(adding.task); finish(); }} onDiscard={finish} />;
   return <div className="flex flex-wrap items-center gap-2">
     {pid === undefined && <select aria-label="Business for the new task" className={`${inputCls} w-64`} value={pick} onChange={(e) => setPick(e.target.value)}><option value="">Choose a business…</option>
