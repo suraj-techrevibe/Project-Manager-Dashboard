@@ -38,7 +38,7 @@ class PmMeetingTicketController extends Controller
             }
         }
 
-        $publication = $this->publishTickets($data['tickets'], (string) $request->user()?->name, true);
+        $publication = $this->publishTickets($data['tickets'], \App\Support\PmAssignedBy::name($request), true);
         $results = $publication['results'];
         $ok = collect($results)->where('ok', true);
 

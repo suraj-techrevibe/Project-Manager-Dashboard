@@ -381,7 +381,7 @@ class PmWeeklyPlanController extends Controller
             $sync->run();
             $publication = $payload === []
                 ? ['results' => []]
-                : $publisher->publishTickets($payload, (string) ($request->user()?->name ?? 'PM'), false);
+                : $publisher->publishTickets($payload, \App\Support\PmAssignedBy::name($request, 'PM'), false);
             foreach ($publication['results'] as $result) {
                 $index = $selectedIndexes[$result['index']];
                 $tickets[$index]['push_state'] = ! empty($result['ok']) ? 'released' : 'failed';

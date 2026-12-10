@@ -1,3 +1,4 @@
+import { getAssignedBy } from './assignedBy';
 import type { BudgetData, BudgetInput, CostRate, CostSettings, ProjectBudget } from './pmBudget';
 import type { InvAction, InvAssignInput, InvByDeveloper, InvCoverage, InvFilters, InvFindingsInput, InvListResponse, InvOptions, InvestigationFull } from '../types/pmInvestigation';
 import axios from 'axios';
@@ -60,6 +61,8 @@ import { normalizeProject } from './normalizeProject';
 // Assumes Laravel's default bootstrap.js already configured axios with
 // withCredentials + X-CSRF-TOKEN (standard Breeze/Jetstream setup).
 const api = axios.create({ baseURL: '/pm/api' });
+// Every request says who tasks are assigned by (chosen in the task forms); the server falls back to the signed-in user.
+api.interceptors.request.use((cfg) => { const by = getAssignedBy(); if (by) cfg.headers.set('X-Pm-Assigned-By', encodeURIComponent(by)); return cfg; });
 
 /** Drop empty filter values so they are not sent as "". */
 const cleanParams = (p?: object) => (p ? Object.fromEntries(Object.entries(p).filter(([, v]) => v !== '' && v !== undefined && v !== null)) : undefined);

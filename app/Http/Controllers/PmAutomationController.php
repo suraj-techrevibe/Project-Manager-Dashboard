@@ -126,7 +126,7 @@ class PmAutomationController extends Controller
                     'title' => $ticket['title'],
                     'description' => $ticket['description'] ?? '',
                     'assignedToId' => $ticket['assignee_employee_id'] ?? [],
-                    'assignedByName' => $r->user()?->name,
+                    'assignedByName' => \App\Support\PmAssignedBy::name($r),
                     'priority' => $ticket['priority'] ?? 'Medium',
                     'dueDate' => $ticket['due_date'] ?? now()->addWeek()->toDateString(),
                     'estimatedHours' => $ticket['estimate_hours'] ?? 0,

@@ -244,7 +244,7 @@ class ProjectController extends Controller
     public function addTask(Request $r, string $project): JsonResponse
     {
         $data = $r->validate($this->taskRules(partial: false));
-        $data['assignedByName'] ??= $r->user()?->name ?? '';
+        $data['assignedByName'] = ($data['assignedByName'] ?? '') !== '' ? $data['assignedByName'] : \App\Support\PmAssignedBy::name($r);
 
         return $this->respond(fn () => $this->taskmandu->post(
             "/projects/{$project}/tasks",
@@ -281,7 +281,7 @@ class ProjectController extends Controller
     public function addSubTask(Request $r, string $project, string $task): JsonResponse
     {
         $data = $r->validate($this->subTaskRules(partial: false));
-        $data['assignedByName'] ??= $r->user()?->name ?? '';
+        $data['assignedByName'] = ($data['assignedByName'] ?? '') !== '' ? $data['assignedByName'] : \App\Support\PmAssignedBy::name($r);
 
         return $this->respond(fn () => $this->taskmandu->post(
             "/projects/{$project}/tasks/{$task}/subtasks",

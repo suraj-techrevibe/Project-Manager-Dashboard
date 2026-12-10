@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import AssignedByField from './ui/AssignedByField';
 
 export const taskInputCls = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
 
@@ -31,6 +32,7 @@ export default function TaskForm({
       </div>
       <textarea aria-label="Description" className={`${taskInputCls} mt-2 w-full`} rows={2} value={description} onChange={(e) => onDescription(e.target.value)} placeholder="Discussion / description: what needs to be done, and what done looks like. Paste or drop screenshots here." />
       <div className={`mt-2 grid gap-2 ${project ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>{owner}{project}{priority}{due}</div>
+      <AssignedByField className="mt-2" />
       {belowGrid}
       {media}
       {toolbar && <div className="mt-2 flex flex-wrap items-center gap-2">{toolbar}</div>}

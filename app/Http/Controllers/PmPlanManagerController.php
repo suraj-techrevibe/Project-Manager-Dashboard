@@ -160,7 +160,7 @@ class PmPlanManagerController extends Controller
 
         if ($payload) {
             try {
-                $publication = $publisher->publishTickets($payload, (string) ($request->user()?->name ?? 'PM'), (bool) $request->boolean('update'));
+                $publication = $publisher->publishTickets($payload, \App\Support\PmAssignedBy::name($request, 'PM'), (bool) $request->boolean('update'));
                 foreach ($publication['results'] as $result) {
                     $index = $map[$result['index']];
                     $task = &$doc['tasks'][$index];
