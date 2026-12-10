@@ -31,10 +31,11 @@ class PmPlanManagerController extends Controller
     {
         $cards = PmCard::query()
             ->whereNotNull('task_id')
-            ->whereNotIn('status', ['Completed', 'Cancelled'])
+            // Taskmandu keeps a submitted task as Completed until review is approved, so those still count as open work.
+            ->where(fn ($q) => $q->whereNotIn('status', ['Completed', 'Cancelled'])->orWhere(fn ($x) => $x->where('status', 'Completed')->where('review_status', 'PENDING')))
             ->orderBy('due_at')
             ->limit(3000)
-            ->get(['id', 'task_id', 'project_id', 'project_name', 'title', 'assignee', 'due_at', 'estimated_hours', 'status', 'priority', 'url']);
+            ->get(['id', 'task_id', 'project_id', 'project_name', 'title', 'assignee', 'due_at', 'estimated_hours', 'status', 'review_status', 'tags', 'priority', 'url']);
 
         return response()->json(['cards' => $cards->map(fn (PmCard $c) => [
             'task_id' => (string) $c->task_id,
@@ -44,7 +45,7 @@ class PmPlanManagerController extends Controller
             'assignee' => $c->assignee,
             'due' => $c->due_at?->toDateString(),
             'hours' => (float) $c->estimated_hours,
-            'status' => $c->status,
+            'status' => $this->shownStatus($c),
             'priority' => $c->priority,
             'url' => $c->url,
         ])->values()]);
@@ -224,11 +225,20 @@ class PmPlanManagerController extends Controller
             $pid = $projects->get($t['pid'])['taskmandu_project_id'] ?? null;
             $c = $pid ? ($byProject->get($pid)?->get($norm($t['title']))) : null;
             if ($c) {
-                $out[(string) $t['id']] = ['task_id' => (string) $c->task_id, 'status' => $c->status, 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)];
+                $out[(string) $t['id']] = ['task_id' => (string) $c->task_id, 'status' => $this->shownStatus($c), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)];
             }
         }
 
         return $out;
+    }
+
+    /**
+     * The status to show for a mirrored task. Same rule as the QA center: a task submitted for review (Completed + review pending,
+     * or the status/tag QA watches) is "In Review", not Completed.
+     */
+    private function shownStatus(PmCard $c): string
+    {
+        return app(\App\Services\Pm\TaskQaInboxService::class)->triggerLabel($c) !== null ? 'In Review' : (string) $c->status;
     }
 
     /** Current Taskmandu status of every task that was sent, from the local mirror (refreshed every five minutes). */
@@ -240,7 +250,7 @@ class PmPlanManagerController extends Controller
         }
 
         return PmCard::query()->whereIn('task_id', $ids)->get()->mapWithKeys(fn (PmCard $c) => [
-            (string) $c->task_id => ['status' => $c->status, 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)],
+            (string) $c->task_id => ['status' => $this->shownStatus($c), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)],
         ])->all();
     }
 
