@@ -93,7 +93,7 @@ class QaTaskmanduService
     {
         $returnTo = (string) config('pm.qa.fail_status', 'Assigned');
         try {
-            $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : 'Pending');
+            $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : $returnTo);
 
             return;
         } catch (ValidationException $e) {
