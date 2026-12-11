@@ -203,6 +203,5 @@ export function AddTask({ api, ctx, pid, plan, onPlanned, onDraft }: { api: Plan
       {ctx.doc.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       {fresh.length > 0 && <optgroup label="More from Taskmandu">{fresh.map((p) => <option key={p._id} value={`tm:${p._id}`}>{p.name}</option>)}</optgroup>}</select>}
     <button type="button" className={btnPrimary} disabled={pid === undefined && !pick} onClick={start}>+ Add task</button>
-    <PasteTasks api={api} ctx={ctx} pid={pid} pick={pick} plan={plan} onPlanned={onPlanned} />
   </div>;
 }

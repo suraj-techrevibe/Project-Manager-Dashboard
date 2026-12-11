@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
 import { STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
-import ImportExisting from './ImportExisting';
+import { PersonMoney, ProjectMoney } from './Money';
+import { weekMonth } from '../../../lib/pmMoney';
 import { newTask } from './actions';
 import { approvePlan, editPlan } from './planOps';
 import { CarryoverReview, Status, nextWeek } from './PlansView';
@@ -157,6 +158,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         <div className="text-right"><div className={`text-lg font-semibold tabular-nums ${over ? 'text-amber-700' : 'text-slate-900'}`}>{hr(total)}{target > 0 && <span className="text-sm font-normal text-slate-500"> / {hr(target)}</span>}</div>
           {target > 0 && <p className={`text-xs ${over ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{over ? `${hr(total - target)} over, warning only` : `${hr(target - total)} free`}</p>}</div></div>
       <HealthBar hours={healthOf(mine, theirExt)} cap={target > 0 ? target : undefined} />
+      {key !== 'none' && <PersonMoney ctx={ctx} staffId={key} plan={p} ym={weekMonth(p)} targetHours={target > 0 ? target : undefined} />}
       {capRow && capRow.leave_hours > 0 && <p className="mt-1 text-xs text-amber-700">On leave: {Math.round(capRow.leave_hours / 6 * 10) / 10} day(s), {hr(capRow.leave_hours)} off. Capacity {hr(capRow.weekly_hours)} → {hr(capRow.paid_hours)}.</p>}
       {visible.map((t) => row(t, true))}
       {visibleExt.map(extRow)}
@@ -185,7 +187,8 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     return <Card key={pid}>
       <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
         {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
-        {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /><ImportExisting api={api} ctx={ctx} pid={pid} planId={p.id} /></div>}</div>
+        {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /></div>}</div>
+      {!isShut && !adhoc && pid > 0 && <ProjectMoney api={api} ctx={ctx} pid={pid} plan={p} ym={weekMonth(p)} />}
       <HealthBar hours={healthOf(all, extRows)} compact={isShut} />
       {!isShut && ts.map((t) => row(t))}
       {!isShut && extRows.map(extRow)}
