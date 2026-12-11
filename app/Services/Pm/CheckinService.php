@@ -52,9 +52,15 @@ class CheckinService
 
         $data = CheckinBuilder::build($raw, $people, $projects, $workload, $counts);
 
-        $ticks = PmCheckin::query()->where('user_id', $userId)->get()->mapWithKeys(fn (PmCheckin $t) => [$t->source_type.':'.$t->source_id => [
-            'discussed_at' => $t->discussed_at?->toIso8601String(), 'fixed_at' => $t->fixed_at?->toIso8601String(), 'note' => $t->note,
-        ]])->all();
+        // Before `php artisan migrate` has created pm_checkins the page still works, just without ticks.
+        $ticks = [];
+        try {
+            $ticks = PmCheckin::query()->where('user_id', $userId)->get()->mapWithKeys(fn (PmCheckin $t) => [$t->source_type.':'.$t->source_id => [
+                'discussed_at' => $t->discussed_at?->toIso8601String(), 'fixed_at' => $t->fixed_at?->toIso8601String(), 'note' => $t->note,
+            ]])->all();
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return $data + ['ticks' => (object) $ticks, 'generated_at' => now()->toIso8601String()];
     }
