@@ -16,7 +16,7 @@ export type Task = {
   subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
 };
 export type Project = {
-  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number;
+  id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number; monthly_budget?: number;
   budget: number; svc: string; rev: number; exp: number; month: string; days: number;
 };
 export type Staff = { id: string; employee_id: string | null; name: string; monthly: number; weekly?: number; hpd?: number; util: number };
