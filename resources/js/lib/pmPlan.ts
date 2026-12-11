@@ -182,6 +182,18 @@ export const cheapest = (c: Ctx) => c.people.filter((s) => s.monthly > 0).sort((
 
 export function newId(d: Doc): number { return d.nid++; }
 export function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v)); }
+/**
+ * Laravel turns every blank text field into null when the workspace is saved, so a task with an empty title or
+ * description comes back as null and `.trim()` on it crashes the screen. Put '' back so the pages can rely on strings.
+ */
+export function normalizeDoc(doc: Doc): Doc {
+  const str = (o: any, keys: string[]) => keys.forEach((k) => { if (o[k] == null) o[k] = ''; });
+  doc.projects?.forEach((p) => str(p, ['name', 'to', 'sum', 'terms', 'svc', 'month']));
+  doc.tasks?.forEach((t) => { str(t, ['title', 'desc', 'who', 'due', 'doneOn']); t.pri ||= 'Medium'; t.subs = (t.subs ?? []).map((u) => { str(u, ['phase', 'title']); return u; }); });
+  doc.plans?.forEach((p) => str(p, ['name', 'notes']));
+  doc.staff?.forEach((m) => str(m, ['name']));
+  return doc;
+}
 export const today = () => new Date().toISOString().slice(0, 10);
 
 // ---- Weeks run Sunday to Friday (Saturday is the day off), so a full week is always six working days = the weekly hours.
