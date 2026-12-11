@@ -40,7 +40,7 @@ class CheckinBuilderTest extends TestCase
     public function test_people_and_projects_are_sorted_by_total_risk(): void
     {
         $r = $this->build([
-            $this->item('1', ['people' => ['Ashim Rai'], 'project' => 'Beta', 'facts' => ['blocked' => true]]),
+            $this->item('1', ['people' => ['Ashim Rai'], 'project' => 'Beta', 'facts' => ['blocked' => true, 'due_in_days' => 1]]),
             $this->item('2', ['facts' => ['blocked' => true, 'overdue_days' => 4]]),
             $this->item('3', ['facts' => ['qa_failed' => true, 'blocked' => true]]),
         ]);
