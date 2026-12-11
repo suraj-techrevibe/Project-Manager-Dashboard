@@ -17,6 +17,7 @@ use App\Http\Controllers\PmWeeklyPlanController;
 use App\Http\Middleware\DeprecateLegacyWeeklyPlans;
 use App\Http\Controllers\PmBudgetController;
 use App\Http\Controllers\PmCapacityController;
+use App\Http\Controllers\PmCheckinController;
 use App\Http\Controllers\PmTeamCalendarController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ReportController;
@@ -85,6 +86,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::post('assistant/actions/{action}/confirm', [PmAssistantController::class, 'confirm'])->whereUuid('action')->name('assistant.confirm');
     Route::post('assistant/actions/{action}/cancel', [PmAssistantController::class, 'cancel'])->whereUuid('action')->name('assistant.cancel');
     Route::get('today', [PmController::class, 'today'])->name('today');
+    Route::get('checkin', [PmCheckinController::class, 'show'])->name('checkin');
     Route::get('workload', [PmController::class, 'workload'])->name('workload');
     Route::post('capacity', [PmCapacityController::class, 'show'])->name('capacity');
     Route::get('team-calendar', [PmTeamCalendarController::class, 'show'])->name('team-calendar');

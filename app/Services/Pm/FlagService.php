@@ -157,6 +157,12 @@ class FlagService
             ->all();
     }
 
+    /** Latest nudge per card (card_id => ISO time). Read-only helper for pages that list tasks themselves, such as Check-in. */
+    public function nudgesByCard(): array
+    {
+        return $this->lastNudges();
+    }
+
     /** @return array<int, string> card_id => ISO timestamp of its latest nudge */
     private function lastNudges(): array
     {
