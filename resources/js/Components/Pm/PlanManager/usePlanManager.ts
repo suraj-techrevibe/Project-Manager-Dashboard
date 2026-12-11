@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
-import { clone, mergePeople, today, type Ctx, type Doc, type ExtCard, type Live } from '../../../lib/pmPlan';
+import { clone, mergePeople, normalizeDoc, today, type Ctx, type Doc, type ExtCard, type Live } from '../../../lib/pmPlan';
 import { useEmployees } from '../Projects/ui';
 import type { Project as TaskmanduProject } from '../../../types/pm';
 import type { TeamCal } from '../../../lib/pmPlan';
@@ -39,7 +39,7 @@ export function usePlanManager() {
       const [plan, list, out, teamCal] = await Promise.all([pmApi.planManager(), pmApi.projects().catch(() => null), pmApi.planExternal().catch(() => null), pmApi.teamCalendar(from, to).catch(() => null)]);
       if (teamCal) setCal(teamCal.data);
       if (out) setExt(out.data.cards);
-      const loadedDoc = plan.data.doc ?? null;
+      const loadedDoc = plan.data.doc ? normalizeDoc(plan.data.doc) : null;
       if (loadedDoc) loadedDoc.requests ??= [];
       docRef.current = loadedDoc; revision.current = plan.data.revision; dirty.current = false;
       setDoc(loadedDoc); setLive(plan.data.live ?? {}); setMatches(plan.data.matches ?? {}); setSave('saved'); setSaveError(null); setLoadedAt(new Date());
@@ -122,7 +122,7 @@ export function usePlanManager() {
     await flush();
     if (stateRef.current === 'conflict' || stateRef.current === 'error') throw new Error('Fix the save problem first.');
     const { data } = await pmApi.sendPlanManager(ids, update_);
-    const incoming = data.doc ?? docRef.current; let next = incoming;
+    const incoming = data.doc ? normalizeDoc(data.doc) : docRef.current; let next = incoming;
     if (dirty.current && docRef.current && incoming) { // keep anything typed while the request was running; take only the Taskmandu link fields from the server
       next = JSON.parse(JSON.stringify(docRef.current)) as Doc; const byId = new Map(incoming.tasks.map((x) => [x.id, x]));
       next.tasks.forEach((x) => { const s = byId.get(x.id); if (s) { x.tmid = s.tmid; x.sent_at = s.sent_at; x.send_error = s.send_error; } });
