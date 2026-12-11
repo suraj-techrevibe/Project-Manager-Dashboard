@@ -5,6 +5,7 @@ namespace App\Services\Pm;
 use App\Models\PmActionItem;
 use App\Models\PmBusiness;
 use App\Models\PmCard;
+use App\Models\PmCheckin;
 use App\Models\PmInvestigation;
 use App\Models\PmIntake;
 use App\Models\PmQaIssue;
@@ -51,7 +52,11 @@ class CheckinService
 
         $data = CheckinBuilder::build($raw, $people, $projects, $workload, $counts);
 
-        return $data + ['generated_at' => now()->toIso8601String()];
+        $ticks = PmCheckin::query()->where('user_id', $userId)->get()->mapWithKeys(fn (PmCheckin $t) => [$t->source_type.':'.$t->source_id => [
+            'discussed_at' => $t->discussed_at?->toIso8601String(), 'fixed_at' => $t->fixed_at?->toIso8601String(), 'note' => $t->note,
+        ]])->all();
+
+        return $data + ['ticks' => (object) $ticks, 'generated_at' => now()->toIso8601String()];
     }
 
     /** @return array<int, array{name: string}> */
@@ -108,7 +113,7 @@ class CheckinService
             }
 
             return [
-                'source' => 'task', 'source_id' => $c->id, 'title' => (string) $c->title,
+                'source' => 'task', 'source_id' => $c->task_id ?: $c->id, 'title' => (string) $c->title,
                 'people' => $c->assignee ? [$c->assignee] : [], 'project' => $c->project_name,
                 'due' => $c->due_at?->toDateString(), 'since' => ($c->due_at ?? $c->last_activity_at)?->toDateString(),
                 'facts' => $f,
@@ -121,7 +126,7 @@ class CheckinService
     private function subtasks(): array
     {
         return array_map(fn (array $s) => [
-            'source' => 'subtask', 'source_id' => $s['id'],
+            'source' => 'subtask', 'source_id' => $s['subtask_id'] ?: $s['id'],
             'title' => $s['title'].($s['parent_title'] ? ' (in '.$s['parent_title'].')' : ''),
             'people' => $s['assignee'] ? [$s['assignee']] : [], 'project' => $s['project_name'],
             'due' => $s['parent_due_at'], 'since' => $s['parent_due_at'],
