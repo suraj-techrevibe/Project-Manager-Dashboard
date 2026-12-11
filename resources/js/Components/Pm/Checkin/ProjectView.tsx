@@ -1,0 +1,33 @@
+import AgendaBox from './AgendaBox';
+import RiskList from './RiskList';
+import { ProjectSnapshot } from './Snapshot';
+import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type TickFn, type TickMap } from './shared';
+import type { CheckinProject } from '@/types/pmCheckin';
+
+export default function ProjectView({ project, ticks, onTick, onJump, hideDiscussed }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; hideDiscussed: boolean }) {
+  const common = { ticks, onTick, onJump, hideDiscussed, show: 'person' as const };
+  return (
+    <div className="space-y-4">
+      <header className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold text-slate-900">{project.name}</h2>
+          <LevelBadge level={project.level} weight={project.weight} />
+        </div>
+        <p className="mt-1 text-sm text-slate-700"><SummaryLine summary={project.reasons} /></p>
+        {project.involved.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Talk to</span>
+            {project.involved.map((p) => <JumpChip key={p.name} tone={p.risky ? 'danger' : 'neutral'} onClick={() => onJump('team', p.name)}>{p.name}{p.risky ? ` · ${p.risky} risky` : ''}</JumpChip>)}
+          </div>
+        )}
+      </header>
+      <ProjectSnapshot s={project.snapshot} />
+      <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" />
+      <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
+      <RiskList {...common} title="Working on now" items={project.in_progress} />
+      <RiskList {...common} title="Waiting on them (not late yet)" items={project.waiting} />
+      <RiskList {...common} title="Other open items" items={project.other} total={project.other_count} collapsed />
+      {project.risky.length + project.in_progress.length + project.waiting.length + project.other_count === 0 && <p className="text-sm text-slate-500">No open items for {project.name}.</p>}
+    </div>
+  );
+}

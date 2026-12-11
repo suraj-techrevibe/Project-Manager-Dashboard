@@ -1,4 +1,5 @@
 import { getAssignedBy } from './assignedBy';
+import type { CheckinData, CheckinTick } from '../types/pmCheckin';
 import type { BudgetData, BudgetInput, CostRate, CostSettings, ProjectBudget } from './pmBudget';
 import type { InvAction, InvAssignInput, InvByDeveloper, InvCoverage, InvFilters, InvFindingsInput, InvListResponse, InvOptions, InvestigationFull } from '../types/pmInvestigation';
 import axios from 'axios';
@@ -169,6 +170,9 @@ export const pmApi = {
   createOperationGoal: (data: PmOperationGoalInput) => api.post<{ goal: PmOperationGoal }>('/operation/goals', data),
   updateOperationGoal: (id: number, data: Partial<PmOperationGoalInput>) => api.patch<{ goal: PmOperationGoal }>(`/operation/goals/${id}`, data),
   deleteOperationGoal: (id: number) => api.delete<{ deleted: true }>(`/operation/goals/${id}`),
+  checkin: () => api.get<CheckinData>('/checkin'),
+  checkinTick: (body: { source: string; source_id: string; discussed?: boolean; fixed?: boolean; note?: string | null; confirm?: boolean }) =>
+    api.patch<{ key: string; tick: CheckinTick | null }>('/checkin/ticks', body),
   operationPlans: (params: Record<string, string> = {}) => api.get<{ plans: PmOperationPlan[] }>('/operation/plans', { params }),
   createOperationPlan: (data: PmOperationPlanInput) => api.post<{ plan: PmOperationPlan }>('/operation/plans', data),
   updateOperationPlan: (id: number, data: Partial<PmOperationPlanInput>) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}`, data),

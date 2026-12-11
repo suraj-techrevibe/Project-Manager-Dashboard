@@ -36,6 +36,7 @@ Route::middleware('auth')->prefix('pm')->name('pm.')->group(function () {
     Route::get('operations', [PmPageController::class, 'operations'])->name('page.operations');
     Route::get('projects', [PmPageController::class, 'projects'])->name('page.projects');
     Route::get('minutes', [PmPageController::class, 'minutes'])->name('page.minutes');
+    Route::get('checkin', [PmPageController::class, 'checkin'])->name('page.checkin');
     Route::get('brief', [PmPageController::class, 'brief'])->name('page.brief');
     Route::get('plan-manager', [PmPageController::class, 'planManager'])->name('page.plan-manager');
     Route::redirect('weekly-plan', '/pm/plan-manager');

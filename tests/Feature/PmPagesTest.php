@@ -38,6 +38,7 @@ class PmPagesTest extends TestCase
             'operations' => ['/pm/operations', 'Pm/App'],
             'projects' => ['/pm/projects', 'Pm/App'],
             'minutes' => ['/pm/minutes', 'Pm/App'],
+            'checkin' => ['/pm/checkin', 'Pm/App'],
             'brief' => ['/pm/brief', 'Pm/App'],
             'reports' => ['/pm/reports', 'Pm/App'],
             'scope' => ['/pm/scope', 'Pm/App'],

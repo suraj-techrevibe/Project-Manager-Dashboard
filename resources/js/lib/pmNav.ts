@@ -8,7 +8,10 @@ import { useEffect, useState } from 'react';
  * sub-task, selected meeting…) lives in that tab's query string, e.g.
  * /pm/projects?project=<id>&ptab=tasks&task=<id>&sub=<id>.
  */
-export type PmPage = 'today' | 'team' | 'tasks' | 'operations' | 'projects' | 'minutes' | 'brief' | 'plan-manager' | 'reports' | 'scope' | 'git' | 'qa' | 'qa-reports' | 'checklist' | 'action-list' | 'dictionary' | 'more';
+/** The page's name. Change it here and the sidebar, the page title and the guide all follow. */
+export const CHECKIN_NAME = 'Check-in';
+
+export type PmPage = 'today' | 'team' | 'tasks' | 'operations' | 'projects' | 'minutes' | 'checkin' | 'brief' | 'plan-manager' | 'reports' | 'scope' | 'git' | 'qa' | 'qa-reports' | 'checklist' | 'action-list' | 'dictionary' | 'more';
 
 export const PM_PAGES: { key: PmPage; label: string; href: string }[] = [
   { key: 'today', label: 'Today', href: '/pm' },
@@ -16,6 +19,7 @@ export const PM_PAGES: { key: PmPage; label: string; href: string }[] = [
   { key: 'operations', label: 'Operations & Requests', href: '/pm/operations' },
   { key: 'projects', label: 'Projects & tasks', href: '/pm/projects' },
   { key: 'minutes', label: 'Meetings & follow-ups', href: '/pm/minutes' },
+  { key: 'checkin', label: CHECKIN_NAME, href: '/pm/checkin' },
   { key: 'brief', label: 'Brief to tickets', href: '/pm/brief' },
   { key: 'plan-manager', label: 'Plan manager', href: '/pm/plan-manager' },
   { key: 'reports', label: 'Reports', href: '/pm/reports' },

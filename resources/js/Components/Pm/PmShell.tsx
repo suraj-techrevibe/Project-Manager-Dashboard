@@ -16,6 +16,7 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
   team: { icon: 'users', blurb: 'Who is loaded, what kind of work, and who is investigating which project' },
   projects: { icon: 'folder', blurb: 'Projects, tasks, members and documents' },
   minutes: { icon: 'clock', blurb: 'Capture meetings and turn them into work' },
+  checkin: { icon: 'check-square', blurb: 'Read-only briefing before a meeting: who and what is at risk, in progress or waiting' },
   brief: { icon: 'notes', blurb: 'Draft a brief and push it to Taskmandu as tickets' },
   'plan-manager': { icon: 'calendar-check', blurb: 'Plan tasks and hours, see cost and profit, and build proposals' },
   reports: { icon: 'chart', blurb: 'Progress and delivery reporting' },
@@ -31,7 +32,7 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
 
 const GROUPS: { title: string; keys: PmPage[] }[] = [
   { title: 'Every day', keys: ['today', 'plan-manager', 'projects'] },
-  { title: 'Team and quality', keys: ['team', 'qa', 'minutes'] },
+  { title: 'Team and quality', keys: ['team', 'qa', 'minutes', 'checkin'] },
   { title: 'Insight', keys: ['reports', 'more'] },
   // Daily Checklist and My Action List open from the bottom dock (they keep their own /pm/... pages).
 ];

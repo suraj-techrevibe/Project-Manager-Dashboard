@@ -1,4 +1,4 @@
-import type { PmPage } from '@/lib/pmNav';
+import { CHECKIN_NAME, type PmPage } from '@/lib/pmNav';
 
 export interface PageGuideContent {
   /** One sentence: what this page is for. */
@@ -86,6 +86,18 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
     ],
     lookFor: ['Draft minutes not finalised', 'Overdue actions', 'Decisions with no owner'],
     next: 'Actions that need a ticket go to Brief to tickets.',
+  },
+  checkin: {
+    purpose: `${CHECKIN_NAME} is a read-only briefing for before a meeting: what is risky, in progress and waiting, for each person and each project.`,
+    when: 'Just before you talk to a team member or about a project, so you never need to open other tabs.',
+    steps: [
+      'Pick By team or By project, then a person or project. They are ordered riskiest first.',
+      'Read the header (level and reasons) and the snapshot, then work down "Riskiest first".',
+      'Tick Discussed as you go. Add what was agreed in the note. Tick Fixed when it is sorted.',
+      'Press "Make talking agenda" for a copyable numbered list of what you have not yet discussed.',
+    ],
+    lookFor: ['People over weekly capacity', 'Overdue or blocked work', 'Items waiting on someone for 4+ days', 'The "could not be linked" line: those names need fixing'],
+    next: 'This page only reads. Fix things in Projects, Plan manager or My Action List. Ticks never change Taskmandu; on action-list items, Discussed logs a follow-up and Fixed marks the item Done.',
   },
   brief: {
     purpose: 'Turn a brief, email or idea into well-formed Taskmandu tickets.',

@@ -35,6 +35,11 @@ class PmPageController extends Controller
         return Inertia::render('Pm/App', ['page' => 'minutes']);
     }
 
+    public function checkin(): Response
+    {
+        return Inertia::render('Pm/App', ['page' => 'checkin']);
+    }
+
     public function brief(): Response
     {
         return Inertia::render('Pm/App', ['page' => 'brief']);

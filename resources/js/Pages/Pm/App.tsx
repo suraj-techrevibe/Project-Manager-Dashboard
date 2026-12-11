@@ -15,6 +15,7 @@ import TodaySummary from '@/Components/Pm/TodaySummary';
 import PlanManagerPanel from '@/Components/Pm/PlanManagerPanel';
 import GitPanel from '@/Components/Pm/GitPanel';
 import MeetingMinutesPanel from '@/Components/Pm/StructuredMeetingMinutesPanel';
+import CheckinPage from '@/Components/Pm/Checkin/CheckinPage';
 import ProjectsPanel from '@/Components/Pm/ProjectsPanel';
 import ReportsPanel from '@/Components/Pm/ReportsPanel';
 import ScopeCheck from '@/Components/Pm/ScopeCheck';
@@ -31,7 +32,7 @@ import { PM_PAGES, usePmPage, visitPm, type PmPage } from '@/lib/pmNav';
 import type { PmFlag, TaskFocus, TodayData, Project } from '@/types/pm';
 
 /** Tabs whose data is loaded on mount; they are re-mounted every time you come back so they never show stale data. Their place (open project / meeting) lives in the URL, so nothing is lost. */
-const REFETCH_ON_OPEN: PmPage[] = ['operations', 'projects', 'minutes', 'reports', 'qa-reports', 'dictionary'];
+const REFETCH_ON_OPEN: PmPage[] = ['operations', 'projects', 'minutes', 'checkin', 'reports', 'qa-reports', 'dictionary'];
 
 /** A tab's panel, mounted the first time you open it and then only hidden — so coming back is instant. */
 function Pane({ show, children }: { show: boolean; children: ReactNode }) {
@@ -396,6 +397,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
           {today?.meeting_followup && <details className="mb-4 rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold tracking-tight text-slate-900">Meeting follow-ups</summary><div className="border-t border-slate-100 p-3"><MeetingFollowUpCard data={today.meeting_followup} /></div></details>}
           <MeetingMinutesPanel key={gen.minutes ?? 0} />
         </Pane>}
+        {mounted('checkin') && <Pane show={page === 'checkin'}><CheckinPage key={gen.checkin ?? 0} /></Pane>}
         {mounted('brief') && <Pane show={page === 'brief'}><BriefDrafter /></Pane>}
         {mounted('plan-manager') && <Pane show={page === 'plan-manager'}><PlanManagerPanel /></Pane>}
         {mounted('reports') && <Pane show={page === 'reports'}><ReportsPanel key={gen.reports ?? 0} /></Pane>}

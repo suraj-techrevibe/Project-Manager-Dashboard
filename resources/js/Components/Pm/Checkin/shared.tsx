@@ -1,0 +1,44 @@
+import type { ReactNode } from 'react';
+import { Pill, type Tone } from '../ui/kit';
+import type { CheckinItem, CheckinSource, CheckinSummary, CheckinTick } from '@/types/pmCheckin';
+
+export const SOURCE_LABEL: Record<CheckinSource, string> = {
+  task: 'Task', subtask: 'Sub-task', action: 'Action list', meeting: 'Meeting', investigation: 'Investigation',
+  qa_review: 'QA', qa_issue: 'QA finding', request: 'Request',
+};
+
+export const LEVEL_TONE: Record<string, Tone> = { High: 'danger', Medium: 'warn', Low: 'ok' };
+
+export const LevelBadge = ({ level, weight }: { level: string; weight?: number }) => (
+  <Pill tone={LEVEL_TONE[level] ?? 'neutral'} title={weight !== undefined ? `Risk score ${weight}` : undefined}>{level}</Pill>
+);
+
+const REASON_TONE = (w: number): Tone => (w >= 3 ? 'danger' : w >= 2 ? 'warn' : 'neutral');
+
+export const ReasonTags = ({ item }: { item: CheckinItem }) => (
+  <>{item.reasons.map((r) => <Pill key={r.code} tone={REASON_TONE(r.weight)}>{r.label}</Pill>)}</>
+);
+
+export const SummaryLine = ({ summary }: { summary: CheckinSummary[] }) =>
+  summary.length ? <span>{summary.map((s) => `${s.count > 1 ? `${s.count} ` : ''}${s.label}`).join(' · ')}</span> : <span className="text-slate-500">Nothing risky</span>;
+
+export function ago(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+export function dueText(due: string | null): string | null {
+  if (!due) return null;
+  return new Date(due + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+export type TickFn = (item: CheckinItem, patch: { discussed?: boolean; fixed?: boolean; note?: string | null }) => void;
+export type TickMap = Record<string, CheckinTick | undefined>;
+export type JumpFn = (view: 'team' | 'project', name: string) => void;
+
+/** Clickable chip that jumps to the other view for this person / project. */
+export function JumpChip({ children, onClick, tone = 'neutral' }: { children: ReactNode; onClick: () => void; tone?: Tone }) {
+  const cls = tone === 'danger' ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+  return <button type="button" onClick={onClick} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${cls}`}>{children}</button>;
+}
