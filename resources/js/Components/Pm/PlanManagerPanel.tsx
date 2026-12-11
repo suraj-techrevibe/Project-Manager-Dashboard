@@ -7,6 +7,7 @@ import BacklogView from './PlanManager/BacklogView';
 import GuideView from './PlanManager/GuideView';
 import PasteView from './PlanManager/PasteView';
 import CalendarView from './PlanManager/CalendarView';
+import ViewBoundary from './PlanManager/ViewBoundary';
 import { GuideButton } from './PageGuide';
 import { PLAN_MANAGER_TAB_GUIDES } from './pageGuides';
 import ProfitView from './PlanManager/ProfitView';
@@ -58,6 +59,7 @@ export default function PlanManagerPanel() {
       <div className="mt-3 flex flex-wrap items-center gap-2" role="tablist">{TABS.map((t) => { const on = t.key === tabOf; return <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go({ v: t.to })} className={`rounded-lg px-4 py-2 text-sm font-semibold ${on ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t.label}{t.key === 'inbox' && inboxCount > 0 && <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${on ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>{inboxCount}</span>}</button>; })}<GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div>
       {activeTab?.sub && <div className="mt-2 flex flex-wrap gap-1.5" role="tablist" aria-label={`${activeTab.label} sections`}>{activeTab.sub.map(([v, l]) => { const on = view.v === v || (v === 'projects' && ['pedit', 'proposal'].includes(view.v)); return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => go({ v })} className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>; })}</div>}
     </div>
+    <ViewBoundary key={`${view.v}-${view.id ?? ''}-${view.plan ?? ''}`} onBack={() => go({ v: 'projects' })}>
     {view.v === 'week' && <WeekView key={view.id ?? 'now'} {...props} id={view.id} />}
     {view.v === 'plans' && <PlansView {...props} />}
     {view.v === 'edit' && <PlanEdit {...props} id={view.id!} />}
@@ -72,5 +74,6 @@ export default function PlanManagerPanel() {
     {view.v === 'guide' && <GuideView {...props} />}
     {view.v === 'calendar' && <CalendarView {...props} />}
     {view.v === 'paste' && <PasteView key={`${view.id ?? 'any'}-${view.plan ?? ''}`} {...props} id={view.id} forPlan={view.plan} />}
+    </ViewBoundary>
   </div>;
 }
