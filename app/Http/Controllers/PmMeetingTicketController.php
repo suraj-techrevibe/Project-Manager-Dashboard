@@ -133,9 +133,19 @@ class PmMeetingTicketController extends Controller
         // A task we already hold the Taskmandu id for is found by that id, so renaming it updates it instead of looking like a new task.
         $byId=! empty($ticket['existing_task_id']) ? PmCard::query()->where('task_id',(string)$ticket['existing_task_id'])->first() : null;
         if($byId && $byId->project_id) $projectId=$byId->project_id;
+        // Without an id, a same-title task only counts as the same task when it belongs to the same person.
+        $sameOwner = function ($c) use ($assigneeId, $employees) {
+            if (! $assigneeId) {
+                return true;
+            }
+            $have = mb_strtolower(trim((string) $c->assignee));
+            $want = [mb_strtolower((string) $assigneeId), mb_strtolower(trim((string) ($employees[$assigneeId] ?? '')))];
+
+            return $have === '' || in_array($have, $want, true);
+        };
         $existing=$byId ?: ($projectId
-            ? PmCard::query()->where('project_id',$projectId)->where('title',$ticket['title'])->whereNotNull('task_id')->first()
-            : PmCard::query()->whereNull('project_id')->where('title',$ticket['title'])->whereNotNull('task_id')->first());
+            ? PmCard::query()->where('project_id',$projectId)->where('title',$ticket['title'])->whereNotNull('task_id')->get()->first($sameOwner)
+            : PmCard::query()->whereNull('project_id')->where('title',$ticket['title'])->whereNotNull('task_id')->get()->first($sameOwner));
 
         if ($existing && ! $updateExisting) {
             throw new RuntimeException('A matching Taskmandu task already exists in this project. No duplicate was created.');

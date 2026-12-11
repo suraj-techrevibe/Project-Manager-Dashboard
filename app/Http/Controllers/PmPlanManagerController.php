@@ -215,7 +215,8 @@ class PmPlanManagerController extends Controller
         }
         $norm = fn ($s) => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $s)));
         $byProject = PmCard::query()->whereIn('project_id', $projectIds)->whereNotNull('task_id')->get()->groupBy('project_id')
-            ->map(fn ($cards) => $cards->unique(fn (PmCard $c) => $norm($c->title))->keyBy(fn (PmCard $c) => $norm($c->title)));
+            ->map(fn ($cards) => $cards->groupBy(fn (PmCard $c) => $norm($c->title)));
+        $names = collect($doc['staff'] ?? [])->mapWithKeys(fn ($s) => [(string) ($s['id'] ?? '') => $norm($s['name'] ?? '')]);
         $projects = collect($doc['projects'])->keyBy('id');
         $out = [];
         foreach ($doc['tasks'] ?? [] as $t) {
@@ -223,7 +224,12 @@ class PmPlanManagerController extends Controller
                 continue;
             }
             $pid = $projects->get($t['pid'])['taskmandu_project_id'] ?? null;
-            $c = $pid ? ($byProject->get($pid)?->get($norm($t['title']))) : null;
+            // Same title is not enough: it must be the same person's task (a task with no owner matches only when it is the sole one).
+            $cands = $pid ? ($byProject->get($pid)?->get($norm($t['title'])) ?? collect()) : collect();
+            $who = $t['who'] ?? null; $want = $who ? [(string) $who, $names->get((string) $who, '')] : [];
+            $c = $cands->first(fn (PmCard $x) => $who
+                ? ($norm($x->assignee) === '' || in_array($norm($x->assignee), array_map($norm, $want), true))
+                : $cands->count() === 1);
             if ($c) {
                 $out[(string) $t['id']] = ['task_id' => (string) $c->task_id, 'status' => $this->shownStatus($c), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)];
             }

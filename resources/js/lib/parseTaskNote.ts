@@ -81,7 +81,7 @@ export function parseTaskNote(text: string, employees: Employee[], projects: Pro
       continue;
     }
     if (!cur) start();
-    if (field === 'subtasks' || /^[-•*]\s+|^\d+[.)]\s+/.test(t)) { cur!.subs.push(t.replace(/^[-•*]\s+|^\d+[.)]\s+/, '')); field = 'subtasks'; continue; }
+    if (field === 'subtasks' || (field !== 'description' && /^[-•*]\s+|^\d+[.)]\s+/.test(t))) { cur!.subs.push(t.replace(/^[-•*]\s+|^\d+[.)]\s+/, '')); field = 'subtasks'; continue; }
     if (field === 'description' || !cur!.title) { if (!cur!.title && field !== 'description') cur!.title = t; else cur!.desc.push(t); continue; }
     cur!.desc.push(t);
   }
