@@ -51,7 +51,7 @@ final class CheckinBuilder
                 'since' => $r['since'] ?? null,
                 'reasons' => $reasons,
                 'weight' => $weight,
-                'status' => $weight >= CheckinRules::RISKY_MIN ? 'risky' : ($r['hint'] ?? 'other'),
+                'status' => ($r['hint'] ?? 'other') === 'qa' && empty($r['facts']['qa_failed']) ? 'qa' : ($weight >= CheckinRules::RISKY_MIN ? 'risky' : ($r['hint'] ?? 'other')),
                 'nudged_at' => $r['nudged_at'] ?? null,
                 'followed_up_at' => $r['followed_up_at'] ?? null,
                 'url' => $r['url'] ?? null,
@@ -158,6 +158,7 @@ final class CheckinBuilder
         return [
             'risky' => $by('risky'),
             'in_progress' => $by('in_progress'),
+            'qa' => $by('qa'),
             'waiting' => $by('waiting'),
             'other_count' => count($other),
             'other' => array_slice($other, 0, self::OTHER_CAP),

@@ -14,7 +14,7 @@ export type CheckinItem = {
   since: string | null;
   reasons: CheckinReason[];
   weight: number;
-  status: 'risky' | 'in_progress' | 'waiting' | 'other';
+  status: 'risky' | 'in_progress' | 'qa' | 'waiting' | 'other';
   nudged_at: string | null;
   followed_up_at: string | null;
   url: string | null;
@@ -25,7 +25,7 @@ export type CheckinItem = {
 
 export type CheckinInvolved = { name: string; total: number; risky: number };
 
-type Groups = { risky: CheckinItem[]; in_progress: CheckinItem[]; waiting: CheckinItem[]; other: CheckinItem[]; other_count: number };
+type Groups = { risky: CheckinItem[]; qa: CheckinItem[]; in_progress: CheckinItem[]; waiting: CheckinItem[]; other: CheckinItem[]; other_count: number };
 
 export type CheckinPerson = Groups & {
   name: string;

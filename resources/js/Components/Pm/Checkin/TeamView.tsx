@@ -28,10 +28,11 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
       <Changes view="team" card={person} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${person.name}`} items={person.risky} ticks={ticks} who="person" all={allItems(person)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={person.risky} />
+      <RiskList {...common} title="In review / QA" hint="Waiting for review. Also in the QA Center; kept out of the risky list." items={person.qa} />
       <RiskList {...common} title="Working on now" items={person.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={person.waiting} />
       <RiskList {...common} title="Other open items" items={person.other} total={person.other_count} collapsed />
-      {person.risky.length + person.in_progress.length + person.waiting.length + person.other_count === 0 && <p className="text-sm text-slate-500">No open items for {person.name}.</p>}
+      {person.risky.length + person.qa.length + person.in_progress.length + person.waiting.length + person.other_count === 0 && <p className="text-sm text-slate-500">No open items for {person.name}.</p>}
     </div>
   );
 }

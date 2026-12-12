@@ -109,4 +109,14 @@ class CheckinBuilderTest extends TestCase
         $this->assertSame(6, $r['projects'][0]['snapshot']['done']);
         $this->assertSame(10, $r['projects'][0]['snapshot']['total']);
     }
+
+    public function test_qa_hint_items_get_their_own_group_unless_they_failed_qa(): void
+    {
+        $r = $this->build([
+            $this->item('1', ['hint' => 'qa']),
+            $this->item('2', ['hint' => 'qa', 'facts' => ['qa_failed' => true]]),
+        ]);
+        $this->assertSame(['1'], array_column($r['team'][0]['qa'], 'source_id'));
+        $this->assertSame(['2'], array_column($r['team'][0]['risky'], 'source_id'));
+    }
 }

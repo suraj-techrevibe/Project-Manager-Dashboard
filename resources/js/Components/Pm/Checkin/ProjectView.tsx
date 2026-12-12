@@ -27,10 +27,11 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
       <Changes view="project" card={project} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" all={allItems(project)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
+      <RiskList {...common} title="In review / QA" hint="Waiting for review. Also in the QA Center; kept out of the risky list." items={project.qa} />
       <RiskList {...common} title="Working on now" items={project.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={project.waiting} />
       <RiskList {...common} title="Other open items" items={project.other} total={project.other_count} collapsed />
-      {project.risky.length + project.in_progress.length + project.waiting.length + project.other_count === 0 && <p className="text-sm text-slate-500">No open items for {project.name}.</p>}
+      {project.risky.length + project.qa.length + project.in_progress.length + project.waiting.length + project.other_count === 0 && <p className="text-sm text-slate-500">No open items for {project.name}.</p>}
     </div>
   );
 }

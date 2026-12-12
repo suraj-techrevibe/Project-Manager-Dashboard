@@ -101,20 +101,20 @@ class CheckinService
         $nudges = $this->flags->nudgesByCard();
         $flagged = $flags->filter(fn ($f) => $f->pluck('type')->contains('subtasks_incomplete'))->keys();
 
-        // Tasks waiting for review live in the QA Center, so they are not repeated here.
         $cards = PmCard::query()
-            ->where(fn ($q) => $q->where(fn ($o) => $o->whereNotIn('status', ['Completed', 'Cancelled', 'In Review'])->orWhereNull('status'))
+            ->where(fn ($q) => $q->where(fn ($o) => $o->whereNotIn('status', ['Completed', 'Cancelled'])->orWhereNull('status'))
+                ->orWhere('review_status', 'PENDING')
                 ->orWhereIn('id', $flagged))
-            ->where(fn ($q) => $q->whereNull('review_status')->orWhere('review_status', '!=', 'PENDING'))
-            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'In Review'))
             ->get();
 
         return $cards->map(function (PmCard $c) use ($flags, $nudges, $today) {
             $types = ($flags->get($c->id) ?? collect())->pluck('type')->all();
             $snoozed = $c->snoozed_until && $c->snoozed_until->gte($today);
             $open = ! in_array($c->status, ['Completed', 'Cancelled'], true) || strtoupper((string) $c->review_status) === 'PENDING';
+            // Waiting for review = the QA section, never the risky list: no risk reasons, just its own group.
+            $inReview = $c->status === 'In Review' || ($c->status === 'Completed' && strtoupper((string) $c->review_status) === 'PENDING');
             $f = [];
-            if (! $snoozed) {
+            if (! $snoozed && ! $inReview) {
                 $f['overdue_days'] = in_array('overdue', $types, true) && $c->due_at ? $this->days($c->due_at, $today) : null;
                 $f['blocked'] = in_array('blocked', $types, true);
                 $f['stuck_days'] = in_array('stuck', $types, true) ? $this->days($c->last_activity_at, now()) : null;
@@ -129,9 +129,9 @@ class CheckinService
                 'people' => $c->assignee ? [$c->assignee] : [], 'project' => $c->project_name,
                 'due' => $c->due_at?->toDateString(), 'since' => ($c->due_at ?? $c->last_activity_at)?->toDateString(),
                 'facts' => $f,
-                'hint' => $c->status === 'In Progress' ? 'in_progress' : 'other',
+                'hint' => $inReview ? 'qa' : ($c->status === 'In Progress' ? 'in_progress' : 'other'),
                 'nudged_at' => $nudges[$c->id] ?? null, 'url' => $c->url,
-                'detail' => $c->status,
+                'detail' => $inReview ? 'In Review' : $c->status,
                 'task_ref' => $c->project_id && $c->task_id ? ['project_id' => (string) $c->project_id, 'task_id' => (string) $c->task_id] : null,
             ];
         })->all();
@@ -215,15 +215,14 @@ class CheckinService
         $out = [];
         $row = function (string $src, $m, string $title, ?string $person, ?string $project) use (&$out) {
             $stage = $m->qa_stage ?: ($src === 'qa_issue' ? QaStage::fromIssueStatus($m->status) : QaStage::fromReviewStatus($m->qa_status ?: 'Awaiting QA'));
-            // Only failures are shown: queued and in-test items are already in the QA Center.
-            if ($stage !== QaStage::FAILED) {
+            if ($stage === QaStage::PASSED) {
                 return;
             }
             $out[] = [
                 'source' => $src, 'source_id' => $m->id, 'title' => 'QA: '.$title, 'people' => array_filter([$person]), 'project' => $project,
                 'due' => null, 'since' => ($m->triggered_at ?? $m->created_at)?->toDateString(),
                 'facts' => ['qa_failed' => $stage === QaStage::FAILED],
-                'hint' => $stage === QaStage::TESTING ? 'in_progress' : 'other', 'detail' => $stage,
+                'hint' => 'qa', 'detail' => $stage,
             ];
         };
         foreach (PmQaTaskReview::query()->get() as $r) {

@@ -5,7 +5,7 @@ import { ago, type TickMap } from './shared';
 import type { CheckinItem, CheckinPerson, CheckinProject, CheckinSeen } from '@/types/pmCheckin';
 
 type Card = CheckinPerson | CheckinProject;
-export const liveItems = (c: Card): CheckinItem[] => [...c.risky, ...c.in_progress, ...c.waiting];
+export const liveItems = (c: Card): CheckinItem[] => [...c.risky, ...c.qa, ...c.in_progress, ...c.waiting];
 export const allItems = (c: Card): CheckinItem[] => [...liveItems(c), ...c.other];
 
 const snapshotOf = (c: Card): CheckinSeen['items'] => Object.fromEntries(liveItems(c).map((i) => [i.key, { r: i.reasons.map((r) => r.code), s: i.detail ?? '' }]));

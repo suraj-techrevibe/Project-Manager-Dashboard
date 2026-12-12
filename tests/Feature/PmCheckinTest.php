@@ -191,16 +191,17 @@ class PmCheckinTest extends TestCase
         $this->assertSame('agreed', $t->note);
     }
 
-    public function test_tasks_waiting_for_review_are_left_to_the_qa_center(): void
+    public function test_tasks_waiting_for_review_get_their_own_qa_group_not_the_risky_list(): void
     {
         $u = User::factory()->create();
-        $this->card(['title' => 'In review task', 'status' => 'In Review']);
+        $this->card(['title' => 'In review task', 'status' => 'In Review']); // overdue too, but still not risky
         $this->card(['title' => 'Done pending review', 'status' => 'Completed', 'review_status' => 'PENDING']);
         $this->card(['title' => 'Still working', 'status' => 'In Progress']);
 
         $r = $this->actingAs($u)->getJson('/pm/api/checkin')->assertOk();
-        $titles = collect(array_merge($r->json('team.0.risky'), $r->json('team.0.in_progress'), $r->json('team.0.other')))->pluck('title')->all();
-        $this->assertSame(['Still working'], $titles);
+        $this->assertEqualsCanonicalizing(['In review task', 'Done pending review'], array_column($r->json('team.0.qa'), 'title'));
+        $this->assertSame('In Review', $r->json('team.0.qa.0.detail'));
+        $this->assertNotContains('In review task', array_column($r->json('team.0.risky'), 'title'));
     }
 
     public function test_page_route_renders(): void
