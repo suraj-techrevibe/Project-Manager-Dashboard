@@ -124,7 +124,9 @@ class CheckinService
                 'due' => $c->due_at?->toDateString(), 'since' => ($c->due_at ?? $c->last_activity_at)?->toDateString(),
                 'facts' => $f,
                 'hint' => in_array($c->status, ['In Progress', 'In Review'], true) || strtoupper((string) $c->review_status) === 'PENDING' ? 'in_progress' : 'other',
-                'nudged_at' => $nudges[$c->id] ?? null, 'url' => $c->url, 'detail' => $c->status,
+                'nudged_at' => $nudges[$c->id] ?? null, 'url' => $c->url,
+                // Done in Taskmandu but waiting for review shows as In Review, not Completed.
+                'detail' => strtoupper((string) $c->review_status) === 'PENDING' && $c->status === 'Completed' ? 'In Review' : $c->status,
                 'task_ref' => $c->project_id && $c->task_id ? ['project_id' => (string) $c->project_id, 'task_id' => (string) $c->task_id] : null,
             ];
         })->all();
