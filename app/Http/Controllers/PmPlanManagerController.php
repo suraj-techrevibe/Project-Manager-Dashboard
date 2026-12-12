@@ -255,8 +255,10 @@ class PmPlanManagerController extends Controller
             return [];
         }
 
+        $subs = \App\Models\PmSubtask::query()->whereIn('task_id', $ids)->orderBy('id')->get()->groupBy('task_id');
+
         return PmCard::query()->whereIn('task_id', $ids)->get()->mapWithKeys(fn (PmCard $c) => [
-            (string) $c->task_id => ['status' => $this->shownStatus($c), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)],
+            (string) $c->task_id => ['title' => (string) $c->title, 'desc' => (string) ($c->description ?? ''), 'pri' => $c->priority, 'subs' => ($subs[(string) $c->task_id] ?? collect())->map(fn ($u) => ['title' => (string) $u->title, 'done' => $u->status === 'Completed'])->values()->all(), 'status' => $this->shownStatus($c), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0)],
         ])->all();
     }
 

@@ -13,7 +13,7 @@ export type Shown = 'backlog' | 'planned' | TaskState;
 export type Sub = { id: number; phase: string; title: string; hrs: number; act: number | '' };
 export type Task = {
   id: number; pid: number; title: string; desc: string; who: string; due: string; pri: string; st: TaskState; doneOn: string;
-  subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null;
+  subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null; tm_seen?: string;
 };
 export type Project = {
   id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number; monthly_budget?: number;
@@ -33,7 +33,7 @@ export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
-export type Live = { status: string; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
+export type Live = { title?: string; desc?: string; pri?: string | null; subs?: { title: string; done: boolean }[]; status: string; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
 export type ExtCard = { task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; priority: string | null; url: string | null };
@@ -207,3 +207,31 @@ export const weekEnd = (start: string) => shiftDay(start, 5);
 export const localToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 /** Start of the first week that begins after the given date (a Sunday). */
 export const nextWeekStartAfter = (s: string) => shiftDay(weekStart(s), 7);
+
+/** Taskmandu is the source of truth: for every task already linked to it, take title, description, due date, priority, owner and subtasks from Taskmandu whenever they changed there since the last look (and once, the first time). Returns true when anything changed. */
+export function adoptLive(doc: Doc, live: Record<string, Live>, people: Staff[]): boolean {
+  let changed = false;
+  doc.tasks.forEach((t) => {
+    const l = t.tmid ? live[t.tmid] : undefined;
+    if (!l || l.title === undefined) return;
+    const seen = JSON.stringify([l.title, l.desc ?? '', l.due, l.pri ?? '', l.assignee ?? '', (l.subs ?? []).map((u) => u.title)]);
+    if (t.tm_seen === seen) return;
+    t.tm_seen = seen; changed = true;
+    if (l.title.trim()) t.title = l.title;
+    t.desc = l.desc ?? '';
+    if (l.due) t.due = l.due;
+    if (l.pri && (PRIORITIES as readonly string[]).includes(l.pri)) t.pri = l.pri;
+    const names = (l.assignee ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+    const who = people.find((p) => names.some((n) => sameName(p.name, n)));
+    if (who) t.who = who.id;
+    if (l.subs?.length) {
+      const old = t.subs;
+      t.subs = l.subs.map((u, i) => {
+        const m = u.title.match(/^([^:]{1,20}):\s*(.*)$/); const phase = m && (PHASES as readonly string[]).includes(m[1].trim()) ? m[1].trim() : 'Build'; const title = m && (PHASES as readonly string[]).includes(m[1].trim()) ? m[2] : u.title;
+        const prev = old.find((o) => o.phase === phase && (o.title === title || (!o.title && title === phase))) ?? old[i];
+        return { id: prev?.id ?? doc.nid++, phase, title: title === phase ? '' : title, hrs: prev?.hrs ?? 0, act: prev?.act ?? '' } as Sub;
+      });
+    }
+  });
+  return changed;
+}
