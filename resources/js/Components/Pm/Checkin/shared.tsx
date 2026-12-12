@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode } from 'react';
 import { Pill, type Tone } from '../ui/kit';
 import type { CheckinItem, CheckinSource, CheckinSummary, CheckinTick } from '@/types/pmCheckin';
 
@@ -60,4 +60,22 @@ export function StatusBadge({ item }: { item: CheckinItem }) {
   if (!item.detail || item.source === 'meeting') return null;
   const tone = STATUS_TONE.find(([re]) => re.test(item.detail!))?.[1] ?? 'neutral';
   return <Pill tone={tone} title="Current status">{item.detail}</Pill>;
+}
+
+/** Source filter groups: pick any combination. Nothing picked = everything. */
+export const SOURCE_GROUPS: { key: string; label: string; sources: CheckinSource[] }[] = [
+  { key: 'task', label: 'Tasks', sources: ['task', 'subtask'] },
+  { key: 'action', label: 'Action items', sources: ['action'] },
+  { key: 'qa', label: 'QA', sources: ['qa_review', 'qa_issue'] },
+  { key: 'meeting', label: 'Meetings', sources: ['meeting'] },
+  { key: 'investigation', label: 'Investigations', sources: ['investigation'] },
+  { key: 'request', label: 'Requests', sources: ['request'] },
+];
+export type CheckinFilter = { groups: Set<string>; q: string };
+export const FilterContext = createContext<CheckinFilter>({ groups: new Set(), q: '' });
+export const filtering = (f: CheckinFilter) => f.groups.size > 0 || f.q.trim() !== '';
+export function passesFilter(item: CheckinItem, f: CheckinFilter): boolean {
+  if (f.groups.size && !SOURCE_GROUPS.some((g) => f.groups.has(g.key) && g.sources.includes(item.source))) return false;
+  const q = f.q.trim().toLowerCase();
+  return !q || `${item.title} ${item.project ?? ''} ${item.people.join(' ')} ${item.detail ?? ''}`.toLowerCase().includes(q);
 }

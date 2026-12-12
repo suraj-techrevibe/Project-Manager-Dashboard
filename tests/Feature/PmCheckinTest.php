@@ -215,6 +215,17 @@ class PmCheckinTest extends TestCase
         $this->assertSame(['Task creation Form'], $titles);
     }
 
+    public function test_awaiting_review_status_and_title_matched_qa_review_do_not_repeat(): void
+    {
+        $u = User::factory()->create();
+        $this->card(['title' => 'Move duplicated code', 'status' => 'Awaiting Review']);
+        \App\Models\PmQaTaskReview::create(['task_id' => 'other-id', 'task_title' => 'Move duplicated code', 'project_name' => 'Salon Site', 'assignee' => 'Sooraj Yadav', 'qa_stage' => 'Queue']);
+
+        $r = $this->actingAs($u)->getJson('/pm/api/checkin')->assertOk();
+        $this->assertSame([], $r->json('team.0.risky'));
+        $this->assertSame(['Move duplicated code'], array_column($r->json('team.0.qa'), 'title'));
+    }
+
     public function test_page_route_renders(): void
     {
         $u = User::factory()->create();

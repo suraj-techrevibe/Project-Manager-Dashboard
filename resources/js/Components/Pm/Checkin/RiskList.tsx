@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { useContext, useState } from 'react';
+import { FilterContext, filtering, passesFilter, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
 function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; mark?: string }) {
@@ -52,15 +52,17 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
 export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, marks, hideDiscussed, hideCompleted = false, hideReview = false, collapsed = false, total }: {
   title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; hideReview?: boolean; collapsed?: boolean; total?: number;
 }) {
-  const shown = items.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)) && !(hideReview && isInReview(i)));
-  const count = total ?? items.length;
+  const f = useContext(FilterContext);
+  const base = items.filter((i) => passesFilter(i, f));
+  const shown = base.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)) && !(hideReview && isInReview(i)));
+  const count = filtering(f) ? base.length : (total ?? items.length);
   if (count === 0) return null;
 
   const list = (
     <ul className="mt-2 space-y-2">
       {shown.map((i) => <Row key={i.key} item={i} tick={ticks[i.key]} onTick={onTick} onJump={onJump} onOpen={onOpen} show={show} mark={marks?.[i.key]} />)}
       {shown.length === 0 && <li className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">Everything here is hidden by your filters.</li>}
-      {total !== undefined && total > items.length && <li className="text-center text-xs text-slate-500">Showing the first {items.length} of {total}.</li>}
+      {!filtering(f) && total !== undefined && total > items.length && <li className="text-center text-xs text-slate-500">Showing the first {items.length} of {total}.</li>}
     </ul>
   );
 

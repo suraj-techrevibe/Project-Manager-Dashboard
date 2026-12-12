@@ -12,6 +12,7 @@ use App\Models\PmIntake;
 use App\Models\PmQaIssue;
 use App\Models\PmQaTaskReview;
 use App\Services\Pm\Checkin\CheckinBuilder;
+use App\Services\Pm\Checkin\CheckinMatcher;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -114,7 +115,7 @@ class CheckinService
             $snoozed = $c->snoozed_until && $c->snoozed_until->gte($today);
             $open = ! in_array($c->status, ['Completed', 'Cancelled'], true) || strtoupper((string) $c->review_status) === 'PENDING';
             // Waiting for review = the QA section, never the risky list: no risk reasons, just its own group.
-            $inReview = $c->status === 'In Review' || ($c->status === 'Completed' && strtoupper((string) $c->review_status) === 'PENDING');
+            $inReview = stripos((string) $c->status, 'review') !== false || ($c->status === 'Completed' && strtoupper((string) $c->review_status) === 'PENDING');
             $f = [];
             if (! $snoozed && ! $inReview) {
                 $f['overdue_days'] = in_array('overdue', $types, true) && $c->due_at ? $this->days($c->due_at, $today) : null;
@@ -221,12 +222,18 @@ class CheckinService
     private function mergeQa(array $tasks, array $qa): array
     {
         $byTask = [];
+        $byTitle = [];
         foreach ($tasks as $i => $t) {
             $byTask[(string) $t['source_id']] = $i;
+            $byTitle[CheckinMatcher::norm($t['title']).'|'.CheckinMatcher::norm((string) $t['project'])] = $i;
         }
         $rest = [];
         foreach ($qa as $q) {
             $i = $q['qa_task_id'] !== null && $q['qa_task_id'] !== '' ? ($byTask[$q['qa_task_id']] ?? null) : null;
+            // No task id match (older reviews): the same title in the same project is the same work.
+            if ($i === null && $q['source'] === 'qa_review') {
+                $i = $byTitle[CheckinMatcher::norm(preg_replace('/^QA:\s*/i', '', $q['title'])).'|'.CheckinMatcher::norm((string) $q['project'])] ?? null;
+            }
             if ($i === null) {
                 $rest[] = $q;
 

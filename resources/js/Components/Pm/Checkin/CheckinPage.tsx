@@ -6,7 +6,7 @@ import ProjectView from './ProjectView';
 import RiskList from './RiskList';
 import TeamView from './TeamView';
 import TaskModal from './TaskModal';
-import { LEVEL_TONE, type JumpFn, type TickFn } from './shared';
+import { FilterContext, LEVEL_TONE, SOURCE_GROUPS, type JumpFn, type TickFn } from './shared';
 import type { CheckinData, CheckinSeen, CheckinTick } from '@/types/pmCheckin';
 
 const DOT: Record<string, string> = { danger: 'bg-red-500', warn: 'bg-amber-400', ok: 'bg-emerald-500', neutral: 'bg-slate-300' };
@@ -21,6 +21,8 @@ export default function CheckinPage() {
   const [hideDiscussed, setHide] = useState(false);
   const [hideCompleted, setHideDone] = useState(false);
   const [hideReview, setHideReview] = useState(false);
+  const [groups, setGroups] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState('');
   const [showUnlinked, setShowUnlinked] = useState(false);
   const [open, setOpen] = useState<{ project_id: string; task_id: string } | null>(null);
   const [seen, setSeen] = useState<Record<string, CheckinSeen>>({});
@@ -101,11 +103,21 @@ export default function CheckinPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Show</span>
+        {SOURCE_GROUPS.map((g) => (
+          <button key={g.key} type="button" aria-pressed={groups.has(g.key)} className={btnChip(groups.has(g.key))}
+            onClick={() => setGroups((s) => { const n = new Set(s); n.has(g.key) ? n.delete(g.key) : n.add(g.key); return n; })}>{g.label}</button>
+        ))}
+        {groups.size > 0 && <button type="button" className="text-xs text-slate-500 underline" onClick={() => setGroups(new Set())}>All</button>}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, project, person" className="ml-auto w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:w-64" aria-label="Search items" />
+      </div>
+
       {err && <Notice tone="danger">{err}</Notice>}
       {!data && !err && <p className="text-sm text-slate-500">Loading…</p>}
 
       {data && (
-        <>
+        <FilterContext.Provider value={{ groups, q }}>
           {list.length === 0 ? (
             <EmptyState title="Nothing to show yet">Sync Taskmandu from Today, then refresh. Items appear here once they can be linked to a person or a project.</EmptyState>
           ) : (
@@ -139,7 +151,7 @@ export default function CheckinPage() {
               )}
             </div>
           )}
-        </>
+        </FilterContext.Provider>
       )}
       {open && <TaskModal projectId={open.project_id} taskId={open.task_id} onClose={(changed) => { setOpen(null); if (changed) void load(); }} />}
     </div>
