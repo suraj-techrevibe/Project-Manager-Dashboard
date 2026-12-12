@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { JumpChip, ReasonTags, StatusBadge, isFinished, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
 function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; mark?: string }) {
@@ -49,10 +49,10 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
   );
 }
 
-export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, marks, hideDiscussed, hideCompleted = false, collapsed = false, total }: {
-  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; collapsed?: boolean; total?: number;
+export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, marks, hideDiscussed, hideCompleted = false, hideReview = false, collapsed = false, total }: {
+  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; hideReview?: boolean; collapsed?: boolean; total?: number;
 }) {
-  const shown = items.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)));
+  const shown = items.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)) && !(hideReview && isInReview(i)));
   const count = total ?? items.length;
   if (count === 0) return null;
 

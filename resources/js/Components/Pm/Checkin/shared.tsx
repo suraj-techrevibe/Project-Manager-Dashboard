@@ -15,8 +15,12 @@ export const LevelBadge = ({ level, weight }: { level: string; weight?: number }
 
 const REASON_TONE = (w: number): Tone => (w >= 3 ? 'danger' : w >= 2 ? 'warn' : 'neutral');
 
+/** True when the item's status says it is waiting for review. */
+export const isInReview = (item: CheckinItem) => !!item.detail && /review/i.test(item.detail);
+
+/** Reason tags. "Awaiting verification" is the same fact as the In Review status badge, so it is not shown twice. */
 export const ReasonTags = ({ item }: { item: CheckinItem }) => (
-  <>{item.reasons.map((r) => <Pill key={r.code} tone={REASON_TONE(r.weight)}>{r.label}</Pill>)}</>
+  <>{item.reasons.filter((r) => !(r.code === 'awaiting_verification' && isInReview(item))).map((r) => <Pill key={r.code} tone={REASON_TONE(r.weight)}>{r.label}</Pill>)}</>
 );
 
 export const SummaryLine = ({ summary }: { summary: CheckinSummary[] }) =>

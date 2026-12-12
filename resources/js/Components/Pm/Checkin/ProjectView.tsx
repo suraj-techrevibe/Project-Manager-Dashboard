@@ -5,9 +5,9 @@ import { ProjectSnapshot } from './Snapshot';
 import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinProject, CheckinSeen } from '@/types/pmCheckin';
 
-export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, seen, onSeen, onReset }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
+export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, seen, onSeen, onReset }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; hideReview: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
   const d = diffCard(project, seen);
-  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, marks: d.marks, show: 'person' as const };
+  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, marks: d.marks, show: 'person' as const };
   return (
     <div className="space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-4">
