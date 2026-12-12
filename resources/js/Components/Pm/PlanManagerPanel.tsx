@@ -6,6 +6,7 @@ import WeekView from './PlanManager/WeekView';
 import BacklogView from './PlanManager/BacklogView';
 import GuideView from './PlanManager/GuideView';
 import PasteView from './PlanManager/PasteView';
+import WeekPasteView from './PlanManager/WeekPasteView';
 import CalendarView from './PlanManager/CalendarView';
 import ViewBoundary from './PlanManager/ViewBoundary';
 import { GuideButton } from './PageGuide';
@@ -47,7 +48,7 @@ export default function PlanManagerPanel() {
   if (loading && !ctx) return <div className="rounded-xl border border-slate-200/80 bg-white p-6 text-sm text-slate-500">Loading Plan manager…</div>;
   if (!ctx) return <Warn tone="r">{loadError ?? 'Could not load the Plan manager.'} <button type="button" className="underline" onClick={() => void api.reload()}>Try again</button></Warn>;
   const props = { api, ctx, go };
-  const tabOf = view.v === 'paste' && view.plan ? 'week' : TABS.find((t) => t.group.includes(view.v))?.key;
+  const tabOf = (view.v === 'paste' || view.v === 'weekpaste') && view.plan ? 'week' : TABS.find((t) => t.group.includes(view.v))?.key;
   const activeTab = TABS.find((t) => t.key === tabOf);
   const tabGuide = PLAN_MANAGER_TAB_GUIDES[view.v === 'week' ? 'plans' : view.v] ?? (view.v === 'proposal' ? PLAN_MANAGER_TAB_GUIDES.projects : undefined);
   return <div className="flex flex-col gap-4">
@@ -73,6 +74,7 @@ export default function PlanManagerPanel() {
     {view.v === 'profit' && <ProfitView {...props} />}
     {view.v === 'guide' && <GuideView {...props} />}
     {view.v === 'calendar' && <CalendarView {...props} />}
+    {view.v === 'weekpaste' && view.plan !== undefined && <WeekPasteView key={view.plan} {...props} plan={view.plan} />}
     {view.v === 'paste' && <PasteView key={`${view.id ?? 'any'}-${view.plan ?? ''}`} {...props} id={view.id} forPlan={view.plan} />}
     </ViewBoundary>
   </div>;
