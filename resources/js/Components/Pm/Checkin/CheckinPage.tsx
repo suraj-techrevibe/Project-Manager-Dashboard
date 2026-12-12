@@ -19,6 +19,7 @@ export default function CheckinPage() {
   const [view, setView] = useState<'team' | 'project'>('team');
   const [pick, setPick] = useState<{ team?: string; project?: string }>({});
   const [hideDiscussed, setHide] = useState(false);
+  const [hideCompleted, setHideDone] = useState(false);
   const [showUnlinked, setShowUnlinked] = useState(false);
   const [open, setOpen] = useState<{ project_id: string; task_id: string } | null>(null);
   const [ticks, setTicks] = useState<Record<string, CheckinTick | undefined>>({});
@@ -82,7 +83,10 @@ export default function CheckinPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
-            <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={hideDiscussed} onChange={(e) => setHide(e.target.checked)} /> Hide items I have discussed
+            <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={hideDiscussed} onChange={(e) => setHide(e.target.checked)} /> Hide discussed
+          </label>
+          <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+            <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={hideCompleted} onChange={(e) => setHideDone(e.target.checked)} /> Hide completed
           </label>
           <button className={btnSecondary} onClick={() => void load()} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>
         </div>
@@ -108,8 +112,8 @@ export default function CheckinPage() {
             </div>
           )}
 
-          {view === 'team' && person && <TeamView person={person} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} />}
-          {view === 'project' && project && <ProjectView project={project} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} />}
+          {view === 'team' && person && <TeamView person={person} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} hideCompleted={hideCompleted} />}
+          {view === 'project' && project && <ProjectView project={project} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} hideCompleted={hideCompleted} />}
 
           {data.unlinked.count > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

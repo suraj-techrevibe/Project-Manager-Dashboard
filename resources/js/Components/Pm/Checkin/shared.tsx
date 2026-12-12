@@ -43,3 +43,17 @@ export function JumpChip({ children, onClick, tone = 'neutral' }: { children: Re
   const cls = tone === 'danger' ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
   return <button type="button" onClick={onClick} className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${cls}`}>{children}</button>;
 }
+
+const STATUS_TONE: [RegExp, Tone][] = [
+  [/complet|done|passed|reviewed/i, 'ok'], [/block|fail|return/i, 'danger'], [/review|await|testing/i, 'info'],
+  [/progress|working/i, 'brand'], [/wait/i, 'warn'],
+];
+/** True when the item's own status says it is finished. */
+export const isFinished = (item: CheckinItem) => !!item.detail && /^(completed|done|passed|reviewed|cancelled)/i.test(item.detail.trim());
+
+/** The item's current status (Completed, In Review, In Progress...) as a badge. */
+export function StatusBadge({ item }: { item: CheckinItem }) {
+  if (!item.detail || item.source === 'meeting') return null;
+  const tone = STATUS_TONE.find(([re]) => re.test(item.detail!))?.[1] ?? 'neutral';
+  return <Pill tone={tone} title="Current status">{item.detail}</Pill>;
+}

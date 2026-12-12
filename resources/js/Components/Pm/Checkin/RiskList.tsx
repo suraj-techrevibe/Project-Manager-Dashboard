@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { JumpChip, ReasonTags, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { JumpChip, ReasonTags, StatusBadge, isFinished, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
 function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project' }) {
@@ -14,6 +14,7 @@ function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{SOURCE_LABEL[item.source]}</span>
+            <StatusBadge item={item} />
             <ReasonTags item={item} />
           </div>
           <p className={`mt-1 text-sm font-medium text-slate-900 ${tick?.fixed_at ? 'line-through' : ''}`}>
@@ -23,7 +24,6 @@ function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; 
             {show === 'project' && item.project && <JumpChip onClick={() => onJump('project', item.project!)}>{item.project}</JumpChip>}
             {show === 'person' && item.people.map((p) => <JumpChip key={p} onClick={() => onJump('team', p)}>{p}</JumpChip>)}
             {item.due && <span>Due {dueText(item.due)}</span>}
-            {item.detail && <span>· {item.detail}</span>}
             {last && <span>· {last}</span>}
           </div>
         </div>
@@ -48,17 +48,17 @@ function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; 
   );
 }
 
-export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, hideDiscussed, collapsed = false, total }: {
-  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; hideDiscussed: boolean; collapsed?: boolean; total?: number;
+export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, hideDiscussed, hideCompleted = false, collapsed = false, total }: {
+  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; hideDiscussed: boolean; hideCompleted?: boolean; collapsed?: boolean; total?: number;
 }) {
-  const shown = hideDiscussed ? items.filter((i) => !ticks[i.key]?.discussed_at && !ticks[i.key]?.fixed_at) : items;
+  const shown = items.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)));
   const count = total ?? items.length;
   if (count === 0) return null;
 
   const list = (
     <ul className="mt-2 space-y-2">
       {shown.map((i) => <Row key={i.key} item={i} tick={ticks[i.key]} onTick={onTick} onJump={onJump} onOpen={onOpen} show={show} />)}
-      {shown.length === 0 && <li className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">Everything here is discussed or fixed.</li>}
+      {shown.length === 0 && <li className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">Everything here is hidden by your filters.</li>}
       {total !== undefined && total > items.length && <li className="text-center text-xs text-slate-500">Showing the first {items.length} of {total}.</li>}
     </ul>
   );
