@@ -1,4 +1,4 @@
-import { approvePlan, closePlan, editPlan } from './planOps';
+import { approvePlan, closePlan, editPlan, reopenPlan, type CarryItem } from './planOps';
 import ImportExisting from './ImportExisting';
 import TaskEditor, { AddTask, useSend } from './TaskEditor';
 import { useState } from 'react';
@@ -13,29 +13,35 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 export function nextWeek(): { start: string; end: string } { const start = nextWeekStartAfter(localToday()); return { start, end: weekEnd(start) }; }
 
 
-type CarryItem = { task_id: number; remaining_hours: number; allocated_hours: number };
+type Row = { selected: boolean; remaining: string; allocation: string };
 export function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props['ctx']; plan: Plan; onCancel: () => void; onConfirm: (items: CarryItem[]) => void }) {
-  const candidates = plan.tids.map((id) => ctx.doc.tasks.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t && state(ctx, t) === 'progress');
-  const [values, setValues] = useState<Record<string, { selected: boolean; remaining: string; allocation: string }>>({});
+  const tasks = plan.tids.map((id) => ctx.doc.tasks.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
+  const done = tasks.filter((t) => state(ctx, t) === 'done'), dropped = tasks.filter((t) => ['cancelled', 'archived'].includes(state(ctx, t)) && !done.includes(t));
+  const open = tasks.filter((t) => !done.includes(t) && !dropped.includes(t));
+  const isReview = (t: (typeof tasks)[number]) => stage(ctx, t) === 'review';
+  const init = (t: (typeof tasks)[number]): Row => { const prev = plan.allocations?.[String(t.id)] ?? hours(t); const actual = plan.actuals?.[String(t.id)] ?? 0; const rem = t.remaining_hours ?? Math.max(prev - actual, hours(t) - actual, 0.5); return isReview(t) ? { selected: true, remaining: '0', allocation: '0' } : { selected: true, remaining: String(Math.max(rem, 0.5)), allocation: String(Math.min(prev, Math.max(rem, 0.5))) }; };
+  const [values, setValues] = useState<Record<string, Row>>(() => Object.fromEntries(open.map((t) => [String(t.id), init(t)])));
   const [error, setError] = useState('');
-  const set = (id: number, patch: Partial<{ selected: boolean; remaining: string; allocation: string }>) => setValues((old) => { const task = candidates.find((t) => t.id === id); const current = old[String(id)] ?? { selected: false, remaining: task?.remaining_hours ? String(task.remaining_hours) : '', allocation: '' }; return { ...old, [String(id)]: { ...current, ...patch } }; });
+  const set = (id: number, patch: Partial<Row>) => setValues((old) => ({ ...old, [String(id)]: { ...old[String(id)], ...patch } }));
+  const chosen = open.filter((t) => values[String(t.id)]?.selected);
   const confirm = () => {
-    const chosen = candidates.filter((t) => values[String(t.id)]?.selected);
-    const invalid = chosen.find((t) => { const v = values[String(t.id)]; const remaining = Number(v.remaining), allocation = Number(v.allocation); return !v.remaining || !v.allocation || !Number.isFinite(remaining) || !Number.isFinite(allocation) || remaining <= 0 || allocation <= 0 || allocation > remaining; });
-    if (invalid) { setError(`Enter valid remaining effort and next-week hours for "${invalid.title}". Weekly allocation must be positive and no greater than remaining effort.`); return; }
-    onConfirm(chosen.map((t) => ({ task_id: t.id, remaining_hours: Number(values[String(t.id)].remaining), allocated_hours: Number(values[String(t.id)].allocation) })));
+    const bad = chosen.find((t) => { if (isReview(t)) return false; const v = values[String(t.id)]; const r = Number(v.remaining), a = Number(v.allocation); return !Number.isFinite(r) || !Number.isFinite(a) || r <= 0 || a <= 0 || a > r; });
+    if (bad) { setError(`Check the hours for "${bad.title}": next-week hours must be above 0 and not more than the remaining effort.`); return; }
+    onConfirm(chosen.map((t) => { const v = values[String(t.id)]; return isReview(t) ? { task_id: t.id, remaining_hours: 0, allocated_hours: 0, review: true } : { task_id: t.id, remaining_hours: Number(v.remaining), allocated_hours: Number(v.allocation) }; }));
   };
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label="Review weekly carry-over">
+  const who = (t: (typeof tasks)[number]) => ctx.people.find((s) => s.id === t.who)?.name ?? 'Unassigned';
+  const pill = (t: (typeof tasks)[number]) => { const k = STAGES.find((s) => s.key === stage(ctx, t)); return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k?.cls ?? ''}`}>{k?.label ?? state(ctx, t)}</span>; };
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label="Close week">
     <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
-      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-900">Close {plan.name} · Review carry-over</h2><p className={muted}>Only In Progress, In Review and Blocked tasks are candidates. Completed/Cancelled tasks are excluded. Backlog tasks stay in backlog unless added deliberately to a new plan.</p></div><button type="button" className={btnSecondary} onClick={onCancel}>Cancel</button></div>
-      {candidates.length ? <div className="mt-4 space-y-3">{candidates.map((t) => { const v = values[String(t.id)] ?? { selected: false, remaining: t.remaining_hours ? String(t.remaining_hours) : '', allocation: '' }; return <div key={t.id} className="rounded-xl border border-slate-200 p-3">
-        <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={v.selected} onChange={(e) => set(t.id, { selected: e.target.checked })} /><span>{t.title || 'Untitled'} <span className="font-normal text-slate-500">· {ctx.people.find((s) => s.id === t.who)?.name ?? 'Unassigned'} · {state(ctx, t)}</span></span></label>
-        <div className="mt-3 flex flex-wrap gap-3 pl-6"><label className={lbl}>Confirmed remaining effort (hours)<input type="number" min="0.5" step="0.5" className={`${inputCls} mt-1 block w-40`} value={v.remaining} placeholder="Re-estimate" onChange={(e) => set(t.id, { remaining: e.target.value, allocation: v.allocation || e.target.value })} /></label>
-          <label className={lbl}>Allocate next week (hours)<input type="number" min="0.5" step="0.5" className={`${inputCls} mt-1 block w-40`} value={v.allocation} placeholder="Weekly hours" onChange={(e) => set(t.id, { allocation: e.target.value })} /></label>
-          <p className={`${muted} max-w-xs self-end`}>Previous week allocation: {hr(plan.allocations?.[String(t.id)] ?? hours(t))}. Current remaining estimate: {t.remaining_hours ? hr(t.remaining_hours) : 'not confirmed'}. Previous allocation is not copied into the new week.</p></div>
-      </div>; })}</div> : <Card className="mt-4"><p className="text-sm text-slate-600">No active tasks qualify for carry-over. Closing this plan will not create a new plan.</p></Card>}
+      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-900">Close {plan.name}</h2><p className={muted}>Everything not finished moves to next week automatically. Untick anything that should go back to the backlog instead. You can reopen this week afterwards.</p></div><button type="button" className={btnSecondary} onClick={onCancel}>Cancel</button></div>
+      <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold"><span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-800">{done.length} done, will be archived</span><span className="rounded-full bg-indigo-50 px-2 py-1 text-indigo-800">{chosen.length} carried to next week</span>{dropped.length > 0 && <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">{dropped.length} cancelled, left out</span>}</div>
+      {open.length ? <div className="mt-4 space-y-2">{open.map((t) => { const v = values[String(t.id)]; const rv = isReview(t); return <div key={t.id} className={`rounded-xl border p-3 ${v.selected ? 'border-slate-200' : 'border-dashed border-slate-200 opacity-60'}`}>
+        <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={v.selected} onChange={(e) => set(t.id, { selected: e.target.checked })} /><span>{t.title || 'Untitled'} <span className="font-normal text-slate-500">· {who(t)}</span> {pill(t)}</span></label>
+        {v.selected && (rv ? <p className={`${muted} pl-6`}>Waiting for verification. Carried with 0 hours and drops out once it is completed.</p> : <div className="mt-2 flex flex-wrap gap-3 pl-6"><label className={lbl}>Remaining (h)<input type="number" min="0.5" step="0.5" className={`${inputCls} mt-1 block w-28`} value={v.remaining} onChange={(e) => set(t.id, { remaining: e.target.value })} /></label><label className={lbl}>Next week (h)<input type="number" min="0.5" step="0.5" className={`${inputCls} mt-1 block w-28`} value={v.allocation} onChange={(e) => set(t.id, { allocation: e.target.value })} /></label><p className={`${muted} self-end`}>This week: {hr(plan.allocations?.[String(t.id)] ?? hours(t))}{plan.actuals?.[String(t.id)] != null ? ` · actual ${hr(plan.actuals[String(t.id)])}` : ''}</p></div>)}
+      </div>; })}</div> : <Card className="mt-4"><p className="text-sm text-slate-600">Nothing left to carry over.</p></Card>}
+      <p className={`${muted} mt-3`}>Review rule: In Review counts as not finished until it is Completed in Taskmandu. Completed means done, even if QA is still open; QA has its own list on the Check-in page.</p>
       {error && <Warn tone="r">{error}</Warn>}
-      <div className="mt-4 flex justify-end gap-2"><button type="button" className={btnSecondary} onClick={onCancel}>Cancel</button><button type="button" className={btnPrimary} onClick={confirm}>Close plan{candidates.length ? ' & create next-week draft' : ''}</button></div>
+      <div className="mt-4 flex justify-end gap-2"><button type="button" className={btnSecondary} onClick={onCancel}>Cancel</button><button type="button" className={btnPrimary} onClick={confirm}>Close week{chosen.length ? ` & carry over ${chosen.length}` : ''}</button></div>
     </div>
   </div>;
 }
@@ -48,7 +54,7 @@ export function PlansView({ api, ctx, go }: Props) {
   const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st) && stage(ctx, t) === 'unpushed');
   const approve = (p: Plan) => approvePlan(api, ctx, p, setErr);
   const [closing, setClosing] = useState<Plan | null>(null);
-  const close = (p: Plan, carry: { task_id: number; remaining_hours: number; allocated_hours: number }[]) => { closePlan(api, ctx, p, carry); setClosing(null); };
+  const close = (p: Plan, carry: CarryItem[]) => { closePlan(api, ctx, p, carry); setClosing(null); };
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">All weeks</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
       <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
@@ -62,8 +68,9 @@ export function PlansView({ api, ctx, go }: Props) {
         <div className="mt-1.5 flex flex-wrap gap-1.5">{STAGES.map((s) => { const n = R.tasks.filter((t) => stage(ctx, t) === s.key).length; return n ? <span key={s.key} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.cls}`}>{s.label} {n}</span> : null; })}</div></div>
         <div className="flex flex-wrap gap-2">{p.status === 'draft' && <button type="button" className={btnSecondary} onClick={() => approve(p)}>Approve plan</button>}
           {p.status === 'approved' && (() => { const n = unsentOf(p).length; return <button type="button" className={btnPrimary} disabled={busy || !n} title="Creates every task of this plan, with its subtasks, in Taskmandu" onClick={() => void send(unsentOf(p).map((t) => t.id), false)}>{busy ? 'Sending…' : n ? `Send ${n} to Taskmandu` : 'All sent to Taskmandu'}</button>; })()}
-          {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close & review carry-over</button>}
-          <button type="button" className={btnPrimary} onClick={() => go({ v: 'edit', id: p.id })}>{p.status === 'closed' ? 'Open' : '+ Add / edit tasks'}</button>
+          {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
+          {p.status === 'closed' && p.closeUndo && <ConfirmButton label="Reopen week" onConfirm={() => setErr(`Approved: ${reopenPlan(api, ctx, p)}`)} />}
+          <button type="button" className={btnPrimary} onClick={() => go({ v: 'edit', id: p.id })}>{p.status === 'closed' ? 'View' : '+ Add / edit tasks'}</button>
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.plans = d.plans.filter((x) => x.id !== p.id); })} /></div></div></Card>; })}
     {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items) => close(closing, items)} />}
     {!doc.plans.length && <Card><p className="text-sm text-slate-500">No plans yet.</p></Card>}
