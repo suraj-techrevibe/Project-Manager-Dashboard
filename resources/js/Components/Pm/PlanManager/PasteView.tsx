@@ -69,7 +69,12 @@ export default function PasteView({ api, ctx, go, id, forPlan }: Props & { id?: 
   };
   const set = (k: ProjectKey, v: string | number) => setEdits((e) => ({ ...e, [k]: v }));
   const row = (key: number, patch: Partial<Row>) => setRows((l) => l.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const duplicate = (r: Row) => !!existing && doc.tasks.some((t) => t.pid === existing.id && sameName(t.title, r.title));
+  /** An existing task whose title shares at least 60% of its words with the pasted one: open tasks of the project, plus anything already in the chosen week. */
+  const planTarget = planPick && planPick !== 'new' ? doc.plans.find((p) => p.id === Number(planPick)) : undefined;
+  const words = (v: string) => new Set(v.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1));
+  const similar = (a: string, b: string) => { const x = words(a), y = words(b); if (!x.size || !y.size) return false; let n = 0; x.forEach((w) => { if (y.has(w)) n++; }); return (2 * n) / (x.size + y.size) >= 0.6; };
+  const matchOf = (r: Row) => doc.tasks.find((t) => ((existing && t.pid === existing.id && !['done', 'archived', 'cancelled'].includes(t.st)) || planTarget?.tids.includes(t.id)) && (sameName(t.title, r.title) || similar(t.title, r.title)));
+  const duplicate = (r: Row) => !!matchOf(r);
   const included = (r: Row) => r.on ?? !duplicate(r);
   const chosen = rows.filter(included);
   const totalH = chosen.reduce((a, r) => a + r.subs.reduce((x, s) => x + num(s.hrs), 0), 0);
@@ -170,7 +175,7 @@ export default function PasteView({ api, ctx, go, id, forPlan }: Props & { id?: 
       const unmatched = !r.who && r.ownerText;
       const sub = (i: number, patch: Partial<Row['subs'][number]>) => row(r.key, { subs: r.subs.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
       return <div key={r.key} className={`rounded-xl bg-white ${included(r) ? '' : 'opacity-60'}`}>
-        <label className="flex items-center gap-2 px-1 pb-1 text-sm"><input type="checkbox" checked={included(r)} onChange={(e) => row(r.key, { on: e.target.checked })} />Create this task{duplicate(r) && <span className="text-xs font-medium text-amber-700">A task with this title is already in the project</span>}</label>
+        <label className="flex items-center gap-2 px-1 pb-1 text-sm"><input type="checkbox" checked={included(r)} onChange={(e) => row(r.key, { on: e.target.checked })} />Create this task{duplicate(r) && <span className="text-xs font-medium text-amber-700">Looks like \u201c{matchOf(r)?.title}\u201d, already {planTarget?.tids.includes(matchOf(r)!.id) ? 'in this week' : 'in the project'}</span>}</label>
         <TaskForm index={r.key} title={r.title} onTitle={(v) => row(r.key, { title: v })} description={r.desc} onDescription={(v) => row(r.key, { desc: v })}
           owner={<PersonPicker api={api} ctx={ctx} value={r.who} onChange={(v) => row(r.key, { who: v })} label="Owner" from={r.due} />}
           priority={<select aria-label="Priority" className={inputCls} value={r.pri} onChange={(e) => row(r.key, { pri: e.target.value })}>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>}
