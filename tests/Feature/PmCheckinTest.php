@@ -204,6 +204,17 @@ class PmCheckinTest extends TestCase
         $this->assertNotContains('In review task', array_column($r->json('team.0.risky'), 'title'));
     }
 
+    public function test_qa_review_of_a_listed_task_is_not_repeated(): void
+    {
+        $u = User::factory()->create();
+        $c = $this->card(['title' => 'Task creation Form', 'status' => 'In Review']);
+        \App\Models\PmQaTaskReview::create(['task_id' => $c->task_id, 'task_title' => 'Task creation Form', 'project_name' => 'Salon Site', 'assignee' => 'Sooraj Yadav', 'qa_stage' => 'Queue']);
+
+        $r = $this->actingAs($u)->getJson('/pm/api/checkin')->assertOk();
+        $titles = array_column($r->json('team.0.qa'), 'title');
+        $this->assertSame(['Task creation Form'], $titles);
+    }
+
     public function test_page_route_renders(): void
     {
         $u = User::factory()->create();

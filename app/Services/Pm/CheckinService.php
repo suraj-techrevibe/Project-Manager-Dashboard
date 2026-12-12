@@ -33,13 +33,15 @@ class CheckinService
     public function payload(int $userId): array
     {
         $today = now()->startOfDay();
+        $tasks = $this->tasks($today);
+        [$tasks, $qa] = $this->mergeQa($tasks, $this->qa());
         $raw = array_merge(
-            $this->tasks($today),
+            $tasks,
             $this->subtasks(),
             $this->actionItems($userId, $today),
             $this->meetingItems(),
             $this->investigations($today),
-            $this->qa(),
+            $qa,
             $this->requests($today),
         );
 
@@ -210,6 +212,36 @@ class CheckinService
         })->all();
     }
 
+    /**
+     * A QA review of a task and the task itself are one piece of work, so only the task is listed.
+     * If the QA review failed, that failure is added to the task row.
+     *
+     * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
+     */
+    private function mergeQa(array $tasks, array $qa): array
+    {
+        $byTask = [];
+        foreach ($tasks as $i => $t) {
+            $byTask[(string) $t['source_id']] = $i;
+        }
+        $rest = [];
+        foreach ($qa as $q) {
+            $i = $q['qa_task_id'] !== null && $q['qa_task_id'] !== '' ? ($byTask[$q['qa_task_id']] ?? null) : null;
+            if ($i === null) {
+                $rest[] = $q;
+
+                continue;
+            }
+            if (! empty($q['facts']['qa_failed'])) {
+                $tasks[$i]['facts']['qa_failed'] = true;
+                $tasks[$i]['hint'] = 'other';
+                $tasks[$i]['detail'] = 'Failed QA';
+            }
+        }
+
+        return [$tasks, $rest];
+    }
+
     private function qa(): array
     {
         $out = [];
@@ -222,7 +254,7 @@ class CheckinService
                 'source' => $src, 'source_id' => $m->id, 'title' => 'QA: '.$title, 'people' => array_filter([$person]), 'project' => $project,
                 'due' => null, 'since' => ($m->triggered_at ?? $m->created_at)?->toDateString(),
                 'facts' => ['qa_failed' => $stage === QaStage::FAILED],
-                'hint' => 'qa', 'detail' => $stage,
+                'hint' => 'qa', 'detail' => $stage, 'qa_task_id' => $src === 'qa_review' ? (string) $m->task_id : null,
             ];
         };
         foreach (PmQaTaskReview::query()->get() as $r) {
