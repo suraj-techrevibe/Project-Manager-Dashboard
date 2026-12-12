@@ -125,17 +125,24 @@ export function usePlanManager() {
   }, [flush]);
 
   /** Create (or update) the chosen tasks and subtasks in Taskmandu. */
-  const send = useCallback(async (ids: number[], update_: boolean): Promise<SendResult[]> => {
+  const send = useCallback(async (ids: number[], update_: boolean, onProgress?: (done: number, total: number) => void): Promise<SendResult[]> => {
     await flush();
     if (stateRef.current === 'conflict' || stateRef.current === 'error') throw new Error('Fix the save problem first.');
-    const { data } = await pmApi.sendPlanManager(ids, update_);
-    const incoming = data.doc ? normalizeDoc(data.doc) : docRef.current; let next = incoming;
-    if (dirty.current && docRef.current && incoming) { // keep anything typed while the request was running; take only the Taskmandu link fields from the server
-      next = JSON.parse(JSON.stringify(docRef.current)) as Doc; const byId = new Map(incoming.tasks.map((x) => [x.id, x]));
-      next.tasks.forEach((x) => { const s = byId.get(x.id); if (s) { x.tmid = s.tmid; x.sent_at = s.sent_at; x.send_error = s.send_error; } });
+    const results: SendResult[] = [];
+    // Small batches: each Taskmandu call is slow, so one big request used to run for minutes with no sign of progress.
+    for (let at = 0; at < ids.length; at += 3) {
+      onProgress?.(at, ids.length);
+      const { data } = await pmApi.sendPlanManager(ids.slice(at, at + 3), update_);
+      const incoming = data.doc ? normalizeDoc(data.doc) : docRef.current; let next = incoming;
+      if (dirty.current && docRef.current && incoming) { // keep anything typed while the request was running; take only the Taskmandu link fields from the server
+        next = JSON.parse(JSON.stringify(docRef.current)) as Doc; const byId = new Map(incoming.tasks.map((x) => [x.id, x]));
+        next.tasks.forEach((x) => { const s = byId.get(x.id); if (s) { x.tmid = s.tmid; x.sent_at = s.sent_at; x.send_error = s.send_error; } });
+      }
+      docRef.current = next; revision.current = data.revision; setDoc(next ?? null); setLive(data.live ?? {}); setMatches(data.matches ?? {});
+      results.push(...data.results);
     }
-    docRef.current = next; revision.current = data.revision; setDoc(next ?? null); setLive(data.live ?? {}); setMatches(data.matches ?? {});
-    return data.results;
+    onProgress?.(ids.length, ids.length);
+    return results;
   }, [flush]);
 
   const people = useMemo(() => mergePeople(doc?.staff ?? [], employees), [doc?.staff, employees]);
