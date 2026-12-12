@@ -99,12 +99,14 @@ class CheckinService
     {
         $flags = $this->flags->all()->groupBy('card_id');
         $nudges = $this->flags->nudgesByCard();
-        $flagged = $flags->filter(fn ($f) => $f->pluck('type')->intersect(['unverified', 'subtasks_incomplete'])->isNotEmpty())->keys();
+        $flagged = $flags->filter(fn ($f) => $f->pluck('type')->contains('subtasks_incomplete'))->keys();
 
+        // Tasks waiting for review live in the QA Center, so they are not repeated here.
         $cards = PmCard::query()
-            ->where(fn ($q) => $q->where(fn ($o) => $o->whereNotIn('status', ['Completed', 'Cancelled'])->orWhereNull('status'))
-                ->orWhere('review_status', 'PENDING')
+            ->where(fn ($q) => $q->where(fn ($o) => $o->whereNotIn('status', ['Completed', 'Cancelled', 'In Review'])->orWhereNull('status'))
                 ->orWhereIn('id', $flagged))
+            ->where(fn ($q) => $q->whereNull('review_status')->orWhere('review_status', '!=', 'PENDING'))
+            ->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'In Review'))
             ->get();
 
         return $cards->map(function (PmCard $c) use ($flags, $nudges, $today) {
@@ -117,7 +119,6 @@ class CheckinService
                 $f['blocked'] = in_array('blocked', $types, true);
                 $f['stuck_days'] = in_array('stuck', $types, true) ? $this->days($c->last_activity_at, now()) : null;
                 $f['unassigned'] = in_array('unassigned', $types, true);
-                $f['awaiting_verification'] = in_array('unverified', $types, true);
                 $f['subtasks_incomplete'] = in_array('subtasks_incomplete', $types, true);
                 $f['due_in_days'] = $open && $c->due_at && $c->due_at->gte($today) ? $this->days($today, $c->due_at) : null;
                 $f['no_estimate'] = $open && $c->assignee && ! $c->estimated_hours;
@@ -128,10 +129,9 @@ class CheckinService
                 'people' => $c->assignee ? [$c->assignee] : [], 'project' => $c->project_name,
                 'due' => $c->due_at?->toDateString(), 'since' => ($c->due_at ?? $c->last_activity_at)?->toDateString(),
                 'facts' => $f,
-                'hint' => in_array($c->status, ['In Progress', 'In Review'], true) || strtoupper((string) $c->review_status) === 'PENDING' ? 'in_progress' : 'other',
+                'hint' => $c->status === 'In Progress' ? 'in_progress' : 'other',
                 'nudged_at' => $nudges[$c->id] ?? null, 'url' => $c->url,
-                // Done in Taskmandu but waiting for review shows as In Review, not Completed.
-                'detail' => strtoupper((string) $c->review_status) === 'PENDING' && $c->status === 'Completed' ? 'In Review' : $c->status,
+                'detail' => $c->status,
                 'task_ref' => $c->project_id && $c->task_id ? ['project_id' => (string) $c->project_id, 'task_id' => (string) $c->task_id] : null,
             ];
         })->all();
@@ -215,7 +215,8 @@ class CheckinService
         $out = [];
         $row = function (string $src, $m, string $title, ?string $person, ?string $project) use (&$out) {
             $stage = $m->qa_stage ?: ($src === 'qa_issue' ? QaStage::fromIssueStatus($m->status) : QaStage::fromReviewStatus($m->qa_status ?: 'Awaiting QA'));
-            if ($stage === QaStage::PASSED) {
+            // Only failures are shown: queued and in-test items are already in the QA Center.
+            if ($stage !== QaStage::FAILED) {
                 return;
             }
             $out[] = [

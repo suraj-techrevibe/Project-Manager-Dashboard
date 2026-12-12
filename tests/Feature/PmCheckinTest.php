@@ -191,13 +191,16 @@ class PmCheckinTest extends TestCase
         $this->assertSame('agreed', $t->note);
     }
 
-    public function test_done_task_pending_review_is_labelled_in_review(): void
+    public function test_tasks_waiting_for_review_are_left_to_the_qa_center(): void
     {
         $u = User::factory()->create();
-        $this->card(['status' => 'Completed', 'review_status' => 'PENDING']);
+        $this->card(['title' => 'In review task', 'status' => 'In Review']);
+        $this->card(['title' => 'Done pending review', 'status' => 'Completed', 'review_status' => 'PENDING']);
+        $this->card(['title' => 'Still working', 'status' => 'In Progress']);
+
         $r = $this->actingAs($u)->getJson('/pm/api/checkin')->assertOk();
-        $all = array_merge($r->json('team.0.risky'), $r->json('team.0.in_progress'), $r->json('team.0.other'));
-        $this->assertSame('In Review', $all[0]['detail']);
+        $titles = collect(array_merge($r->json('team.0.risky'), $r->json('team.0.in_progress'), $r->json('team.0.other')))->pluck('title')->all();
+        $this->assertSame(['Still working'], $titles);
     }
 
     public function test_page_route_renders(): void
