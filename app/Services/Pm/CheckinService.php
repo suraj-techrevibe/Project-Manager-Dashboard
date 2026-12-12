@@ -6,6 +6,7 @@ use App\Models\PmActionItem;
 use App\Models\PmBusiness;
 use App\Models\PmCard;
 use App\Models\PmCheckin;
+use App\Models\PmCheckinSeen;
 use App\Models\PmInvestigation;
 use App\Models\PmIntake;
 use App\Models\PmQaIssue;
@@ -54,15 +55,19 @@ class CheckinService
 
         // Before `php artisan migrate` has created pm_checkins the page still works, just without ticks.
         $ticks = [];
+        $seen = [];
         try {
+            foreach (PmCheckinSeen::query()->where('user_id', $userId)->get() as $r) {
+                $seen[$r->view.':'.$r->name] = ['weight' => $r->weight, 'items' => $r->items ?? [], 'at' => $r->seen_at?->toIso8601String()];
+            }
             $ticks = PmCheckin::query()->where('user_id', $userId)->get()->mapWithKeys(fn (PmCheckin $t) => [$t->source_type.':'.$t->source_id => [
-                'discussed_at' => $t->discussed_at?->toIso8601String(), 'fixed_at' => $t->fixed_at?->toIso8601String(), 'note' => $t->note,
+                'discussed_at' => $t->discussed_at?->toIso8601String(), 'fixed_at' => $t->fixed_at?->toIso8601String(), 'note' => $t->note, 'note_at' => $t->updated_at?->toIso8601String(),
             ]])->all();
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return $data + ['ticks' => (object) $ticks, 'generated_at' => now()->toIso8601String()];
+        return $data + ['ticks' => (object) $ticks, 'seen' => (object) $seen, 'generated_at' => now()->toIso8601String()];
     }
 
     /** @return array<int, array{name: string}> */

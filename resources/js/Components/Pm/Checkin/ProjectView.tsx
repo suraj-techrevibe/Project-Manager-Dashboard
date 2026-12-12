@@ -1,17 +1,19 @@
 import AgendaBox from './AgendaBox';
+import Changes, { Trend, allItems, diffCard } from './Changes';
 import RiskList from './RiskList';
 import { ProjectSnapshot } from './Snapshot';
 import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
-import type { CheckinProject } from '@/types/pmCheckin';
+import type { CheckinProject, CheckinSeen } from '@/types/pmCheckin';
 
-export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean }) {
-  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, show: 'person' as const };
+export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, seen, onSeen, onReset }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
+  const d = diffCard(project, seen);
+  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, marks: d.marks, show: 'person' as const };
   return (
     <div className="space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold text-slate-900">{project.name}</h2>
-          <LevelBadge level={project.level} weight={project.weight} />
+          <LevelBadge level={project.level} weight={project.weight} /> <Trend delta={d.delta} />
         </div>
         <p className="mt-1 text-sm text-slate-700"><SummaryLine summary={project.reasons} /></p>
         {project.involved.length > 0 && (
@@ -22,7 +24,8 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
         )}
       </header>
       <ProjectSnapshot s={project.snapshot} />
-      <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" />
+      <Changes view="project" card={project} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
+      <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" all={allItems(project)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
       <RiskList {...common} title="Working on now" items={project.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={project.waiting} />

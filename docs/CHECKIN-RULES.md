@@ -63,3 +63,11 @@ Table `pm_checkins`, keyed by user, source and item id (tasks use the Taskmandu 
 ## Matching
 
 Names are compared ignoring case, spacing and punctuation. A first name matches when exactly one person has it; a spelling slip within 2 letters matches when exactly one person is that close. Project names match exactly or when one contains the other and only one project does. Anything else is unlinked. Code: `app/Services/Pm/Checkin/CheckinMatcher.php`.
+
+## Changes, notes and check-in rounds
+
+- **Mark as checked** stores a snapshot of the card (table `pm_checkin_seen`). Next time the card shows how many items are new, worse (gained a risk reason) or resolved, a New / Worse tag on those rows, and the risk-score change (up or down arrow).
+- **Agreed last time** lists the notes you wrote on this card's items, with their age. Notes stay when a new round starts.
+- **New check-in** clears only the Discussed ticks for the card. Fixed ticks and notes stay.
+- **Meeting summary** copies what was discussed, fixed and agreed as plain text.
+- The leave line on a person shows approved leave days this week (from the capacity service).

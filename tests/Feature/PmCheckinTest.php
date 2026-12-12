@@ -174,6 +174,32 @@ class PmCheckinTest extends TestCase
         $this->assertSame('action', $r->json('team.0.risky.0.source'));
     }
 
+    public function test_mark_as_checked_is_returned_next_time_and_reset_clears_only_discussed(): void
+    {
+        $u = User::factory()->create();
+        $c = $this->card();
+        $this->actingAs($u)->postJson('/pm/api/checkin/seen', ['view' => 'team', 'name' => 'Sooraj Yadav', 'weight' => 5.5, 'items' => ['task:'.$c->task_id => ['r' => ['overdue'], 's' => 'In Progress']]])->assertOk();
+
+        $r = $this->actingAs($u)->getJson('/pm/api/checkin')->assertOk();
+        $this->assertSame(5.5, (float) $r->json('seen.team:Sooraj Yadav.weight'));
+
+        $this->actingAs($u)->patchJson('/pm/api/checkin/ticks', ['source' => 'task', 'source_id' => $c->task_id, 'discussed' => true, 'fixed' => true, 'note' => 'agreed'])->assertOk();
+        $this->actingAs($u)->postJson('/pm/api/checkin/reset', ['keys' => ['task:'.$c->task_id]])->assertOk()->assertJsonPath('cleared', 1);
+        $t = PmCheckin::first();
+        $this->assertNull($t->discussed_at);
+        $this->assertNotNull($t->fixed_at);
+        $this->assertSame('agreed', $t->note);
+    }
+
+    public function test_done_task_pending_review_is_labelled_in_review(): void
+    {
+        $u = User::factory()->create();
+        $this->card(['status' => 'Completed', 'review_status' => 'PENDING']);
+        $r = $this->actingAs($u)->getJson('/pm/api/checkin')->assertOk();
+        $all = array_merge($r->json('team.0.risky'), $r->json('team.0.in_progress'), $r->json('team.0.other'));
+        $this->assertSame('In Review', $all[0]['detail']);
+    }
+
     public function test_page_route_renders(): void
     {
         $u = User::factory()->create();

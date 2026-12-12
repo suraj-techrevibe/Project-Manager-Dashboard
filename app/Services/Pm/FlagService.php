@@ -313,6 +313,7 @@ class FlagService
             $r['target_hours'] = $c['target_hours'] ?? $capacityDefault;
             $r['used_hours'] = $c['used_hours'] ?? 0;
             $r['free_hours'] = $c['free_hours'] ?? $capacityDefault;
+            $r['leave_hours'] = $c['leave_hours'] ?? 0;
             $r['assumed_hours'] = $c['assumed_hours'] ?? 0;
             $r['assumed_count'] = $c['assumed_count'] ?? 0;
             $r['capacity_status'] = $c['status'] ?? 'ok';

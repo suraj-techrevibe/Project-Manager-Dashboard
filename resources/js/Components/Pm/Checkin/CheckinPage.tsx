@@ -7,7 +7,7 @@ import RiskList from './RiskList';
 import TeamView from './TeamView';
 import TaskModal from './TaskModal';
 import { LEVEL_TONE, type JumpFn, type TickFn } from './shared';
-import type { CheckinData, CheckinTick } from '@/types/pmCheckin';
+import type { CheckinData, CheckinSeen, CheckinTick } from '@/types/pmCheckin';
 
 const DOT: Record<string, string> = { danger: 'bg-red-500', warn: 'bg-amber-400', ok: 'bg-emerald-500', neutral: 'bg-slate-300' };
 
@@ -22,6 +22,7 @@ export default function CheckinPage() {
   const [hideCompleted, setHideDone] = useState(false);
   const [showUnlinked, setShowUnlinked] = useState(false);
   const [open, setOpen] = useState<{ project_id: string; task_id: string } | null>(null);
+  const [seen, setSeen] = useState<Record<string, CheckinSeen>>({});
   const [ticks, setTicks] = useState<Record<string, CheckinTick | undefined>>({});
 
   const load = useCallback(async () => {
@@ -31,6 +32,7 @@ export default function CheckinPage() {
       const { data: d } = await pmApi.checkin();
       setData(d);
       setTicks({ ...(d.ticks ?? {}) });
+      setSeen({ ...(d.seen ?? {}) });
     } catch (e: any) {
       setErr(e?.response?.data?.message ?? e?.message ?? 'Could not load.');
     } finally {
@@ -64,6 +66,9 @@ export default function CheckinPage() {
       setErr(e?.response?.data?.error ?? e?.response?.data?.message ?? 'Could not save the tick.');
     }
   };
+
+  const onSeen = (v: 'team' | 'project', name: string, s: CheckinSeen) => setSeen((x) => ({ ...x, [`${v}:${name}`]: s }));
+  const onReset = (keys: string[]) => setTicks((t) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, keys.includes(k) && v ? { ...v, discussed_at: null } : v])));
 
   const onJump: JumpFn = (v, name) => { setView(v); setPick((p) => ({ ...p, [v]: name })); window.scrollTo({ top: 0 }); };
 
@@ -112,8 +117,8 @@ export default function CheckinPage() {
             </div>
           )}
 
-          {view === 'team' && person && <TeamView person={person} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} hideCompleted={hideCompleted} />}
-          {view === 'project' && project && <ProjectView project={project} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} hideCompleted={hideCompleted} />}
+          {view === 'team' && person && <TeamView person={person} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} hideCompleted={hideCompleted} onSeen={onSeen} onReset={onReset} seen={seen[`team:${person.name}`]} />}
+          {view === 'project' && project && <ProjectView project={project} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} hideCompleted={hideCompleted} onSeen={onSeen} onReset={onReset} seen={seen[`project:${project.name}`]} />}
 
           {data.unlinked.count > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

@@ -88,6 +88,8 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::post('assistant/actions/{action}/cancel', [PmAssistantController::class, 'cancel'])->whereUuid('action')->name('assistant.cancel');
     Route::get('today', [PmController::class, 'today'])->name('today');
     Route::get('checkin', [PmCheckinController::class, 'show'])->name('checkin');
+    Route::post('checkin/seen', [PmCheckinController::class, 'seen'])->name('checkin.seen');
+    Route::post('checkin/reset', [PmCheckinController::class, 'reset'])->name('checkin.reset');
     Route::patch('checkin/ticks', [PmCheckinController::class, 'tick'])->name('checkin.tick');
     Route::get('workload', [PmController::class, 'workload'])->name('workload');
     Route::post('capacity', [PmCapacityController::class, 'show'])->name('capacity');

@@ -32,7 +32,7 @@ export type CheckinPerson = Groups & {
   level: 'High' | 'Medium' | 'Low';
   weight: number;
   reasons: CheckinSummary[];
-  snapshot: { open: number; overdue: number; blocked: number; due_soon: number; no_estimate: number; week_hours: number; capacity: number; over_hours: number };
+  snapshot: { open: number; overdue: number; blocked: number; due_soon: number; no_estimate: number; week_hours: number; capacity: number; over_hours: number; leave_days: number };
   over_capacity: { hours: number; weight: number } | null;
   involved: CheckinInvolved[];
 };
@@ -46,12 +46,14 @@ export type CheckinProject = Groups & {
   involved: CheckinInvolved[];
 };
 
-export type CheckinTick = { discussed_at: string | null; fixed_at: string | null; note: string | null };
+export type CheckinTick = { discussed_at: string | null; fixed_at: string | null; note: string | null; note_at?: string | null };
+export type CheckinSeen = { weight: number; at: string | null; items: Record<string, { r: string[]; s: string }> };
 
 export type CheckinData = {
   team: CheckinPerson[];
   projects: CheckinProject[];
   unlinked: { count: number; items: (CheckinItem & { person_raw: string | null; project_raw: string | null })[] };
   ticks: Record<string, CheckinTick>;
+  seen: Record<string, CheckinSeen>;
   generated_at: string;
 };

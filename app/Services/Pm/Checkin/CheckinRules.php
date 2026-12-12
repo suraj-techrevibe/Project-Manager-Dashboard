@@ -46,6 +46,9 @@ final class CheckinRules
     public const CAPACITY_HOURS_STEP = 5;
     public const CAPACITY_POINTS_PER_STEP = 1;
 
+    /** Only used to show "N leave days"; the capacity maths itself lives in CapacityService (config pm.capacity). */
+    public const LEAVE_HOURS_PER_DAY = 6;
+
     /** An item at or above this weight is "risky"; below it, it is shown as working / waiting / other. */
     public const RISKY_MIN = 2;
 

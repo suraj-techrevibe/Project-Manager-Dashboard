@@ -1,17 +1,19 @@
 import AgendaBox from './AgendaBox';
+import Changes, { Trend, allItems, diffCard } from './Changes';
 import RiskList from './RiskList';
 import { TeamSnapshot } from './Snapshot';
 import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
-import type { CheckinPerson } from '@/types/pmCheckin';
+import type { CheckinPerson, CheckinSeen } from '@/types/pmCheckin';
 
-export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted }: { person: CheckinPerson; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean }) {
-  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, show: 'project' as const };
+export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, seen, onSeen, onReset }: { person: CheckinPerson; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
+  const d = diffCard(person, seen);
+  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, marks: d.marks, show: 'project' as const };
   return (
     <div className="space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold text-slate-900">{person.name}</h2>
-          <LevelBadge level={person.level} weight={person.weight} />
+          <LevelBadge level={person.level} weight={person.weight} /> <Trend delta={d.delta} />
         </div>
         <p className="mt-1 text-sm text-slate-700"><SummaryLine summary={person.reasons} /></p>
         {person.involved.length > 0 && (
@@ -21,8 +23,10 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
           </div>
         )}
       </header>
+      {person.snapshot.leave_days > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">On leave {person.snapshot.leave_days} day{person.snapshot.leave_days === 1 ? '' : 's'} this week, so capacity is {person.snapshot.capacity} h.</p>}
       <TeamSnapshot s={person.snapshot} />
-      <AgendaBox heading={`Talking agenda for ${person.name}`} items={person.risky} ticks={ticks} who="person" />
+      <Changes view="team" card={person} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
+      <AgendaBox heading={`Talking agenda for ${person.name}`} items={person.risky} ticks={ticks} who="person" all={allItems(person)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={person.risky} />
       <RiskList {...common} title="Working on now" items={person.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={person.waiting} />

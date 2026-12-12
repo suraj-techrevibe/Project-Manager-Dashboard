@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PmActionItem;
 use App\Models\PmCheckin;
+use App\Models\PmCheckinSeen;
 use App\Services\Pm\CheckinService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -78,6 +79,38 @@ class PmCheckinController extends Controller
         }
 
         return response()->json(['key' => $d['source'].':'.$d['source_id'], 'tick' => $out]);
+    }
+
+    /** Remembers how a person's / project's card looks now, so next time Check-in can show what changed. */
+    public function seen(Request $request): JsonResponse
+    {
+        $d = $request->validate([
+            'view' => ['required', Rule::in(['team', 'project'])],
+            'name' => 'required|string|max:200',
+            'weight' => 'required|numeric',
+            'items' => 'present|array|max:500',
+        ]);
+        $row = PmCheckinSeen::query()->updateOrCreate(
+            ['user_id' => $request->user()->id, 'view' => $d['view'], 'name' => $d['name']],
+            ['weight' => $d['weight'], 'items' => $d['items'], 'seen_at' => now()],
+        );
+
+        return response()->json(['key' => $d['view'].':'.$d['name'], 'seen' => ['weight' => $row->weight, 'items' => $row->items, 'at' => $row->seen_at?->toIso8601String()]]);
+    }
+
+    /** Starts a new check-in: clears the Discussed tick on these items. Fixed ticks and the agreed notes stay. */
+    public function reset(Request $request): JsonResponse
+    {
+        $d = $request->validate(['keys' => 'required|array|min:1|max:500', 'keys.*' => 'string|max:100']);
+        $n = 0;
+        foreach (PmCheckin::query()->where('user_id', $request->user()->id)->whereNotNull('discussed_at')->get() as $t) {
+            if (in_array($t->source_type.':'.$t->source_id, $d['keys'], true)) {
+                $t->update(['discussed_at' => null]);
+                $n++;
+            }
+        }
+
+        return response()->json(['cleared' => $n]);
     }
 
     private function asUser(Request $request, string $method, PmActionItem $item, array $body): void

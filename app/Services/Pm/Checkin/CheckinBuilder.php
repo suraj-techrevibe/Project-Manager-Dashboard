@@ -106,6 +106,7 @@ final class CheckinBuilder
                     'week_hours' => round((float) ($w['week_hours'] ?? 0), 1),
                     'capacity' => round((float) ($w['capacity'] ?? 0), 1),
                     'over_hours' => round($over, 1),
+                    'leave_days' => round((float) ($w['leave_hours'] ?? 0) / max(1.0, CheckinRules::LEAVE_HOURS_PER_DAY), 1),
                 ],
                 'over_capacity' => $over > 0 ? ['hours' => round($over, 1), 'weight' => $capW] : null,
                 'involved' => self::involved($list, 'project'),

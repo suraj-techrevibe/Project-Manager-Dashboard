@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { JumpChip, ReasonTags, StatusBadge, isFinished, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
-function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project' }) {
+function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; mark?: string }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(tick?.note ?? '');
   const last = item.nudged_at ? `Nudged ${ago(item.nudged_at)}` : item.followed_up_at ? `Followed up ${ago(item.followed_up_at)}` : null;
@@ -14,6 +14,7 @@ function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{SOURCE_LABEL[item.source]}</span>
+            {mark && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${mark === 'New' ? 'bg-sky-100 text-sky-800' : 'bg-red-100 text-red-800'}`}>{mark}</span>}
             <StatusBadge item={item} />
             <ReasonTags item={item} />
           </div>
@@ -48,8 +49,8 @@ function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; 
   );
 }
 
-export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, hideDiscussed, hideCompleted = false, collapsed = false, total }: {
-  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; hideDiscussed: boolean; hideCompleted?: boolean; collapsed?: boolean; total?: number;
+export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, marks, hideDiscussed, hideCompleted = false, collapsed = false, total }: {
+  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; collapsed?: boolean; total?: number;
 }) {
   const shown = items.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)));
   const count = total ?? items.length;
@@ -57,7 +58,7 @@ export default function RiskList({ title, hint, items, ticks, onTick, onJump, on
 
   const list = (
     <ul className="mt-2 space-y-2">
-      {shown.map((i) => <Row key={i.key} item={i} tick={ticks[i.key]} onTick={onTick} onJump={onJump} onOpen={onOpen} show={show} />)}
+      {shown.map((i) => <Row key={i.key} item={i} tick={ticks[i.key]} onTick={onTick} onJump={onJump} onOpen={onOpen} show={show} mark={marks?.[i.key]} />)}
       {shown.length === 0 && <li className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">Everything here is hidden by your filters.</li>}
       {total !== undefined && total > items.length && <li className="text-center text-xs text-slate-500">Showing the first {items.length} of {total}.</li>}
     </ul>

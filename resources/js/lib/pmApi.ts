@@ -1,5 +1,5 @@
 import { getAssignedBy } from './assignedBy';
-import type { CheckinData, CheckinTick } from '../types/pmCheckin';
+import type { CheckinData, CheckinSeen, CheckinTick } from '../types/pmCheckin';
 import type { BudgetData, BudgetInput, CostRate, CostSettings, ProjectBudget } from './pmBudget';
 import type { InvAction, InvAssignInput, InvByDeveloper, InvCoverage, InvFilters, InvFindingsInput, InvListResponse, InvOptions, InvestigationFull } from '../types/pmInvestigation';
 import axios from 'axios';
@@ -173,6 +173,8 @@ export const pmApi = {
   checkin: () => api.get<CheckinData>('/checkin'),
   checkinTick: (body: { source: string; source_id: string; discussed?: boolean; fixed?: boolean; note?: string | null; confirm?: boolean }) =>
     api.patch<{ key: string; tick: CheckinTick | null }>('/checkin/ticks', body),
+  checkinSeen: (body: { view: 'team' | 'project'; name: string; weight: number; items: CheckinSeen['items'] }) => api.post<{ key: string; seen: CheckinSeen }>('/checkin/seen', body),
+  checkinReset: (keys: string[]) => api.post<{ cleared: number }>('/checkin/reset', { keys }),
   operationPlans: (params: Record<string, string> = {}) => api.get<{ plans: PmOperationPlan[] }>('/operation/plans', { params }),
   createOperationPlan: (data: PmOperationPlanInput) => api.post<{ plan: PmOperationPlan }>('/operation/plans', data),
   updateOperationPlan: (id: number, data: Partial<PmOperationPlanInput>) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}`, data),
