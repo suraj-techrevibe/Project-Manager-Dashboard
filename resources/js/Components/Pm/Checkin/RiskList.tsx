@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { JumpChip, ReasonTags, SOURCE_LABEL, ago, dueText, type JumpFn, type TickFn, type TickMap } from './shared';
+import { JumpChip, ReasonTags, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
-function Row({ item, tick, onTick, onJump, show }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; show: 'person' | 'project' }) {
+function Row({ item, tick, onTick, onJump, onOpen, show }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project' }) {
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(tick?.note ?? '');
   const last = item.nudged_at ? `Nudged ${ago(item.nudged_at)}` : item.followed_up_at ? `Followed up ${ago(item.followed_up_at)}` : null;
@@ -17,7 +17,7 @@ function Row({ item, tick, onTick, onJump, show }: { item: CheckinItem; tick?: T
             <ReasonTags item={item} />
           </div>
           <p className={`mt-1 text-sm font-medium text-slate-900 ${tick?.fixed_at ? 'line-through' : ''}`}>
-            {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="hover:text-indigo-700 hover:underline">{item.title}</a> : item.title}
+            {item.task_ref && onOpen ? <button type="button" onClick={() => onOpen(item.task_ref!)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button> : item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="hover:text-indigo-700 hover:underline">{item.title}</a> : item.title}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             {show === 'project' && item.project && <JumpChip onClick={() => onJump('project', item.project!)}>{item.project}</JumpChip>}
@@ -48,8 +48,8 @@ function Row({ item, tick, onTick, onJump, show }: { item: CheckinItem; tick?: T
   );
 }
 
-export default function RiskList({ title, hint, items, ticks, onTick, onJump, show, hideDiscussed, collapsed = false, total }: {
-  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; show: 'person' | 'project'; hideDiscussed: boolean; collapsed?: boolean; total?: number;
+export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, hideDiscussed, collapsed = false, total }: {
+  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; hideDiscussed: boolean; collapsed?: boolean; total?: number;
 }) {
   const shown = hideDiscussed ? items.filter((i) => !ticks[i.key]?.discussed_at && !ticks[i.key]?.fixed_at) : items;
   const count = total ?? items.length;
@@ -57,7 +57,7 @@ export default function RiskList({ title, hint, items, ticks, onTick, onJump, sh
 
   const list = (
     <ul className="mt-2 space-y-2">
-      {shown.map((i) => <Row key={i.key} item={i} tick={ticks[i.key]} onTick={onTick} onJump={onJump} show={show} />)}
+      {shown.map((i) => <Row key={i.key} item={i} tick={ticks[i.key]} onTick={onTick} onJump={onJump} onOpen={onOpen} show={show} />)}
       {shown.length === 0 && <li className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">Everything here is discussed or fixed.</li>}
       {total !== undefined && total > items.length && <li className="text-center text-xs text-slate-500">Showing the first {items.length} of {total}.</li>}
     </ul>

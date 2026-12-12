@@ -5,6 +5,7 @@ import { btnChip, btnSecondary, EmptyState, Notice } from '../ui/kit';
 import ProjectView from './ProjectView';
 import RiskList from './RiskList';
 import TeamView from './TeamView';
+import TaskModal from './TaskModal';
 import { LEVEL_TONE, type JumpFn, type TickFn } from './shared';
 import type { CheckinData, CheckinTick } from '@/types/pmCheckin';
 
@@ -19,6 +20,7 @@ export default function CheckinPage() {
   const [pick, setPick] = useState<{ team?: string; project?: string }>({});
   const [hideDiscussed, setHide] = useState(false);
   const [showUnlinked, setShowUnlinked] = useState(false);
+  const [open, setOpen] = useState<{ project_id: string; task_id: string } | null>(null);
   const [ticks, setTicks] = useState<Record<string, CheckinTick | undefined>>({});
 
   const load = useCallback(async () => {
@@ -106,8 +108,8 @@ export default function CheckinPage() {
             </div>
           )}
 
-          {view === 'team' && person && <TeamView person={person} ticks={ticks} onTick={onTick} onJump={onJump} hideDiscussed={hideDiscussed} />}
-          {view === 'project' && project && <ProjectView project={project} ticks={ticks} onTick={onTick} onJump={onJump} hideDiscussed={hideDiscussed} />}
+          {view === 'team' && person && <TeamView person={person} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} />}
+          {view === 'project' && project && <ProjectView project={project} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} hideDiscussed={hideDiscussed} />}
 
           {data.unlinked.count > 0 && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -116,7 +118,7 @@ export default function CheckinPage() {
               </button>
               {showUnlinked && (
                 <div className="mt-3 text-slate-900">
-                  <RiskList title="Not linked" hint="Fix the name on the item, or add the person or project, and it will appear above." items={data.unlinked.items} ticks={ticks} onTick={onTick} onJump={onJump} show="person" hideDiscussed={false} />
+                  <RiskList title="Not linked" hint="Fix the name on the item, or add the person or project, and it will appear above." items={data.unlinked.items} ticks={ticks} onTick={onTick} onJump={onJump} onOpen={setOpen} show="person" hideDiscussed={false} />
                   <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
                     {data.unlinked.items.filter((i) => i.person_raw || i.project_raw).slice(0, 30).map((i) => <li key={i.key}>{i.title}: {[i.person_raw && `person "${i.person_raw}"`, i.project_raw && `project "${i.project_raw}"`].filter(Boolean).join(', ')} not recognised</li>)}
                   </ul>
@@ -126,6 +128,7 @@ export default function CheckinPage() {
           )}
         </>
       )}
+      {open && <TaskModal projectId={open.project_id} taskId={open.task_id} onClose={(changed) => { setOpen(null); if (changed) void load(); }} />}
     </div>
   );
 }

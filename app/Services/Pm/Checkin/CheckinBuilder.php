@@ -56,6 +56,7 @@ final class CheckinBuilder
                 'followed_up_at' => $r['followed_up_at'] ?? null,
                 'url' => $r['url'] ?? null,
                 'detail' => $r['detail'] ?? null,
+                'task_ref' => $r['task_ref'] ?? null,
             ];
             $items[] = $item;
 

@@ -35,6 +35,7 @@ export function dueText(due: string | null): string | null {
 
 export type TickFn = (item: CheckinItem, patch: { discussed?: boolean; fixed?: boolean; note?: string | null }) => void;
 export type TickMap = Record<string, CheckinTick | undefined>;
+export type OpenFn = (ref: { project_id: string; task_id: string }) => void;
 export type JumpFn = (view: 'team' | 'project', name: string) => void;
 
 /** Clickable chip that jumps to the other view for this person / project. */

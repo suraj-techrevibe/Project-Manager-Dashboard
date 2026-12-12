@@ -1,11 +1,11 @@
 import AgendaBox from './AgendaBox';
 import RiskList from './RiskList';
 import { ProjectSnapshot } from './Snapshot';
-import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type TickFn, type TickMap } from './shared';
+import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinProject } from '@/types/pmCheckin';
 
-export default function ProjectView({ project, ticks, onTick, onJump, hideDiscussed }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; hideDiscussed: boolean }) {
-  const common = { ticks, onTick, onJump, hideDiscussed, show: 'person' as const };
+export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean }) {
+  const common = { ticks, onTick, onJump, onOpen, hideDiscussed, show: 'person' as const };
   return (
     <div className="space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-4">

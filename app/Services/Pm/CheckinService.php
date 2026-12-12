@@ -125,6 +125,7 @@ class CheckinService
                 'facts' => $f,
                 'hint' => in_array($c->status, ['In Progress', 'In Review'], true) || strtoupper((string) $c->review_status) === 'PENDING' ? 'in_progress' : 'other',
                 'nudged_at' => $nudges[$c->id] ?? null, 'url' => $c->url, 'detail' => $c->status,
+                'task_ref' => $c->project_id && $c->task_id ? ['project_id' => (string) $c->project_id, 'task_id' => (string) $c->task_id] : null,
             ];
         })->all();
     }
@@ -138,6 +139,7 @@ class CheckinService
             'due' => $s['parent_due_at'], 'since' => $s['parent_due_at'],
             'facts' => ['blocked' => in_array('blocked', $s['issues'], true), 'unassigned' => in_array('unassigned', $s['issues'], true)],
             'hint' => 'other', 'detail' => $s['status'],
+            'task_ref' => ! empty($s['project_id']) && ! empty($s['task_id']) ? ['project_id' => (string) $s['project_id'], 'task_id' => (string) $s['task_id']] : null,
         ], $this->flags->subtasks());
     }
 

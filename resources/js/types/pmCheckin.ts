@@ -19,6 +19,8 @@ export type CheckinItem = {
   followed_up_at: string | null;
   url: string | null;
   detail: string | null;
+  /** Taskmandu project + task ids, when the item is a Taskmandu task or sub-task (opens the editable detail). */
+  task_ref: { project_id: string; task_id: string } | null;
 };
 
 export type CheckinInvolved = { name: string; total: number; risky: number };
