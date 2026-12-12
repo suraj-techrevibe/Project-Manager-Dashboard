@@ -91,7 +91,7 @@ export function state(c: Ctx, t: Task): TaskState {
   if (live && t.st !== 'archived') {
     if (live.status === 'Completed') return 'done';
     if (live.status === 'Cancelled') return 'cancelled';
-    if (['In Progress', 'In Review', 'Blocked'].includes(live.status)) return 'progress';
+    if (['In Progress', 'Blocked'].includes(live.status) || /review/i.test(live.status)) return 'progress';
     return 'todo';
   }
   return t.st;
@@ -104,7 +104,7 @@ export function stage(c: Ctx, t: Task): Stage {
   const live = t.tmid ? c.live[t.tmid] : c.matches?.[String(t.id)];
   if (!t.tmid && !live) return k === 'done' ? 'done' : 'unpushed';
   if (!live) return 'assigned';
-  return live.status === 'Completed' ? 'done' : live.status === 'In Review' ? 'review' : live.status === 'Blocked' ? 'blocked' : live.status === 'In Progress' ? 'progress' : 'assigned';
+  return live.status === 'Completed' ? 'done' : /review/i.test(live.status) ? 'review' : live.status === 'Blocked' ? 'blocked' : live.status === 'In Progress' ? 'progress' : 'assigned';
 }
 export const STAGES: { key: Stage; label: string; cls: string; on: string }[] = [
   { key: 'unpushed', label: 'Not pushed', cls: 'bg-white text-slate-700 ring-1 ring-slate-300', on: 'bg-slate-700 text-white' },
