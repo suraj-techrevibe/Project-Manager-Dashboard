@@ -6,7 +6,8 @@ import ProjectView from './ProjectView';
 import RiskList from './RiskList';
 import TeamView from './TeamView';
 import TaskModal from './TaskModal';
-import { FilterContext, LEVEL_TONE, SOURCE_GROUPS, type JumpFn, type TickFn } from './shared';
+import Controls from './Controls';
+import { EMPTY_FILTER, FilterContext, LEVEL_TONE, type CheckinFilter, type JumpFn, type TickFn } from './shared';
 import type { CheckinData, CheckinSeen, CheckinTick } from '@/types/pmCheckin';
 
 const DOT: Record<string, string> = { danger: 'bg-red-500', warn: 'bg-amber-400', ok: 'bg-emerald-500', neutral: 'bg-slate-300' };
@@ -18,11 +19,11 @@ export default function CheckinPage() {
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'team' | 'project'>('team');
   const [pick, setPick] = useState<{ team?: string; project?: string }>({});
-  const [hideDiscussed, setHide] = useState(false);
-  const [hideCompleted, setHideDone] = useState(false);
-  const [hideReview, setHideReview] = useState(false);
-  const [groups, setGroups] = useState<Set<string>>(new Set());
-  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<CheckinFilter>(EMPTY_FILTER);
+  const [hide, setHide] = useState<string[]>([]);
+  const hideDiscussed = hide.includes('Discussed');
+  const hideCompleted = hide.includes('Completed');
+  const hideReview = hide.includes('In review');
   const [showUnlinked, setShowUnlinked] = useState(false);
   const [open, setOpen] = useState<{ project_id: string; task_id: string } | null>(null);
   const [seen, setSeen] = useState<Record<string, CheckinSeen>>({});
@@ -80,6 +81,9 @@ export default function CheckinPage() {
   const person = useMemo(() => people.find((p) => p.name === pick.team) ?? people[0], [people, pick.team]);
   const project = useMemo(() => projects.find((p) => p.name === pick.project) ?? projects[0], [projects, pick.project]);
   const list = view === 'team' ? people : projects;
+  const cardItems = (c: typeof people[number] | typeof projects[number]) => [...c.risky, ...c.qa, ...c.in_progress, ...c.waiting, ...c.other];
+  const statuses = useMemo(() => [...new Set([...people, ...projects].flatMap(cardItems).map((i) => i.detail).filter((d): d is string => !!d))].sort(), [people, projects]);
+  const projectOptions = useMemo(() => (view === 'team' ? (person?.involved ?? []).map((p) => p.name) : projects.map((p) => p.name)).sort(), [view, person, projects]);
   const selected = view === 'team' ? person?.name : project?.name;
 
   return (
@@ -90,34 +94,16 @@ export default function CheckinPage() {
           <button role="tab" aria-selected={view === 'project'} className={btnChip(view === 'project')} onClick={() => setView('project')}>By project</button>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
-            <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={hideDiscussed} onChange={(e) => setHide(e.target.checked)} /> Hide discussed
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
-            <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={hideCompleted} onChange={(e) => setHideDone(e.target.checked)} /> Hide completed
-          </label>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
-            <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={hideReview} onChange={(e) => setHideReview(e.target.checked)} /> Hide in review
-          </label>
           <button className={btnSecondary} onClick={() => void load()} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Show</span>
-        {SOURCE_GROUPS.map((g) => (
-          <button key={g.key} type="button" aria-pressed={groups.has(g.key)} className={btnChip(groups.has(g.key))}
-            onClick={() => setGroups((s) => { const n = new Set(s); n.has(g.key) ? n.delete(g.key) : n.add(g.key); return n; })}>{g.label}</button>
-        ))}
-        {groups.size > 0 && <button type="button" className="text-xs text-slate-500 underline" onClick={() => setGroups(new Set())}>All</button>}
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, project, person" className="ml-auto w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:w-64" aria-label="Search items" />
       </div>
 
       {err && <Notice tone="danger">{err}</Notice>}
       {!data && !err && <p className="text-sm text-slate-500">Loading…</p>}
 
       {data && (
-        <FilterContext.Provider value={{ groups, q }}>
+        <FilterContext.Provider value={filter}>
+          <Controls filter={filter} setFilter={setFilter} hide={hide} setHide={setHide} statuses={statuses} projects={projectOptions} />
           {list.length === 0 ? (
             <EmptyState title="Nothing to show yet">Sync Taskmandu from Today, then refresh. Items appear here once they can be linked to a person or a project.</EmptyState>
           ) : (

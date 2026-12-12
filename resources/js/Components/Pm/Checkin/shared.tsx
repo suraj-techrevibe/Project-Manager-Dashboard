@@ -71,11 +71,30 @@ export const SOURCE_GROUPS: { key: string; label: string; sources: CheckinSource
   { key: 'investigation', label: 'Investigations', sources: ['investigation'] },
   { key: 'request', label: 'Requests', sources: ['request'] },
 ];
-export type CheckinFilter = { groups: Set<string>; q: string };
-export const FilterContext = createContext<CheckinFilter>({ groups: new Set(), q: '' });
-export const filtering = (f: CheckinFilter) => f.groups.size > 0 || f.q.trim() !== '';
-export function passesFilter(item: CheckinItem, f: CheckinFilter): boolean {
-  if (f.groups.size && !SOURCE_GROUPS.some((g) => f.groups.has(g.key) && g.sources.includes(item.source))) return false;
+export type SortKey = 'risk' | 'due' | 'nudged';
+export type CheckinFilter = { sources: string[]; reasons: string[]; statuses: string[]; projects: string[]; more: string[]; q: string; sort: SortKey };
+export const EMPTY_FILTER: CheckinFilter = { sources: [], reasons: [], statuses: [], projects: [], more: [], q: '', sort: 'risk' };
+export const FilterContext = createContext<CheckinFilter>(EMPTY_FILTER);
+export const MORE_OPTIONS = ['Has agreed note', 'Not discussed yet'];
+export const SORT_LABEL: Record<SortKey, string> = { risk: 'Risk score', due: 'Due date', nudged: 'Longest since nudge / follow-up' };
+
+/** True when any filter is set (the sort order is not a filter). */
+export const filtering = (f: CheckinFilter) => f.sources.length + f.reasons.length + f.statuses.length + f.projects.length + f.more.length > 0 || f.q.trim() !== '';
+
+export function passesFilter(item: CheckinItem, f: CheckinFilter, tick?: CheckinTick): boolean {
+  if (f.sources.length && !SOURCE_GROUPS.some((g) => f.sources.includes(g.label) && g.sources.includes(item.source))) return false;
+  if (f.reasons.length && !item.reasons.some((r) => f.reasons.includes(r.label))) return false;
+  if (f.statuses.length && !f.statuses.includes(item.detail ?? '')) return false;
+  if (f.projects.length && !(item.project && f.projects.includes(item.project))) return false;
+  if (f.more.includes('Has agreed note') && !tick?.note) return false;
+  if (f.more.includes('Not discussed yet') && tick?.discussed_at) return false;
   const q = f.q.trim().toLowerCase();
   return !q || `${item.title} ${item.project ?? ''} ${item.people.join(' ')} ${item.detail ?? ''}`.toLowerCase().includes(q);
+}
+
+/** Re-orders a list for the chosen sort. "risk" keeps the server order (weight, then oldest). */
+export function sortItems(items: CheckinItem[], sort: SortKey): CheckinItem[] {
+  if (sort === 'risk') return items;
+  const last = (i: CheckinItem) => i.nudged_at ?? i.followed_up_at ?? '';
+  return [...items].sort((a, b) => sort === 'due' ? (a.due ?? '9999').localeCompare(b.due ?? '9999') : last(a).localeCompare(last(b)));
 }

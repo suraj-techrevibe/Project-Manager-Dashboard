@@ -1,5 +1,5 @@
 import { useContext, useState } from 'react';
-import { FilterContext, filtering, passesFilter, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { FilterContext, filtering, passesFilter, sortItems, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
 function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; mark?: string }) {
@@ -53,7 +53,7 @@ export default function RiskList({ title, hint, items, ticks, onTick, onJump, on
   title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; hideReview?: boolean; collapsed?: boolean; total?: number;
 }) {
   const f = useContext(FilterContext);
-  const base = items.filter((i) => passesFilter(i, f));
+  const base = sortItems(items.filter((i) => passesFilter(i, f, ticks[i.key])), f.sort);
   const shown = base.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)) && !(hideReview && isInReview(i)));
   const count = filtering(f) ? base.length : (total ?? items.length);
   if (count === 0) return null;
