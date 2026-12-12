@@ -226,17 +226,52 @@ function TestBox() {
   );
 }
 
-function ReviewRow({ task, onChanged }: { task: CategoryReviewTask; onChanged: () => void }) {
+const STOP = new Set('the and for with from into onto that this these those your you our are was were will would should could can not but all any new add fix make set get use using via per its has have had let out off over under after before when then than also just more most some each only task tasks update updates please need needs needed work working done todo check'.split(' '));
+
+/** Words and two-word phrases from a task title that could become dictionary keywords, minus ones already in the dictionary. */
+function suggestKeywords(text: string, known: Set<string>): string[] {
+  const words = text.toLowerCase().replace(/[^a-z0-9\s-]+/g, ' ').split(/\s+/).filter(Boolean);
+  const good = (w: string) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w);
+  const out: string[] = [];
+  words.forEach((w, i) => {
+    if (good(w) && !known.has(w)) out.push(w);
+    const n = words[i + 1];
+    if (n && good(w) && good(n) && !known.has(`${w} ${n}`)) out.push(`${w} ${n}`);
+  });
+  return [...new Set(out)].slice(0, 8);
+}
+
+function ReviewRow({ task, onChanged, known }: { task: CategoryReviewTask; onChanged: () => void; known: Set<string> }) {
   const [busy, setBusy] = useState(false);
+  const [learn, setLearn] = useState<{ category: TaskCategory; picks: string[]; chosen: Set<string> } | null>(null);
+  const [learnMsg, setLearnMsg] = useState<string | null>(null);
 
   async function assign(category: TaskCategory) {
     setBusy(true);
     try {
       await pmApi.setTaskCategory(task.card_id, category);
-      onChanged();
+      const picks = category === 'Unclassified' ? [] : suggestKeywords(task.title, known);
+      if (picks.length) setLearn({ category, picks, chosen: new Set() });
+      else onChanged();
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveWords() {
+    if (!learn) return;
+    setBusy(true);
+    let added = 0;
+    try {
+      for (const w of learn.chosen) {
+        try { await pmApi.addDictionaryTerm(learn.category, w); added++; } catch { /* already there */ }
+      }
+    } finally {
+      setBusy(false);
+    }
+    setLearnMsg(added ? `Added ${added} keyword${added === 1 ? '' : 's'} to ${learn.category}. They now apply to every open task.` : null);
+    setLearn(null);
+    onChanged();
   }
 
   async function reset() {
@@ -264,6 +299,24 @@ function ReviewRow({ task, onChanged }: { task: CategoryReviewTask; onChanged: (
           </div>
         )}
         {task.override && <div className="mt-0.5 text-[11px] text-slate-500">Automatic result: {task.auto_category}</div>}
+        {learnMsg && <div className="mt-1 text-[11px] text-emerald-700">{learnMsg}</div>}
+        {learn && (
+          <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 p-2">
+            <p className="text-xs font-medium text-indigo-900">Saved as {learn.category}. Teach the dictionary so similar tasks sort themselves? Tick the words that mean {learn.category}:</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {learn.picks.map((w) => (
+                <label key={w} className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${learn.chosen.has(w) ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>
+                  <input type="checkbox" className="sr-only" checked={learn.chosen.has(w)} onChange={() => setLearn((l) => { if (!l) return l; const c = new Set(l.chosen); c.has(w) ? c.delete(w) : c.add(w); return { ...l, chosen: c }; })} />
+                  {w}
+                </label>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <button disabled={busy || learn.chosen.size === 0} onClick={() => void saveWords()} className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50">Add {learn.chosen.size || ''} to dictionary</button>
+              <button disabled={busy} onClick={() => { setLearn(null); onChanged(); }} className="text-xs text-slate-600 underline">Skip</button>
+            </div>
+          </div>
+        )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         {task.override && <CategoryBadge category={task.override} />}
@@ -299,6 +352,7 @@ export default function DictionaryPanel() {
   const [data, setData] = useState<DictionaryData | null>(null);
   const [review, setReview] = useState<CategoryReview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const known = new Set(Object.values(data?.terms ?? {}).flat().map((t) => t.term.toLowerCase()));
 
   const load = useCallback(async () => {
     try {
@@ -332,7 +386,7 @@ export default function DictionaryPanel() {
             <EmptyState title="Nothing to review">Every open task has a clear category.</EmptyState>
           ) : (
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-              {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} onChanged={() => void load()} />)}
+              {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} known={known} onChanged={() => void load()} />)}
             </ul>
           )}
         </Section>
@@ -356,7 +410,7 @@ export default function DictionaryPanel() {
             <EmptyState title="Nothing to review">Every open task has a clear category.</EmptyState>
           ) : (
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-              {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} onChanged={() => void load()} />)}
+              {review?.unclassified.map((t) => <ReviewRow key={t.card_id} task={t} known={known} onChanged={() => void load()} />)}
             </ul>
           )}
         </Section>
@@ -367,7 +421,7 @@ export default function DictionaryPanel() {
           <p className="text-sm text-slate-500">No manual corrections yet.</p>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-            {review?.overrides.map((t) => <ReviewRow key={t.card_id} task={t} onChanged={() => void load()} />)}
+            {review?.overrides.map((t) => <ReviewRow key={t.card_id} task={t} known={known} onChanged={() => void load()} />)}
           </ul>
         )}
       </Section>
