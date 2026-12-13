@@ -32,7 +32,7 @@ export default function WeekPasteView({ api, ctx, go, plan }: Props & { plan: nu
       const who = ctx.people.find((x) => (x.employee_id ?? x.id) === tk.assigneeId)?.id ?? '';
       const target = tk.projectId ? (tk.projectId.startsWith('doc:') ? tk.projectId.slice(4) : `tm:${tk.projectId}`) : 'new';
       if (!tk.projectId) nm[r.projectTexts[i] || ''] = r.projectTexts[i] || '';
-      return { key: i, title: tk.title, who, due: tk.dueDate && (tk.dueDate < p.start || tk.dueDate > p.end) ? p.end : tk.dueDate || p.end, pri: tk.priority === 'Critical' ? 'Critical' : tk.priority, desc: tk.description, subs: noteSubs(tk).map(({ phase, title, hrs }) => ({ phase, title, hrs })), target, projectText: r.projectTexts[i] || '' };
+      return { key: i, title: tk.title, who, due: tk.dueDate && (tk.dueDate < p.start || tk.dueDate > p.end) ? p.end : tk.dueDate || p.end, pri: tk.priority === 'Critical' ? 'Critical' : tk.priority, desc: tk.description, subs: noteSubs(tk, r.subHours[i]).map(({ phase, title, hrs }) => ({ phase, title, hrs })), target, projectText: r.projectTexts[i] || '' };
     }));
     setNames(nm);
   };
@@ -74,7 +74,7 @@ export default function WeekPasteView({ api, ctx, go, plan }: Props & { plan: nu
     <Card>
       <div className="mb-2 flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => void copy()}>{copied ? 'Copied' : 'Copy template (for an AI chatbot)'}</button><button type="button" className={btnSecondary} onClick={() => setText(WEEK_NOTE_TEMPLATE)}>Type into the template here</button></div>
       <textarea aria-label="Weekly plan note" rows={24} className={`${inputCls} w-full font-mono text-xs`} value={text} placeholder={WEEK_NOTE_TEMPLATE} onChange={(e) => { setText(e.target.value); setError(''); }} />
-      <p className={`${muted} mt-1`}>Fields: Title, Project, Assignee, Priority, Due, Hours (split across the subtasks), Description, Subtasks (Phase: step | person | date). Phases: {PHASES.join(', ')}.</p>
+      <p className={`${muted} mt-1`}>Fields: Title, Project, Assignee, Priority, Due, Hours (split across the subtasks), Description, Subtasks (Phase: step | person | date, or Phase: step - 4h). Instead of a Project line on every task you can put PROJECT: name above a group of tasks. A WEEKLY PLAN header is ignored. Phases: {PHASES.join(', ')}.</p>
       {error && <div className="mt-2"><Warn tone="r">{error}</Warn></div>}
       <div className="mt-3 flex justify-end"><button type="button" className={btnPrimary} disabled={!text.trim()} onClick={read}>Parse and check</button></div>
     </Card>
