@@ -69,9 +69,9 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
     <div className="flex flex-wrap items-center gap-3"><H2>Tasks ({ts.length})</H2>
       <div className="basis-full"><FilterChips chips={bucketChips(ctx, all)} selected={sel.selected} onToggle={sel.toggle} onReset={sel.reset} hint="Showing all tasks. Pick a badge to filter." /></div>
       <span className="ml-auto flex flex-wrap gap-2"><ImportExisting api={api} ctx={ctx} pid={pr.id} /><PlanAll api={api} ctx={ctx} pid={pr.id} /><button type="button" className={btnSecondary} onClick={() => api.update((d) => { const t = newTask(d, pr.id); d.tasks.push(t); setAdding(t.id); })}>+ Add task</button>
-        <button type="button" className={btnPrimary} disabled={busy || !unsent.length || !pr.taskmandu_project_id} onClick={() => send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : !pr.taskmandu_project_id ? 'Link Taskmandu project first' : `Send ${unsent.length} to Taskmandu`}</button></span></div>
+        <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : `Send ${unsent.length} to Taskmandu${pr.taskmandu_project_id ? '' : ' (creates the project there)'}`}</button></span></div>
     {(() => { const bare = [...new Set(live.map((t) => ctx.people.find((p) => p.id === t.who)).filter((p) => p && !p.monthly).map((p) => p!.name))]; return bare.length ? <Warn>No cost rate yet for {bare.join(', ')}, so their tasks show NPR 0. Set monthly cost in Staff rates.</Warn> : null; })()}
-    {pr.kind === 'client' && !pr.taskmandu_project_id && <Warn tone="i">This client project is saved in PM only. Link an existing Taskmandu project above before publishing its tasks.</Warn>}
+    {pr.kind === 'client' && !pr.taskmandu_project_id && <Warn tone="i">This project is not in Taskmandu yet. Sending its tasks creates it there (or links the one with the same name).</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
     <NewTaskForm api={api} ctx={ctx} projectName={pr.name} id={adding} onClose={() => setAdding(null)} send={send} busy={busy} />
     {ts.filter((t) => t.id !== adding).map((t) => <TaskEditor key={t.id} api={api} ctx={ctx} task={t} send={send} busy={busy} />)}

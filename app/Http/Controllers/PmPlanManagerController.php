@@ -98,6 +98,33 @@ class PmPlanManagerController extends Controller
         } catch (Throwable) {
             // Matching falls back to the last mirror.
         }
+        // Projects that only exist here are created in Taskmandu first (reusing a Taskmandu project of the same name), so their tasks can be sent.
+        $projectErrors = [];
+        $needed = collect($data['task_ids'])->map(fn ($id) => collect($doc['tasks'])->first(fn ($t) => (int) $t['id'] === (int) $id))
+            ->filter(fn ($t) => $t && trim((string) $t['title']) !== '' && ! in_array($t['st'] ?? 'todo', ['cancelled', 'archived'], true) && empty($t['tmid']))
+            ->pluck('pid')->unique()->filter(fn ($pid) => empty($projects->get($pid)['taskmandu_project_id'] ?? null));
+        if ($needed->isNotEmpty()) {
+            try {
+                $existing = collect($sync->listProjects());
+            } catch (Throwable) {
+                $existing = collect();
+            }
+            foreach ($needed as $pid) {
+                $pi = collect($doc['projects'])->search(fn ($p) => (int) $p['id'] === (int) $pid);
+                if ($pi === false) {
+                    continue;
+                }
+                $name = trim((string) $doc['projects'][$pi]['name']);
+                try {
+                    $found = $existing->first(fn ($p) => mb_strtolower(trim((string) ($p['name'] ?? ''))) === mb_strtolower($name));
+                    $doc['projects'][$pi]['taskmandu_project_id'] = $found['_id'] ?? $sync->createProject($name, (string) ($doc['projects'][$pi]['sum'] ?? ''));
+                } catch (Throwable $e) {
+                    $projectErrors[$pid] = 'Could not create the project "'.$name.'" in Taskmandu: '.$e->getMessage();
+                }
+            }
+            $projects = collect($doc['projects'])->keyBy('id');
+        }
+
         $matches = $this->matches($doc);
 
         $payload = [];
@@ -122,7 +149,8 @@ class PmPlanManagerController extends Controller
             $person = $staff->get($task['who'] ?? '') ?? $this->employeePerson($task['who'] ?? '');
             $why = match (true) {
                 ! trim((string) $task['title']) => 'Add a task title first.',
-                ! $project || empty($project['taskmandu_project_id']) => 'Link the project to a Taskmandu project first.',
+                isset($projectErrors[$task['pid']]) => $projectErrors[$task['pid']],
+                ! $project || empty($project['taskmandu_project_id']) => 'This task has no project.',
                 ! $person || empty($person['employee_id']) => 'This person is not in Taskmandu, so the task stays here only.',
                 empty($task['due']) => 'Choose a due date first.',
                 ! empty($task['imported']) && ! ($request->boolean('update') && ! empty($task['tmid'])) => 'This task already exists in Taskmandu. Open it and use Update to change it.',

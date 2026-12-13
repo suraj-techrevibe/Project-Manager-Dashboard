@@ -37,7 +37,7 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
   // A task that is already in Taskmandu saves its edits there by itself, a moment after you stop typing.
   const sig = JSON.stringify([t.title.trim(), t.desc, t.who, t.due, t.pri, t.subs.map((s) => [s.phase, s.title, s.hrs])]);
   const proj = doc.projects.find((p) => p.id === t.pid);
-  const whyNot = !t.title.trim() ? 'Add a title first' : !proj?.taskmandu_project_id ? 'Link the project to a Taskmandu project first' : !t.who ? 'Choose an owner first' : custom ? 'This owner is not in Taskmandu' : !t.due ? 'Choose a due date first' : null;
+  const whyNot = !t.title.trim() ? 'Add a title first' : !t.who ? 'Choose an owner first' : custom ? 'This owner is not in Taskmandu' : !t.due ? 'Choose a due date first' : null;
   const last = useRef(sig); const pending = useRef(false); const latest = useRef({ send, id: t.id }); latest.current = { send, id: t.id };
   const [sync, setSync] = useState<'idle' | 'wait' | 'saving' | 'saved'>('idle');
   const syncable = sent && !custom && !!t.title.trim() && !!t.due && !!t.who && !['cancelled', 'archived'].includes(t.st);
