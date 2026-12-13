@@ -7,6 +7,12 @@ import { REASON_LABELS } from './reasons';
 export const HIDE_OPTIONS = ['Discussed', 'Completed', 'In review'];
 type View = { name: string; filter: CheckinFilter; hide: string[] };
 const KEY = 'pm.checkin.views';
+const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const PRESETS: Record<string, () => [string, string]> = {
+  'This week': () => { const d = new Date(), m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const e = new Date(m); e.setDate(m.getDate() + 6); return [iso(m), iso(e)]; },
+  'Next 7 days': () => { const d = new Date(), e = new Date(d); e.setDate(d.getDate() + 6); return [iso(d), iso(e)]; },
+  'This month': () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), iso(new Date(d.getFullYear(), d.getMonth() + 1, 0))]; },
+};
 const field = 'rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700';
 
 const loadViews = (): View[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { return []; } };
@@ -39,6 +45,17 @@ export default function Controls({ filter, setFilter, hide, setHide, statuses, p
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input value={filter.q} onChange={(e) => set('q', e.target.value)} placeholder="Search title, project, person" className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm sm:w-64" aria-label="Search items" />
+        <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-600">Due
+          <select aria-label="Date range preset" className={field} value="" onChange={(e) => { const r = PRESETS[e.target.value]?.(); if (r) setFilter({ ...filter, from: r[0], to: r[1] }); }}>
+            <option value="">{filter.from || filter.to ? 'Range…' : 'All dates'}</option>{Object.keys(PRESETS).map((k) => <option key={k}>{k}</option>)}
+          </select>
+          <input type="date" aria-label="From date" className={field} value={filter.from} onChange={(e) => set('from', e.target.value)} />
+          <span>to</span>
+          <input type="date" aria-label="To date" className={field} value={filter.to} onChange={(e) => set('to', e.target.value)} />
+          {(filter.from || filter.to) && <>
+            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={filter.keepRisky} onChange={(e) => set('keepRisky', e.target.checked)} />also overdue and blocked</label>
+            <button type="button" className="text-xs text-indigo-700 underline" onClick={() => setFilter({ ...filter, from: '', to: '' })}>All dates</button></>}
+        </span>
         <label className="flex items-center gap-1.5 text-sm text-slate-600">Sort
           <select value={filter.sort} onChange={(e) => set('sort', e.target.value as SortKey)} className={field}>
             {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => <option key={k} value={k}>{SORT_LABEL[k]}</option>)}

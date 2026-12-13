@@ -72,14 +72,17 @@ export const SOURCE_GROUPS: { key: string; label: string; sources: CheckinSource
   { key: 'request', label: 'Requests', sources: ['request'] },
 ];
 export type SortKey = 'risk' | 'due' | 'nudged';
-export type CheckinFilter = { sources: string[]; reasons: string[]; statuses: string[]; projects: string[]; more: string[]; q: string; sort: SortKey };
-export const EMPTY_FILTER: CheckinFilter = { sources: [], reasons: [], statuses: [], projects: [], more: [], q: '', sort: 'risk' };
+export type CheckinFilter = { sources: string[]; reasons: string[]; statuses: string[]; projects: string[]; more: string[]; q: string; sort: SortKey; from: string; to: string; keepRisky: boolean };
+export const EMPTY_FILTER: CheckinFilter = { sources: [], reasons: [], statuses: [], projects: [], more: [], q: '', sort: 'risk', from: '', to: '', keepRisky: true };
 export const FilterContext = createContext<CheckinFilter>(EMPTY_FILTER);
 export const MORE_OPTIONS = ['Has agreed note', 'Not discussed yet'];
 export const SORT_LABEL: Record<SortKey, string> = { risk: 'Risk score', due: 'Due date', nudged: 'Longest since nudge / follow-up' };
 
 /** True when any filter is set (the sort order is not a filter). */
-export const filtering = (f: CheckinFilter) => f.sources.length + f.reasons.length + f.statuses.length + f.projects.length + f.more.length > 0 || f.q.trim() !== '';
+export const filtering = (f: CheckinFilter) => f.sources.length + f.reasons.length + f.statuses.length + f.projects.length + f.more.length > 0 || f.q.trim() !== '' || f.from !== '' || f.to !== '';
+
+/** Items that stay visible outside the chosen date range when "also show overdue and blocked" is on. */
+const RANGE_KEEP = ['overdue', 'blocked', 'failed QA', 'request past due'];
 
 export function passesFilter(item: CheckinItem, f: CheckinFilter, tick?: CheckinTick): boolean {
   if (f.sources.length && !SOURCE_GROUPS.some((g) => f.sources.includes(g.label) && g.sources.includes(item.source))) return false;
@@ -88,6 +91,11 @@ export function passesFilter(item: CheckinItem, f: CheckinFilter, tick?: Checkin
   if (f.projects.length && !(item.project && f.projects.includes(item.project))) return false;
   if (f.more.includes('Has agreed note') && !tick?.note) return false;
   if (f.more.includes('Not discussed yet') && tick?.discussed_at) return false;
+  if (f.from || f.to) {
+    const inRange = !!item.due && (!f.from || item.due >= f.from) && (!f.to || item.due <= f.to);
+    const risky = item.reasons.some((r) => RANGE_KEEP.includes(r.label));
+    if (!inRange && !(f.keepRisky && risky)) return false;
+  }
   const q = f.q.trim().toLowerCase();
   return !q || `${item.title} ${item.project ?? ''} ${item.people.join(' ')} ${item.detail ?? ''}`.toLowerCase().includes(q);
 }
