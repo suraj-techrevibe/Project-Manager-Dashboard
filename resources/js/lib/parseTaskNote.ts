@@ -54,7 +54,7 @@ function findProject(name: string, projects: Project[]): Project | undefined {
 }
 const priority = (v: string): TaskPriority => { const s = norm(v); return s.startsWith('crit') ? 'Critical' : s.startsWith('h') ? 'High' : s.startsWith('l') ? 'Low' : 'Medium'; };
 
-export type ParsedNote = { tickets: EditableTicket[]; warnings: string[] };
+export type ParsedNote = { tickets: EditableTicket[]; warnings: string[]; projectTexts: string[] };
 
 /** Turns a pasted note in the template format into prefilled tickets. Anything it cannot match is left empty and reported. */
 export function parseTaskNote(text: string, employees: Employee[], projects: Project[], fallbackDue = ''): ParsedNote {
@@ -86,7 +86,8 @@ export function parseTaskNote(text: string, employees: Employee[], projects: Pro
     cur!.desc.push(t);
   }
 
-  const tickets = raws.filter((r) => r.title || r.desc.length || r.subs.length).map((r, i) => {
+  const kept = raws.filter((r) => r.title || r.desc.length || r.subs.length);
+  const tickets = kept.map((r, i) => {
     const label = `Task ${i + 1}${r.title ? ` (${r.title.slice(0, 40)})` : ''}`;
     const proj = findProject(r.project, projects); const who = findPerson(r.assignee, employees);
     if (r.project && !proj) warnings.push(`${label}: project "${r.project}" is not in Taskmandu. Pick it in the form.`);
@@ -106,5 +107,24 @@ export function parseTaskNote(text: string, employees: Employee[], projects: Pro
     });
   });
   if (!tickets.length) warnings.push('Nothing to fill. Start each task with "TASK 1" and use lines like "Title: …".');
-  return { tickets, warnings };
+  return { tickets, warnings, projectTexts: kept.map((r) => r.project.trim()) };
 }
+
+/** The exact template for a whole week: the same task blocks as the New task form, each naming its Project. */
+export const WEEK_NOTE_TEMPLATE = `Write the whole week below in exactly this format. One block per task. Put the exact project name on every task. Leave a line out if unknown.
+
+TASK 1
+Title: Short, clear task name
+Project: Exact project name
+Assignee: Person's full name
+Priority: Low | Medium | High | Critical
+Due: 14 Dec 2026
+Hours: 6
+Description: What needs doing, why, and what "done" looks like.
+Subtasks:
+- Build: First step | Person's full name | 12 Dec 2026
+- Test: Second step | Person's full name | 13 Dec 2026
+
+TASK 2
+Title: ...
+Project: ...`;

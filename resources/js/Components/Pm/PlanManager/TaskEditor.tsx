@@ -127,6 +127,13 @@ function ensureProject(d: Doc, tm: { _id: string; name: string }): number {
   const id = d.nid++; d.projects.push({ id, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); return id;
 }
 
+/** The task form's subtask rows for a parsed note task: a "Phase: step" prefix picks the phase, and the Hours total is split evenly. */
+export function noteSubs(tk: { subtasks: { title: string }[]; estimate_hours: number | string }): { phase: string; title: string; hrs: number; act: '' }[] {
+  const total = Number(tk.estimate_hours) || 0; const rows = tk.subtasks; const per = rows.length ? Math.round((total / rows.length) * 4) / 4 : total;
+  if (!rows.length) return [{ phase: 'Build', title: '', hrs: total, act: '' }];
+  return rows.map((sb) => { const m = sb.title.match(/^(Planning|Requirements|Build|Test|QA|Rework)\s*:\s*(.*)$/i); const phase = m ? (PHASES.find((x) => x.toLowerCase() === m[1].toLowerCase()) ?? 'Build') : 'Build'; return { phase, title: m ? m[2] : sb.title, hrs: per, act: '' as const }; });
+}
+
 /** Paste tasks written in the template format (e.g. by an AI chatbot): each TASK block becomes a task in the chosen business. */
 export function PasteTasks({ api, ctx, pid, pick, plan, onPlanned, into }: { api: PlanApi; ctx: Ctx; pid?: number; pick: string; plan?: Plan; onPlanned?: (taskId: number) => void; into?: number }) {
   const [open, setOpen] = useState(false); const [text, setText] = useState(TASK_NOTE_TEMPLATE); const [notes, setNotes] = useState<string[]>([]); const [copied, setCopied] = useState(false);
@@ -148,10 +155,7 @@ export function PasteTasks({ api, ctx, pid, pick, plan, onPlanned, into }: { api
         const draft = i === 0 && into !== undefined ? d.tasks.find((x) => x.id === into) : undefined;
         const t = draft ?? newTask(d, target, who); if (draft && who) t.who = who; t.title = tk.title; t.desc = tk.description; t.pri = (tk.priority === 'Critical' ? 'Critical' : tk.priority) as Task['pri'];
         if (tk.dueDate) t.due = tk.dueDate; if (plan && (t.due < plan.start || t.due > plan.end)) t.due = plan.end;
-        const total = Number(tk.estimate_hours) || 0; const rows = tk.subtasks.length ? tk.subtasks : [];
-        const per = rows.length ? Math.round((total / rows.length) * 4) / 4 : total;
-        t.subs = rows.length ? rows.map((sb) => { const m = sb.title.match(/^(Planning|Requirements|Build|Test|QA|Rework)\s*:\s*(.*)$/i); const phase = m ? (PHASES.find((x) => x.toLowerCase() === m[1].toLowerCase()) ?? 'Build') : 'Build'; return { id: d.nid++, phase, title: m ? m[2] : sb.title, hrs: per, act: '' }; })
-          : [{ id: d.nid++, phase: 'Build', title: '', hrs: total, act: '' }];
+        t.subs = noteSubs(tk).map((x) => ({ id: d.nid++, ...x }));
         if (!draft) { d.tasks.push(t); made.push(t.id); }
       });
     });
