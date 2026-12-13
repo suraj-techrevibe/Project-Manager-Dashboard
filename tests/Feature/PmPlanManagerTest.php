@@ -69,6 +69,8 @@ class PmPlanManagerTest extends TestCase
         $this->putJson('/pm/api/plan-manager', ['revision' => 1, 'doc' => $doc])->assertOk();
 
         $sync = \Mockery::mock(TaskmanduSync::class); $sync->shouldReceive('run')->once();
+        $sync->shouldReceive('listProjects')->once()->andReturn([]);
+        $sync->shouldReceive('createProject')->once()->with('Loose', '')->andThrow(new \RuntimeException('no permission'));
         $publisher = \Mockery::mock(PmMeetingTicketController::class);
         $publisher->shouldReceive('publishTickets')->once()->withArgs(function (array $tickets, string $by, bool $update) {
             $t = $tickets[0];
@@ -84,10 +86,30 @@ class PmPlanManagerTest extends TestCase
         $byId = collect($res->json('results'))->keyBy('task_id');
         $this->assertTrue($byId[10]['ok']);
         $this->assertStringContainsString('not in Taskmandu', $byId[20]['error']);
-        $this->assertStringContainsString('Link the project', $byId[30]['error']);
+        $this->assertStringContainsString('Could not create the project "Loose"', $byId[30]['error']);
         $tasks = collect($res->json('doc.tasks'))->keyBy('id');
         $this->assertSame('tm1', $tasks[10]['tmid']);
         $this->assertArrayNotHasKey('tmid', $tasks[20]);
+    }
+
+    public function test_send_creates_a_missing_project_in_taskmandu_then_sends_its_tasks(): void
+    {
+        $doc = $this->doc([
+            'projects' => [['id' => 2, 'taskmandu_project_id' => null, 'name' => 'Loose', 'sum' => '']],
+            'tasks' => [['id' => 30, 'pid' => 2, 'title' => 'First task', 'desc' => '', 'who' => 'EMP-001', 'due' => '2026-12-10', 'pri' => 'Low', 'st' => 'todo', 'doneOn' => '', 'subs' => []]],
+        ]);
+        $this->putJson('/pm/api/plan-manager', ['revision' => 1, 'doc' => $doc])->assertOk();
+        $sync = \Mockery::mock(TaskmanduSync::class); $sync->shouldReceive('run')->once();
+        $sync->shouldReceive('listProjects')->once()->andReturn([['_id' => 'zzzz', 'name' => 'Other']]);
+        $sync->shouldReceive('createProject')->once()->with('Loose', '')->andReturn('bbbbbbbbbbbbbbbbbbbbbbbb');
+        $publisher = \Mockery::mock(PmMeetingTicketController::class);
+        $publisher->shouldReceive('publishTickets')->once()->withArgs(fn (array $t) => $t[0]['project_id'] === 'bbbbbbbbbbbbbbbbbbbbbbbb')->andReturn(['results' => [['index' => 0, 'ok' => true, 'task_id' => 'tm9', 'action' => 'created']]]);
+        $this->app->instance(TaskmanduSync::class, $sync);
+        $this->app->instance(PmMeetingTicketController::class, $publisher);
+
+        $res = $this->postJson('/pm/api/plan-manager/send', ['task_ids' => [30]])->assertOk();
+        $this->assertTrue($res->json('results.0.ok'));
+        $this->assertSame('bbbbbbbbbbbbbbbbbbbbbbbb', $res->json('doc.projects.0.taskmandu_project_id'));
     }
 
     public function test_a_task_that_already_exists_in_taskmandu_is_linked_not_created_again(): void
