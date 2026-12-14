@@ -1,4 +1,6 @@
 import PageGuide from './PageGuide';
+import SyncButton from './SyncButton';
+import type { ComponentProps } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ScrollToTop from '@/Components/ScrollToTop';
@@ -48,6 +50,7 @@ interface Props {
   onBusinessChange?: (id: string) => void;
   /** Content of a dock sheet. `close` lets the sheet's own buttons dismiss it before navigating. */
   renderSheet?: (key: DockSheet, close: () => void) => ReactNode;
+  sync: ComponentProps<typeof SyncButton>;
   children: ReactNode;
 }
 
@@ -186,7 +189,7 @@ function UserCard({ name, email }: { name: string; email: string }) {
  * The frame around the whole PM dashboard: a fixed dark sidebar on desktop, a top bar with a slide-over
  * menu on phones/tablets, and a sticky page header (title, search, shortcut) over the content.
  */
-export default function PmShell({ page, attention = 0, onOpenSearch, businesses = [], businessId = 'all', onBusinessChange, renderSheet, children }: Props) {
+export default function PmShell({ page, attention = 0, onOpenSearch, businesses = [], businessId = 'all', onBusinessChange, renderSheet, sync, children }: Props) {
   useEffect(() => installPasteMedia(), []); // paste / drop images into any text box
   const user = usePage().props.auth.user;
   const [drawer, setDrawer] = useState(false);
@@ -241,6 +244,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
             <p className="hidden truncate text-xs text-slate-500 sm:block">{PM_LOOK[page].blurb}</p>
           </div>
           <PageGuide page={page} title={current.label} />
+          <SyncButton {...sync} />
           {onBusinessChange && businesses.length > 0 && (
             <label className="flex shrink-0 items-center gap-2">
               <span className="sr-only">Project</span>

@@ -111,6 +111,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::put('routine', [PmRoutineController::class, 'save'])->name('routine.save');
     Route::post('routine/{day}/catch-up', [PmRoutineController::class, 'catchUp'])->where('day', '\\d{4}-\\d{2}-\\d{2}')->name('routine.catch-up');
     Route::post('sync', [PmController::class, 'sync'])->name('sync');
+    Route::get('sync-status', [PmController::class, 'syncStatus'])->name('sync-status');
     Route::get('digest', [PmController::class, 'digest'])->name('digest');
     Route::post('digest/send', [PmController::class, 'digestSend'])->name('digest.send');
     Route::post('cards/{card}/nudged', [PmController::class, 'nudged'])->name('nudged');

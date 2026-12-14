@@ -60,6 +60,12 @@ class PmController extends Controller
         return response()->json($this->todayPayload());
     }
 
+    /** When the last successful sync finished; polled by the top-bar button. */
+    public function syncStatus(): JsonResponse
+    {
+        return response()->json(['last_synced_at' => Cache::get('pm.last_synced_at')]);
+    }
+
     /** Pulls from Taskmandu right now, then returns the refreshed Today data. */
     public function sync(): JsonResponse
     {

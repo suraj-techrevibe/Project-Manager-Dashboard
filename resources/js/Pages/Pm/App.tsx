@@ -65,6 +65,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [showDigest, setShowDigest] = useState(false);
   const [digestLoading, setDigestLoading] = useState(false);
   const [digestText, setDigestText] = useState<string | null>(null);
@@ -139,6 +140,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
   const handleSync = async () => {
     setSyncing(true);
     setSyncNotice(false);
+    setSyncError(null);
     const noticeTimer = window.setTimeout(() => setSyncNotice(true), 10_000);
     try {
       await pmApi.sync();
@@ -149,6 +151,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
         ?? (e as { response?: { data?: { message?: string } } })?.response?.data?.message
         ?? (e instanceof Error ? e.message : null);
       setTodayError(message ? `Sync failed: ${message}` : "Couldn't sync Today.");
+      setSyncError(message ? `Sync failed: ${message}` : 'Sync failed.');
     } finally {
       window.clearTimeout(noticeTimer);
       setSyncing(false);
@@ -291,6 +294,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
 
   return (
     <PmShell
+      sync={{ lastSyncedAt: today?.lastSyncedAt ?? null, syncing, failed: syncError, onSync: () => void handleSync() }}
       page={page}
       attention={attention}
       onOpenSearch={() => setQuickSearchOpen(true)}

@@ -376,9 +376,6 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={p.onSync} disabled={p.syncing} className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow hover:bg-slate-100 disabled:opacity-60">
-                {p.syncing ? 'Syncing…' : 'Sync now'}
-              </button>
               <button onClick={p.onCopyStandup} className="rounded-xl border border-white/30 px-4 py-2 text-sm font-medium text-white hover:bg-white/10">
                 Copy stand-up
               </button>
