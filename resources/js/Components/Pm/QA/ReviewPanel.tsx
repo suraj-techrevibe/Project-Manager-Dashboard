@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Linkify from '../Linkify';
+import { SafeImage } from '../SafeImage';
 import axios from 'axios';
 import { button, dateTime, errorMessage, heading, input, itemUrl, primary, stageClass, type Live, type Project, type QAItem, type Site, type Stage, type TComment } from './types';
 import { Combo, splitNames } from './Combo';
@@ -199,7 +200,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
       {item.screenshots.length === 0
         ? <p className="mt-1 text-xs text-slate-500">No screenshots yet.</p>
         : <div className="mt-2 grid grid-cols-3 gap-2">{item.screenshots.map(s => <div key={s.id} className="group relative">
-            <a href={s.url} target="_blank" rel="noreferrer"><img src={s.url} alt={s.name} className="h-20 w-full rounded-lg border object-cover"/></a>
+            <a href={s.url} target="_blank" rel="noreferrer"><SafeImage src={s.url} alt={s.name} className="h-20 w-full rounded-lg border object-cover"/></a>
             <button className="absolute right-1 top-1 rounded bg-white/90 px-1.5 text-xs text-rose-700 shadow" aria-label="Remove screenshot" disabled={busy} onClick={() => void run(() => axios.delete(`${base}/screenshots/${s.id}`), 'Could not remove the screenshot.')}>✕</button>
           </div>)}</div>}
     </div>

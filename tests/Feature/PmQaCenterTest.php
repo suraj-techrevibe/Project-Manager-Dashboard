@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -240,6 +241,49 @@ class PmQaCenterTest extends TestCase
 
         $this->deleteJson($url.'/screenshots/'.$shot['id'])->assertOk()->assertJsonCount(0, 'item.screenshots');
         Storage::disk('public')->assertMissing($shot['path']);
+    }
+
+    public function test_screenshots_go_to_r2_when_configured_and_are_removed_from_it(): void
+    {
+        Storage::fake('public');
+        config(['services.r2' => [
+            'account_id' => 'acc', 'access_key_id' => 'AKID', 'secret_access_key' => 'secret',
+            'bucket' => 'media', 'public_url' => 'https://cdn.example.com', 'endpoint' => null, 'max_mb' => 10,
+        ]]);
+        Http::fake(['*' => Http::response('', 200)]);
+        $user = User::factory()->create();
+        $this->site($user, 'EventTickets', 'Tickets');
+        $item = $this->newItem($user, 'Tickets')->json('item');
+        $url = '/pm/api/qa-center/items/issue/'.$item['id'];
+
+        $shot = $this->actingAs($user)->post($url.'/screenshots', ['file' => UploadedFile::fake()->image('Login Bug.png')], ['Accept' => 'application/json'])
+            ->assertCreated()->json('item.screenshots.0');
+
+        $this->assertSame('r2', $shot['disk']);
+        $this->assertStringStartsWith('https://cdn.example.com/qa-center/'.$user->id.'/', $shot['url']);
+        $this->assertEmpty(Storage::disk('public')->allFiles(), 'nothing should be written to the local disk');
+        Http::assertSent(fn ($r) => $r->method() === 'PUT' && str_contains($r->url(), '/media/qa-center/'));
+
+        $this->deleteJson($url.'/screenshots/'.$shot['id'])->assertOk()->assertJsonCount(0, 'item.screenshots');
+        Http::assertSent(fn ($r) => $r->method() === 'DELETE' && str_contains($r->url(), $shot['key']));
+    }
+
+    public function test_a_failed_r2_upload_reports_an_error_and_saves_no_screenshot(): void
+    {
+        config(['services.r2' => [
+            'account_id' => 'acc', 'access_key_id' => 'AKID', 'secret_access_key' => 'secret',
+            'bucket' => 'media', 'public_url' => 'https://cdn.example.com', 'endpoint' => null, 'max_mb' => 10,
+        ]]);
+        Http::fake(['*' => Http::response('<Error><Code>SignatureDoesNotMatch</Code></Error>', 403)]);
+        $user = User::factory()->create();
+        $this->site($user, 'EventTickets', 'Tickets');
+        $item = $this->newItem($user, 'Tickets')->json('item');
+        $url = '/pm/api/qa-center/items/issue/'.$item['id'];
+
+        $this->actingAs($user)->post($url.'/screenshots', ['file' => UploadedFile::fake()->image('shot.png')], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonValidationErrors('file');
+
+        $this->assertSame([], PmQaIssue::query()->find($item['id'])->qa_screenshots ?? []);
     }
 
     public function test_backfill_numbers_existing_records_in_creation_order_per_business(): void

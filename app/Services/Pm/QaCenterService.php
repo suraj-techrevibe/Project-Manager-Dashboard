@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Everything behind the QA Center tab.
@@ -675,17 +676,41 @@ class QaCenterService
 
     // ---------------------------------------------------------------- screenshots
 
+    /**
+     * Screenshots go to Cloudflare R2 when it is configured, the same store pasted media uses.
+     * The local `public` disk is only a fallback: on hosts with an ephemeral disk (Render, Fly,
+     * most containers) files saved there vanish on the next deploy or restart while the database
+     * row keeps pointing at them, which shows up as a broken image and a 404.
+     */
     public function addScreenshot(Model $item, UploadedFile $file, User $user): void
     {
-        $path = $file->store('qa-center/'.$user->id, 'public');
-        $shots = $item->qa_screenshots ?? [];
-        $shots[] = [
+        $r2 = app(R2Client::class);
+        $shot = [
             'id' => (string) Str::uuid(),
             'name' => $file->getClientOriginalName(),
-            'path' => $path,
-            'url' => url(Storage::disk('public')->url($path)),
             'created_at' => now()->toIso8601String(),
         ];
+
+        if ($r2->configured()) {
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'png');
+            $base = Str::limit(Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: 'screenshot', 60, '');
+            $key = 'qa-center/'.$user->id.'/'.date('Y/m').'/'.Str::lower(Str::random(12)).'-'.$base.'.'.$ext;
+
+            try {
+                $r2->put($key, (string) file_get_contents($file->getRealPath()), $file->getMimeType() ?: 'application/octet-stream');
+            } catch (Throwable $e) {
+                report($e);
+                throw ValidationException::withMessages(['file' => "Couldn't save the screenshot to storage. ".$e->getMessage()]);
+            }
+
+            $shot += ['disk' => 'r2', 'key' => $key, 'url' => $r2->publicUrl($key)];
+        } else {
+            $path = $file->store('qa-center/'.$user->id, 'public');
+            $shot += ['disk' => 'public', 'path' => $path, 'url' => url(Storage::disk('public')->url($path))];
+        }
+
+        $shots = $item->qa_screenshots ?? [];
+        $shots[] = $shot;
         $item->qa_screenshots = $shots;
         $this->log($item, 'Screenshot added', $user);
         $item->save();
@@ -698,9 +723,7 @@ class QaCenterService
         if (! $target) {
             return false;
         }
-        if (! empty($target['path'])) {
-            Storage::disk('public')->delete($target['path']);
-        }
+        $this->deleteScreenshotFile($target);
         $item->qa_screenshots = array_values(array_filter($shots, fn ($s) => ($s['id'] ?? null) !== $screenshotId));
         $this->log($item, 'Screenshot removed', $user);
         $item->save();
@@ -712,14 +735,26 @@ class QaCenterService
     public function delete(PmQaIssue $issue): void
     {
         foreach (($issue->qa_screenshots ?? []) as $shot) {
-            if (! empty($shot['path'])) {
-                Storage::disk('public')->delete($shot['path']);
-            }
+            $this->deleteScreenshotFile($shot);
         }
         DB::transaction(function () use ($issue) {
             PmQaCheck::query()->where('item_type', self::ISSUE)->where('item_id', $issue->id)->delete();
             $issue->delete();
         });
+    }
+
+    /** Removes the stored file for one screenshot. Never throws: a missing file must not block removing the row. */
+    private function deleteScreenshotFile(array $shot): void
+    {
+        try {
+            if (($shot['disk'] ?? null) === 'r2' && ! empty($shot['key'])) {
+                app(R2Client::class)->delete($shot['key']);
+            } elseif (! empty($shot['path'])) {
+                Storage::disk('public')->delete($shot['path']);
+            }
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     // ---------------------------------------------------------------- helpers

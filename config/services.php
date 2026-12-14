@@ -58,6 +58,8 @@ return [
     'email' => env('TASKMANDU_EMAIL'),
     'password' => env('TASKMANDU_PASSWORD'),
     'frontend_url' => env('TASKMANDU_FRONTEND_URL'),
+    // Only needed when Taskmandu serves /uploads somewhere other than the API host's root.
+    'uploads_url' => env('TASKMANDU_UPLOADS_URL'),
 ],
 
 // Cloudflare R2 (S3-compatible). Media attached to tasks/sub-tasks is stored here;
