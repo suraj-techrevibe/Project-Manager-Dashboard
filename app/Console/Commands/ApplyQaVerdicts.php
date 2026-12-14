@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\PmCard;
+use App\Models\PmQaTaskReview;
+use App\Services\Pm\QaStage;
+use App\Services\Pm\QaTaskmanduService;
+use Illuminate\Console\Command;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Pushes QA verdicts recorded in the QA Center to Taskmandu when Taskmandu still disagrees:
+ * Passed -> Completed (review APPROVED), Failed -> Assigned (review CHANGES_REQUESTED).
+ */
+class ApplyQaVerdicts extends Command
+{
+    protected $signature = 'pm:qa:apply-verdicts {--dry-run : List what would change without calling Taskmandu} {--code=* : Only these QA codes}';
+
+    protected $description = 'Apply recorded QA Pass/Fail verdicts to Taskmandu tasks that are still out of step';
+
+    public function handle(QaTaskmanduService $taskmandu): int
+    {
+        $failures = 0;
+        $reviews = PmQaTaskReview::query()
+            ->whereIn('qa_stage', [QaStage::PASSED, QaStage::FAILED])
+            ->whereNotNull('task_id')
+            ->when($this->option('code'), fn ($q, $codes) => $q->whereIn('qa_code', $codes))
+            ->orderBy('id')->get();
+
+        foreach ($reviews as $review) {
+            $passed = $review->qa_stage === QaStage::PASSED;
+            $card = PmCard::query()->where('task_id', $review->task_id)
+                ->when(filled($review->project_id), fn ($q) => $q->where('project_id', $review->project_id))->first();
+            if (! $card || ! $this->outOfStep($card, $passed)) {
+                continue;
+            }
+            $line = sprintf('%s %s: %s/%s -> %s', $review->qa_code, $passed ? 'Pass' : 'Fail', $card->status, $card->review_status, $passed ? 'Completed' : 'Assigned');
+            if ($this->option('dry-run')) {
+                $this->line('would apply '.$line);
+
+                continue;
+            }
+            try {
+                $taskmandu->applyVerdict($review, $passed, $passed ? 'QA passed in the QA Center.' : (string) ($review->qa_fail_note ?: 'Failed QA. See the QA Center.'));
+                $this->info('applied '.$line);
+            } catch (ValidationException $e) {
+                $failures++;
+                $this->error($review->qa_code.': '.implode(' ', collect($e->errors())->flatten()->all()));
+            }
+        }
+
+        return $failures ? self::FAILURE : self::SUCCESS;
+    }
+
+    private function outOfStep(PmCard $card, bool $passed): bool
+    {
+        return $passed
+            ? $card->status !== 'Completed' || $card->review_status === 'PENDING'
+            : $card->status !== 'Assigned' || $card->review_status === 'PENDING';
+    }
+}

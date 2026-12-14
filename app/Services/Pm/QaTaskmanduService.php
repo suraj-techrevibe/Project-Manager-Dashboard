@@ -84,18 +84,28 @@ class QaTaskmanduService
     }
 
     /**
-     * QA's verdict on a task. Taskmandu holds a task that was submitted for review as Completed + reviewStatus
-     * PENDING and refuses every status change until that review is decided. So: try the plain status change, and
-     * when Taskmandu answers "review is pending", decide the review instead (approve, or return it with the
-     * failure note as feedback). Nothing is changed in either system when Taskmandu refuses.
+     * QA's verdict on a task. Pass completes the task (review APPROVED); Fail sends it back to the fail status
+     * (Assigned by default, review CHANGES_REQUESTED). Taskmandu keeps a submitted task's reviewStatus PENDING until
+     * the review is decided and refuses plain status changes meanwhile, so: try the status change; when Taskmandu
+     * says "review is pending", or accepts the status but still reports reviewStatus PENDING (a task that was already
+     * Completed), decide the review through its review call. Nothing is changed in either system when Taskmandu refuses.
      */
     public function applyVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): void
     {
         $returnTo = (string) config('pm.qa.fail_status', 'Assigned');
+        $wanted = $passed ? (string) config('pm.qa.pass_status', 'Completed') : $returnTo;
         try {
-            $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : $returnTo);
+            $res = $this->setStatus($review, $wanted);
+            if (strtoupper((string) data_get($res, 'data.reviewStatus', data_get($res, 'reviewStatus', ''))) !== 'PENDING') {
+                $this->syncMirror($review, $wanted, $passed ? 'APPROVED' : 'CHANGES_REQUESTED');
 
-            return;
+                return;
+            }
+            if (blank($review->project_id)) {
+                $this->syncMirror($review, $wanted, $passed ? 'APPROVED' : 'CHANGES_REQUESTED');
+
+                return;
+            }
         } catch (ValidationException $e) {
             $pending = str_contains(strtolower(implode(' ', $e->errors()['taskmandu'] ?? [])), 'review is pending');
             if (! $pending || blank($review->project_id)) {
@@ -110,6 +120,20 @@ class QaTaskmanduService
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['taskmandu' => 'Taskmandu did not accept the review decision, so nothing was changed here either. '.$e->getMessage()]);
         }
+        $this->syncMirror($review, $wanted, $passed ? 'APPROVED' : 'CHANGES_REQUESTED');
+    }
+
+    /** Reflect a decided verdict in the synced card right away, so the board agrees before the next sync. */
+    private function syncMirror(PmQaTaskReview $review, string $status, string $reviewStatus): void
+    {
+        try {
+            \App\Models\PmCard::query()
+                ->where('task_id', $review->task_id)
+                ->when(filled($review->project_id), fn ($q) => $q->where('project_id', $review->project_id))
+                ->update(['status' => $status, 'review_status' => $reviewStatus]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**
@@ -117,7 +141,7 @@ class QaTaskmanduService
      * Throws a ValidationException that says nothing was changed when Taskmandu refuses, so the caller
      * can stop before touching its own records.
      */
-    public function setStatus(PmQaTaskReview $review, string $status): void
+    public function setStatus(PmQaTaskReview $review, string $status): array
     {
         if (blank($review->task_id)) {
             throw ValidationException::withMessages(['task' => 'This QA item is not linked to a Taskmandu task, so its status can\'t be changed there.']);
@@ -140,6 +164,8 @@ class QaTaskmanduService
             ]);
             throw ValidationException::withMessages(['taskmandu' => "Taskmandu answered OK but kept the task as {$saved} instead of {$status}, so nothing was changed here either."]);
         }
+
+        return is_array($res) ? $res : [];
     }
 
     /**
