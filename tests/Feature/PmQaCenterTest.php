@@ -589,6 +589,25 @@ class PmQaCenterTest extends TestCase
         $this->assertStringContainsString('Taskmandu was not updated', collect($fresh->qa_history)->last()['message']);
     }
 
+    public function test_requeue_all_decided_resets_without_calling_taskmandu(): void
+    {
+        $user = User::factory()->create();
+        $review = $this->readyToPass(['project_id' => 'cccccccccccccccccccccccc', 'task_id' => 'dddddddddddddddddddddddd']);
+        $review->update(['qa_stage' => 'Passed', 'qa_status' => 'Passed', 'last_result' => 'Pass']);
+        $client = $this->mockTaskmandu();
+        $client->shouldNotReceive('patch');
+        $client->shouldNotReceive('post');
+
+        $this->actingAs($user)->postJson('/pm/api/qa-center/requeue-decided')->assertOk()->assertJson(['count' => 1]);
+
+        $fresh = $review->fresh();
+        $this->assertSame('Queue', $fresh->qa_stage);
+        $this->assertSame('Awaiting QA', $fresh->qa_status);
+        $this->assertNull($fresh->last_result);
+        $this->assertSame(1, (int) $fresh->cycle);
+        $this->assertSame(0, \App\Models\PmQaCheck::query()->where('item_type', 'task')->where('item_id', $review->id)->where('is_done', true)->count());
+    }
+
     public function test_failing_task_sends_it_to_pending_and_next_review_opens_new_cycle(): void
     {
         $user = User::factory()->create();

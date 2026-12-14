@@ -186,6 +186,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::prefix('qa-center')->name('qa-center.')->where(['kind' => 'issue|task', 'id' => '[0-9]+', 'check' => '[0-9]+'])->group(function () {
         Route::get('/', [PmQaCenterController::class, 'index'])->name('index');
         Route::post('apply-verdicts', [PmQaCenterController::class, 'applyVerdicts'])->name('apply-verdicts');
+        Route::post('requeue-decided', [PmQaCenterController::class, 'requeueDecided'])->name('requeue-decided'); // temporary
         Route::post('projects', [PmQaCenterController::class, 'storeProject'])->name('projects.store');
         Route::post('items', [PmQaCenterController::class, 'store'])->name('items.store');
         Route::patch('items/{kind}/{id}', [PmQaCenterController::class, 'update'])->name('items.update');

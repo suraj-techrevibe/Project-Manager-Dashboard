@@ -65,6 +65,12 @@ class PmQaCenterController extends Controller
         return response()->json(['ok' => $exit === 0, 'lines' => $lines]);
     }
 
+    /** TEMPORARY: see QaCenterService::requeueAllDecided(). */
+    public function requeueDecided(Request $request): JsonResponse
+    {
+        return response()->json(['count' => $this->qa->requeueAllDecided($request->user())]);
+    }
+
     public function update(Request $request, string $kind, int $id): JsonResponse
     {
         $item = $this->find($request, $kind, $id);

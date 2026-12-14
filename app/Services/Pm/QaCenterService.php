@@ -632,6 +632,41 @@ class QaCenterService
         }
     }
 
+    /**
+     * TEMPORARY: put every Passed/Failed item back into the Queue to be tested again. Dashboard only:
+     * Taskmandu is not called, so no status changes or comments happen there until the new verdict.
+     */
+    public function requeueAllDecided(User $user): int
+    {
+        $decided = [QaStage::PASSED, QaStage::FAILED];
+        $items = PmQaIssue::query()->where('created_by', $user->id)->whereIn('qa_stage', $decided)->get()
+            ->concat(PmQaTaskReview::query()->inQaCenter()->whereIn('qa_stage', $decided)->get());
+
+        DB::transaction(function () use ($items, $user) {
+            foreach ($items as $item) {
+                $kind = $item instanceof PmQaIssue ? self::ISSUE : self::TASK;
+                $this->checkQuery($item, $kind)->update(['is_done' => false]);
+                $item->qa_stage = QaStage::QUEUE;
+                $item->qa_fail_note = null;
+                if ($kind === self::ISSUE) {
+                    $item->status = QaStage::toIssueStatus(QaStage::QUEUE, $item->status);
+                } else {
+                    $item->fill([
+                        'qa_status' => 'Awaiting QA',
+                        // Stay listed, and don't let the next sync count this as a new round.
+                        'qa_keep' => true, 'qa_in_trigger' => true,
+                        'tested_at' => null, 'tested_by' => null, 'last_result' => null,
+                        'last_severity' => null, 'last_notes' => null, 'last_evidence_url' => null,
+                    ]);
+                }
+                $this->log($item, 'Back to queue', $user);
+                $item->save();
+            }
+        });
+
+        return $items->count();
+    }
+
     // ---------------------------------------------------------------- checklist
 
     /** @param array<int,string> $labels */

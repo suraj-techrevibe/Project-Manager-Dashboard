@@ -38,6 +38,16 @@ export default function QACenter() {
       await load(true);
     } catch { window.alert('Could not send verdicts to Taskmandu. Try again.'); } finally { setSyncing(false); }
   }
+  // Temporary: send every Passed/Failed item back to the Queue for another round of QA.
+  async function requeueDecided() {
+    if (!window.confirm('Send every Passed and Failed item back to the Queue? Checklists will be unticked.')) return;
+    setSyncing(true);
+    try {
+      const res = await axios.post<{ count: number }>('/pm/api/qa-center/requeue-decided');
+      window.alert(`${res.data.count} item(s) sent back to the Queue.`);
+      await load(true);
+    } catch { window.alert('Could not send items back to the Queue. Try again.'); } finally { setSyncing(false); }
+  }
   const rootRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -142,6 +152,7 @@ export default function QACenter() {
           </div>
         </details>
         <button className={button} disabled={syncing} onClick={() => void syncVerdicts()}>{syncing ? 'Sending…' : 'Send verdicts to Taskmandu'}</button>
+        <button className={button} disabled={syncing} onClick={() => void requeueDecided()}>Back to queue (all decided)</button>
         <button className={button} onClick={() => void load()}>Refresh</button>
         <button className={panel === 'item' ? button : primary} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>{panel === 'item' ? 'Cancel' : '+ QA item'}</button>
       </div>
