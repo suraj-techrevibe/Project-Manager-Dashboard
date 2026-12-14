@@ -821,6 +821,10 @@ class QaCenterService
             'remarks' => $item->qa_remarks,
             'history' => array_values($item->qa_history ?? []),
             'created_at' => $item->created_at?->toIso8601String(),
+            // When the Taskmandu task was submitted for review (entered this QA round); null for site checks.
+            'submitted_at' => $kind === self::TASK ? $item->triggered_at?->toIso8601String() : null,
+            // When QA last recorded a Pass or Fail on it; null while it is still in the queue or being retested.
+            'decided_at' => $kind === self::TASK && in_array($item->qa_stage, [QaStage::PASSED, QaStage::FAILED], true) ? $item->tested_at?->toIso8601String() : null,
             'updated_at' => $item->updated_at?->toIso8601String(),
         ] + $own;
     }

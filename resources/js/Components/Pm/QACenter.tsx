@@ -179,7 +179,7 @@ export default function QACenter() {
             <div className="mt-1 break-words text-sm font-medium text-slate-900">{i.title}</div>
             <div className="mt-0.5 truncate text-xs text-slate-500">{[i.business, i.site, i.assignee].filter(Boolean).join(' · ') || 'No business or site'}</div>
             {remarksOnly && <div className="mt-1 line-clamp-2 break-words text-xs text-violet-700">{i.remarks}</div>}
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-400"><span>{i.checks.length ? `${done}/${i.checks.length} checked` : 'No checks'}{i.screenshots.length ? ` · ${i.screenshots.length} shot${i.screenshots.length > 1 ? 's' : ''}` : ''}</span><span>{dateTime(i.updated_at)}</span></div>
+            <div className="mt-1 flex items-center justify-between text-xs text-slate-400"><span>{i.checks.length ? `${done}/${i.checks.length} checked` : 'No checks'}{i.screenshots.length ? ` · ${i.screenshots.length} shot${i.screenshots.length > 1 ? 's' : ''}` : ''}</span><span className="text-right">{i.submitted_at ? <>Submitted on {dateTime(i.submitted_at)}</> : dateTime(i.updated_at)}{i.decided_at && <><br/>{i.stage === 'Passed' ? 'Passed' : 'Failed'} on {dateTime(i.decided_at)}</>}</span></div>
           </button>;
         })}
       </div>

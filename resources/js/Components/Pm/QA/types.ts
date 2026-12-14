@@ -33,6 +33,8 @@ export type QAItem = {
   remarks: string | null;
   history: HistoryEntry[];
   created_at: string;
+  submitted_at: string | null;
+  decided_at: string | null;
   updated_at: string;
 };
 

@@ -149,6 +149,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{item.source}</span>
         </div>
         <h3 className="mt-1 break-words text-base font-semibold text-slate-900">{item.title}</h3>
+        {(item.submitted_at || item.decided_at) && <p className="mt-0.5 text-xs text-slate-500">{item.submitted_at && <>Submitted on {dateTime(item.submitted_at)}</>}{item.submitted_at && item.decided_at && ' · '}{item.decided_at && <>QA decision ({item.stage}) on {dateTime(item.decided_at)}</>}</p>}
         <p className="text-xs text-slate-500">{[item.business, item.site, item.assignee].filter(Boolean).join(' · ') || 'No business or site'}</p>
       </div>
       <button className="shrink-0 rounded-lg border px-2.5 py-1.5 text-sm text-slate-600 md:hidden" onClick={onClose}>Back</button>
