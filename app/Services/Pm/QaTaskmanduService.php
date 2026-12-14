@@ -96,6 +96,25 @@ class QaTaskmanduService
      */
     public function applyVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): ?string
     {
+        $warning = $this->decideVerdict($review, $passed, $feedback);
+        // Taskmandu tasks only show comments, so a fail note must be posted there; the review feedback alone is
+        // not visible on the task. (When the verdict was recorded outside Taskmandu the comment is already posted.)
+        if ($warning === null && ! $passed && trim($feedback) !== '') {
+            $path = blank($review->project_id) ? '/tasks/'.$review->task_id.'/comments' : $this->base($review).'/comments';
+            try {
+                $this->client->post($path, ['text' => mb_substr("QA failed. {$feedback}", 0, 2000)]);
+            } catch (RuntimeException $e) {
+                report($e);
+
+                return 'The task was sent back, but the fail note could not be posted as a comment. Tell the developer directly.';
+            }
+        }
+
+        return $warning;
+    }
+
+    private function decideVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): ?string
+    {
         $returnTo = (string) config('pm.qa.fail_status', 'Assigned');
         try {
             $task = $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : $returnTo);

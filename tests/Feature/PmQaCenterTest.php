@@ -582,6 +582,10 @@ class PmQaCenterTest extends TestCase
         $client->shouldReceive('patch')->once()
             ->with('/projects/'.$projectId.'/tasks/'.$taskId, ['status' => 'Assigned'])
             ->andReturn([]);
+        // The fail note is posted as a comment, the only place a Taskmandu task shows it.
+        $client->shouldReceive('post')->once()
+            ->with('/projects/'.$projectId.'/tasks/'.$taskId.'/comments', ['text' => 'QA failed. Totals are wrong'])
+            ->andReturn([]);
 
         // One action records the failure and sends the Taskmandu task back to Assigned.
         $this->actingAs($user)->patchJson($url, ['stage' => 'Failed', 'fail_note' => 'Totals are wrong'])
