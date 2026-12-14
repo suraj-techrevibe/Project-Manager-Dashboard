@@ -103,7 +103,9 @@ export function isOverdue(
   if (
     !task.dueDate ||
     task.status === 'Completed' ||
-    task.status === 'Cancelled'
+    task.status === 'Cancelled' ||
+    (task.status as string) === 'Awaiting Review' ||
+    task.status === 'In Review'
   ) {
     return false;
   }

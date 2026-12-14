@@ -232,8 +232,10 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
         unverified: today.metrics.unverified,
         due_soon: today.metrics.due_soon,
         subtasks_incomplete: today.metrics.subtasks_incomplete,
+        in_qa: today.metrics.in_qa ?? 0,
+        sent_back: today.metrics.sent_back ?? 0,
       }
-    : { overdue: 0, blocked: 0, due_today: 0, stuck: 0, unassigned: 0, unverified: 0, due_soon: 0, subtasks_incomplete: 0 };
+    : { overdue: 0, blocked: 0, due_today: 0, stuck: 0, unassigned: 0, unverified: 0, due_soon: 0, subtasks_incomplete: 0, in_qa: 0, sent_back: 0 };
 
   // The synced mirror goes stale whenever the background sync fails, so overdue/blocked/due/no-owner/
   // incomplete-subtask numbers come from the live Taskmandu rows (same as All tasks) once they have loaded.
@@ -358,7 +360,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
                     // The full task list lives on the All tasks tab — open it with the matching quick filter.
                     const quick: Record<string, string> = {
                       blocking: 'blocked', blocked: 'blocked', duesoon: 'week', due_soon: 'week', due_today: 'week',
-                      unowned: 'unassigned', unassigned: 'unassigned', overdue: 'overdue', open: 'open', done_since: 'done',
+                      unowned: 'unassigned', unassigned: 'unassigned', overdue: 'overdue', in_qa: 'review', open: 'open', done_since: 'done',
                     };
                     visitPm('projects', { tq: quick[filter] ?? 'open' });
                   }}

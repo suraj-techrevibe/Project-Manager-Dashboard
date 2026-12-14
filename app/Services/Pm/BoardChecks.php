@@ -82,7 +82,7 @@ class BoardChecks
     private function overdue($today): array
     {
         $cards = $this->open()
-            ->filter(fn ($c) => $c->due_at && $c->due_at->lt($today))
+            ->filter(fn ($c) => $c->due_at && $c->due_at->lt($today) && ! FlagService::awaitingQa($c))
             ->sortBy(fn ($c) => $c->due_at->timestamp);
 
         $rows = $cards->map(function ($c) use ($today) {
@@ -228,7 +228,7 @@ class BoardChecks
         $rows = $groups->map(function (Collection $cards, $key) use ($today) {
             $done = $cards->where('status', 'Completed')->count();
             $open = $cards->count() - $done;
-            $overdue = $cards->filter(fn ($c) => $c->status !== 'Completed' && $c->due_at && $c->due_at->lt($today))->count();
+            $overdue = $cards->filter(fn ($c) => $c->status !== 'Completed' && $c->due_at && $c->due_at->lt($today) && ! FlagService::awaitingQa($c))->count();
             $blocked = $cards->where('status', 'Blocked')->count();
             $pct = $cards->count() ? (int) round($done / $cards->count() * 100) : 0;
             $name = $key === 'standalone' ? 'Standalone tasks' : ($cards->first()->project_name ?: 'Unnamed project');

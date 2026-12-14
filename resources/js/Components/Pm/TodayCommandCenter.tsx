@@ -34,6 +34,8 @@ export interface RiskProject {
   name: string;
   score: number;
   overdue: number;
+  in_qa: number;
+  sent_back: number;
   blocked: number;
   stuck: number;
   flags: number;
@@ -324,6 +326,8 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
   const KPIS: { key: FlagType; label: string; hint: string; tone: Tone; value: number }[] = [
     { key: 'overdue', label: 'Overdue', hint: 'Past the due date', tone: 'red', value: counts.overdue },
     { key: 'blocked', label: 'Blocked', hint: 'Waiting on a decision', tone: 'orange', value: counts.blocked },
+    { key: 'in_qa', label: 'In QA', hint: 'Waiting for review, not overdue', tone: 'indigo', value: counts.in_qa },
+    { key: 'sent_back', label: 'Sent back by QA', hint: 'Failed, with the developer again', tone: 'rose', value: counts.sent_back },
     { key: 'due_today', label: 'Due today', hint: 'Finish by end of day', tone: 'blue', value: counts.due_today },
     { key: 'stuck', label: 'Stuck 3+ days', hint: 'No movement', tone: 'amber', value: counts.stuck },
     { key: 'unassigned', label: 'No owner', hint: 'Nobody assigned', tone: 'violet', value: noOwner },

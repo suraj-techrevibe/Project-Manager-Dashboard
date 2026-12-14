@@ -18,6 +18,12 @@ class FlagService
     /** card_id => ISO time of the last nudge, filled by all() for flag(). */
     private array $nudged = [];
 
+    /** A task QA is looking at (or should be): not the developer's to chase, so it is never overdue or stuck. */
+    public static function awaitingQa(PmCard $c): bool
+    {
+        return in_array($c->status, ['Awaiting Review', 'In Review'], true) || strtoupper((string) $c->review_status) === 'PENDING';
+    }
+
     public function __construct(private TaskCategoryService $categories, private CapacityService $capacity) {}
 
     public function all(): Collection
@@ -48,6 +54,20 @@ class FlagService
                     $flags->push($this->flag($c, 'unverified', 'neutral', 'Marked done, not verified'));
                 }
                 continue;
+            }
+
+            // Waiting for QA: its own group, with how long it has waited. Overdue, due-soon and stuck are the
+            // developer's lists, and this task is no longer with the developer.
+            if (self::awaitingQa($c)) {
+                $d = $c->last_activity_at ? (int) $c->last_activity_at->diffInDays(now(), true) : 0;
+                $flags->push($this->flag($c, 'in_qa', $d >= 3 ? 'warning' : 'neutral', $d >= 1 ? "Waiting in QA {$d} ".Str::plural('day', $d) : 'Waiting in QA'));
+
+                continue;
+            }
+
+            // QA sent it back: with the developer again, so it still counts as overdue/stuck below.
+            if (strtoupper((string) $c->review_status) === 'CHANGES_REQUESTED') {
+                $flags->push($this->flag($c, 'sent_back', 'warning', 'Sent back by QA'));
             }
 
             if ($c->due_at && $c->due_at->lt($today)) {
@@ -98,6 +118,8 @@ class FlagService
             'due_today' => $n['due_today'] ?? 0,
             'due_soon' => $n['due_soon'] ?? 0,
             'subtasks_incomplete' => $n['subtasks_incomplete'] ?? 0,
+            'in_qa' => $n['in_qa'] ?? 0,
+            'sent_back' => $n['sent_back'] ?? 0,
         ];
     }
 

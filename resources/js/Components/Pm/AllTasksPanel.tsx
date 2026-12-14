@@ -146,6 +146,8 @@ const TASK_SORTS: SortOption<TaskSort>[] = [
   { value: 'created-asc', label: 'Created: oldest first' },
 ];
 
+/** With QA (not the developer): never overdue or due-soon. */
+const isInQa = (t: TaskRow) => t.status === 'Awaiting Review' || t.status === 'In Review';
 const isOpen = (t: TaskRow) => t.status !== 'Completed' && t.status !== 'Cancelled';
 const startOfToday = () => {
   const d = new Date();
@@ -159,11 +161,11 @@ export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassi
 const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) => boolean }[] = [
   { key: 'all', label: 'All', test: () => true },
   { key: 'open', label: 'Open', test: (t) => isOpen(t) },
-  { key: 'overdue', label: 'Overdue', test: (t, today) => isOpen(t) && (dueTime(t) ?? Infinity) < today },
+  { key: 'overdue', label: 'Overdue', test: (t, today) => isOpen(t) && !isInQa(t) && (dueTime(t) ?? Infinity) < today },
   { key: 'week', label: 'Due this week', test: (t, today) => isOpen(t) && dueTime(t) !== null && dueTime(t)! >= today && dueTime(t)! < today + 7 * 86_400_000 },
   { key: 'unassigned', label: 'No owner', test: (t) => isOpen(t) && t.assignees.length === 0 },
   { key: 'blocked', label: 'Blocked', test: (t) => isOpen(t) && t.status.toLowerCase().includes('block') },
-  { key: 'review', label: 'In review', test: (t) => t.status === 'In Review' },
+  { key: 'review', label: 'In QA', test: (t) => isInQa(t) },
   { key: 'done', label: 'Completed', test: (t) => t.status === 'Completed' },
 ];
 
@@ -180,10 +182,11 @@ export function liveFlagCounts(rows: TaskRow[]) {
   const open = rows.filter(isOpen);
   const due = (t: TaskRow) => dueTime(t);
   return {
-    overdue: open.filter((t) => (due(t) ?? Infinity) < today).length,
+    overdue: open.filter((t) => !isInQa(t) && (due(t) ?? Infinity) < today).length,
+    in_qa: open.filter(isInQa).length,
     blocked: open.filter((t) => t.status.toLowerCase().includes('block')).length,
-    due_today: open.filter((t) => due(t) === today).length,
-    due_soon: open.filter((t) => { const d = due(t); return d !== null && d > today && d <= today + 3 * DAY; }).length,
+    due_today: open.filter((t) => !isInQa(t) && due(t) === today).length,
+    due_soon: open.filter((t) => { const d = due(t); return !isInQa(t) && d !== null && d > today && d <= today + 3 * DAY; }).length,
     unassigned: open.filter((t) => t.assignees.length === 0).length,
     subtasks_incomplete: rows.filter((t) => t.status === 'Completed' && t.subs.some((s) => s.status !== 'Completed' && s.status !== 'Cancelled')).length,
   };

@@ -59,7 +59,7 @@ export function useBusinessScope(options: ScopeOption[]): BusinessScope {
   return { options, selectedId: selected ? selectedId : 'all', selected, setSelectedId, projectIds };
 }
 
-const METRIC_TYPES = ['overdue', 'stuck', 'blocked', 'unverified', 'unassigned', 'due_today', 'due_soon', 'subtasks_incomplete'] as const;
+const METRIC_TYPES = ['overdue', 'stuck', 'blocked', 'unverified', 'unassigned', 'due_today', 'due_soon', 'subtasks_incomplete', 'in_qa', 'sent_back'] as const;
 
 /**
  * Narrows the task-level parts of the Today payload to the selected project (business).
