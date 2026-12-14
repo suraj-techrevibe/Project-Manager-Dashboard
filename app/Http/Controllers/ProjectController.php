@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Pm\TaskmanduClient;
+use App\Services\Pm\TaskmanduMedia;
 use App\Services\Pm\TaskmanduSync;
 use App\Services\Pm\TaskmanduUploadClient;
 use App\Models\PmSubtask;
@@ -519,25 +520,13 @@ class ProjectController extends Controller
     }
 
     /**
-     * Add a download `url` to each project document. Taskmandu serves
-     * uploaded files statically at {origin}/uploads/{filePath}. Override with
-     * services.taskmandu.uploads_url if that's hosted somewhere else.
+     * Add a download `url` to each project document and make every task, sub-task
+     * and comment attachment a full URL. Taskmandu stores uploads as relative
+     * paths and serves them at {origin}/uploads/{path}; see TaskmanduMedia.
+     * Override with services.taskmandu.uploads_url if that's hosted elsewhere.
      */
     private function present(?array $project): ?array
     {
-        if (! $project) {
-            return $project;
-        }
-
-        $base = config('services.taskmandu.uploads_url')
-            ?: preg_replace('#/api/v\d+/?$#', '', rtrim((string) config('services.taskmandu.base_url'), '/')).'/uploads';
-
-        $project['documents'] = array_map(function ($d) use ($base) {
-            $d['url'] = ! empty($d['filePath']) ? rtrim($base, '/').'/'.ltrim($d['filePath'], '/') : null;
-
-            return $d;
-        }, $project['documents'] ?? []);
-
-        return $project;
+        return app(TaskmanduMedia::class)->presentProject($project);
     }
 }
