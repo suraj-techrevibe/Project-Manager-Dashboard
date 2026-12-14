@@ -220,6 +220,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
         }}>{m.label}</button>)}
     </div>
 
+    {/Taskmandu (was not updated|does not allow)/.test(item.history[item.history.length - 1]?.message ?? '') && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{item.history[item.history.length - 1]?.message}</p>}
     <div className="mt-4 border-t pt-3">
       <button className="text-sm font-medium text-slate-600" onClick={() => setShowHistory(v => !v)}>{showHistory ? 'Hide' : 'Show'} history ({item.history.length})</button>
       {showHistory && <ul className="mt-2 space-y-1 text-xs text-slate-600">{[...item.history].reverse().map((h, i) => <li key={i}><span className="text-slate-400">{dateTime(h.at)}</span> · {h.message}{h.by ? ` · ${h.by}` : ''}</li>)}</ul>}

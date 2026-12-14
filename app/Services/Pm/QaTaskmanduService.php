@@ -84,40 +84,81 @@ class QaTaskmanduService
     }
 
     /**
-     * QA's verdict on a task. Taskmandu holds a task that was submitted for review as Completed + reviewStatus
-     * PENDING and refuses every status change until that review is decided. So: try the plain status change, and
-     * when Taskmandu answers "review is pending", decide the review instead (approve, or return it with the
-     * failure note as feedback). Nothing is changed in either system when Taskmandu refuses.
+     * QA's verdict on a task. Taskmandu only lets a task change through its own review steps, so: try the plain
+     * status change, and follow what Taskmandu answers. A pending review is decided (approve, or return it with
+     * the failure note). A task that was never submitted is submitted and then approved.
+     *
+     * Some tasks cannot be changed in Taskmandu at all (completed tasks can't be reopened, and reviews left
+     * pending on a Completed task are refused). For those the QA result is still recorded here, a comment is
+     * left on the Taskmandu task, and the returned warning says why Taskmandu was not updated.
+     *
+     * Any other refusal throws, and nothing is changed here.
      */
-    public function applyVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): void
+    public function applyVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): ?string
     {
         $returnTo = (string) config('pm.qa.fail_status', 'Assigned');
         try {
-            $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : $returnTo);
-
-            return;
+            $task = $this->setStatus($review, $passed ? (string) config('pm.qa.pass_status', 'Completed') : $returnTo);
+            // Completed -> Completed is accepted but leaves a pending review open, so it still needs deciding.
+            if (! $passed || strtoupper((string) ($task['reviewStatus'] ?? '')) !== 'PENDING' || blank($review->project_id)) {
+                return null;
+            }
         } catch (ValidationException $e) {
-            $pending = str_contains(strtolower(implode(' ', $e->errors()['taskmandu'] ?? [])), 'review is pending');
-            if (! $pending || blank($review->project_id)) {
+            if (blank($review->project_id)) {
+                throw $e;
+            }
+            if ($this->refusedBecause($e, 'cannot be reopened')) {
+                return $this->recordOutsideTaskmandu($review, $passed, $feedback, 'completed tasks cannot be reopened there');
+            }
+            if ($passed && $this->refusedBecause($e, 'passes qa')) {
+                $this->review($review, 'post', '/submit-review', []);
+            } elseif (! $this->refusedBecause($e, 'review is pending')) {
                 throw $e;
             }
         }
+
         $body = $passed
             ? ['decision' => 'APPROVED', 'feedback' => $feedback]
             : ['decision' => 'CHANGES_REQUESTED', 'feedback' => mb_substr($feedback, 0, 2000), 'nextStatus' => $returnTo];
         try {
-            $this->client->patch($this->base($review).'/review', $body);
-        } catch (RuntimeException $e) {
-            throw ValidationException::withMessages(['taskmandu' => 'Taskmandu did not accept the review decision, so nothing was changed here either. '.$e->getMessage()]);
+            $this->review($review, 'patch', '/review', $body);
+        } catch (ValidationException $e) {
+            if (! $this->refusedBecause($e, 'out of sync')) {
+                throw $e;
+            }
+
+            return $this->recordOutsideTaskmandu($review, $passed, $feedback, 'its pending review is stuck');
         }
+
+        return null;
     }
 
     /**
-     * Set the Taskmandu task's status (QA uses this to mark a passed task Completed).
+     * QA wants a passed task tested again. Returns a warning when Taskmandu can't move the task back.
+     */
+    public function requeue(PmQaTaskReview $review): ?string
+    {
+        try {
+            $this->setStatus($review, 'Pending');
+        } catch (ValidationException $e) {
+            if (! $this->refusedBecause($e, 'cannot be reopened') && ! $this->refusedBecause($e, 'review is pending')) {
+                throw $e;
+            }
+
+            return 'Re-opened in QA only. Taskmandu does not allow this task to be moved back to Pending.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Set the Taskmandu task's status and return the saved task (empty when the response doesn't carry it).
      * Throws a ValidationException that says nothing was changed when Taskmandu refuses, so the caller
      * can stop before touching its own records.
+     *
+     * @return array<string,mixed>
      */
-    public function setStatus(PmQaTaskReview $review, string $status): void
+    public function setStatus(PmQaTaskReview $review, string $status): array
     {
         if (blank($review->task_id)) {
             throw ValidationException::withMessages(['task' => 'This QA item is not linked to a Taskmandu task, so its status can\'t be changed there.']);
@@ -130,16 +171,54 @@ class QaTaskmanduService
             throw ValidationException::withMessages(['taskmandu' => "Taskmandu did not accept the change to {$status}, so nothing was changed here either. ".$e->getMessage()]);
         }
 
-        // Taskmandu can answer 200 and still leave the status as it was. When the response carries the task,
-        // check it, so a silent no-op shows an error instead of QA saying Completed while Taskmandu says In Review.
-        $saved = data_get($res, 'data.status', data_get($res, 'status'));
+        // A project task update answers with the whole project, so look the task up in it.
+        $task = blank($review->project_id)
+            ? data_get($res, 'data', $res)
+            : $this->findTask((array) data_get($res, 'data.tasks', []), (string) $review->task_id);
+        $task = is_array($task) ? $task : [];
+
+        // Taskmandu can answer 200 and still leave the status as it was. Check it, so a silent no-op shows
+        // an error instead of QA saying Completed while Taskmandu says something else.
+        $saved = $task['status'] ?? null;
         if (is_string($saved) && strcasecmp(trim($saved), $status) !== 0) {
             \Illuminate\Support\Facades\Log::warning('Taskmandu ignored status change', [
                 'task_id' => $review->task_id, 'project_id' => $review->project_id,
-                'wanted' => $status, 'got' => $saved, 'reviewStatus' => data_get($res, 'data.reviewStatus'),
+                'wanted' => $status, 'got' => $saved, 'reviewStatus' => $task['reviewStatus'] ?? null,
             ]);
             throw ValidationException::withMessages(['taskmandu' => "Taskmandu answered OK but kept the task as {$saved} instead of {$status}, so nothing was changed here either."]);
         }
+
+        return $task;
+    }
+
+    private function review(PmQaTaskReview $review, string $method, string $suffix, array $body): void
+    {
+        try {
+            $this->client->{$method}($this->base($review).$suffix, $body);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['taskmandu' => 'Taskmandu did not accept the review decision, so nothing was changed here either. '.$e->getMessage()]);
+        }
+    }
+
+    private function refusedBecause(ValidationException $e, string $needle): bool
+    {
+        return str_contains(strtolower(implode(' ', $e->errors()['taskmandu'] ?? [])), $needle);
+    }
+
+    /** Leave the QA result on the Taskmandu task as a comment, and describe what was not updated. */
+    private function recordOutsideTaskmandu(PmQaTaskReview $review, bool $passed, string $feedback, string $why): string
+    {
+        $result = $passed ? 'QA passed' : 'QA failed';
+        $warning = "{$result} is saved here, but Taskmandu was not updated: {$why}.";
+        try {
+            $this->client->post($this->base($review).'/comments', ['text' => mb_substr(trim("{$result}. {$feedback}")."\n(Task status was not updated: {$why}.)", 0, 2000)]);
+        } catch (RuntimeException $e) {
+            report($e);
+
+            return $warning.' The comment could not be posted either, so tell the developer directly.';
+        }
+
+        return $warning.' The result was added to the task as a comment.';
     }
 
     /**

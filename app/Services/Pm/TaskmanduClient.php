@@ -90,7 +90,26 @@ class TaskmanduClient
             throw new RuntimeException("Taskmandu API error ({$res->status()}): {$message}");
         }
 
-        return $res->json();
+        $json = $res->json();
+
+        return is_array($json) ? $this->normaliseStatuses($json) : $json;
+    }
+
+    /**
+     * Taskmandu renamed its review status to "Awaiting Review". The dashboard calls that stage "In Review"
+     * everywhere (QA trigger, filters, boards), so translate it once, where responses come in.
+     */
+    private function normaliseStatuses(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $data[$key] = $this->normaliseStatuses($value);
+            } elseif ($key === 'status' && $value === 'Awaiting Review') {
+                $data[$key] = 'In Review';
+            }
+        }
+
+        return $data;
     }
 
     private function client(bool $retry = true): PendingRequest
