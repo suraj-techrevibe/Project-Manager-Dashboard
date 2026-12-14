@@ -75,7 +75,13 @@ class TaskmanduClient
         $attempt = function () use ($method, $path, $options) {
             // POST is never auto-retried: if the first attempt reached Taskmandu but the
             // response was lost, a retry would create the task twice.
-            return $this->client(retry: $method !== 'post')->{$method}($path, $options['json'] ?? $options['query'] ?? []);
+            $client = $this->client(retry: $method !== 'post');
+            // PHP encodes an empty array as [], and Taskmandu's validation only accepts an object.
+            if (($options['json'] ?? null) === []) {
+                return $client->withBody('{}', 'application/json')->{$method}($path);
+            }
+
+            return $client->{$method}($path, $options['json'] ?? $options['query'] ?? []);
         };
 
         $res = $attempt();
