@@ -98,6 +98,8 @@ export default function TaskDetail({
   const index = project.tasks.findIndex((t) => t._id === task._id);
   const taskKey = `${project.name.slice(0, 4).toUpperCase()}-${index + 1}`;
   const sub = taskProgress(task);
+  // Taskmandu refuses any status change while a review is pending; only the review decision moves it.
+  const statusLocked = task.reviewStatus === 'PENDING' || task.status === 'In Review';
 
   const update = (patch: Parameters<typeof pmApi.updateProjectTask>[2], key = 'task') =>
     run(key, () => pmApi.updateProjectTask(project._id, task._id, patch), "Couldn't update that task.");
@@ -142,7 +144,7 @@ export default function TaskDetail({
       const att = mergeAttachments(task.attachments, d.description);
       if (att) patch.attachments = att;
     }
-    if (d.status !== task.status) patch.status = d.status;
+    if (!statusLocked && d.status !== task.status) patch.status = d.status;
     if (d.priority !== task.priority) patch.priority = d.priority;
     if (d.dueDate !== task.dueDate) patch.dueDate = d.dueDate;
     if (hrs !== (task.estimatedHours ?? 0)) patch.estimatedHours = hrs;
@@ -242,12 +244,15 @@ export default function TaskDetail({
         due={<input aria-label="Due date" className={inputCls} type="date" value={d.dueDate} onChange={(e) => { setTouched(true); setD((p) => ({ ...p, dueDate: e.target.value })); }} />}
         toolbar={
           <>
-            <label className="flex items-center gap-1 text-xs text-slate-500">Status {statusSel(d.status, (s) => { setTouched(true); setD((p) => ({ ...p, status: s })); })}</label>
+            <label className="flex items-center gap-1 text-xs text-slate-500">Status {statusSel(statusLocked ? task.status : d.status, (s) => { setTouched(true); setD((p) => ({ ...p, status: s })); }, statusLocked)}</label>
             <label className="flex items-center gap-1 text-xs text-slate-500">Hours <input aria-label="Estimated hours" className={`${inputCls} w-20`} type="number" min={0} max={1000} value={d.hours} onChange={(e) => { setTouched(true); setD((p) => ({ ...p, hours: e.target.value })); }} /></label>
             {isOverdue(task) && <span className="text-xs text-red-600">Overdue</span>}
           </>
         }
-        notices={task.assignedToId.length > 1 && sameIds(d.assignees, task.assignedToId) ? <p className="mt-2 text-xs text-slate-500">This task has {task.assignedToId.length} owners in Taskmandu; picking an owner here replaces them with one.</p> : undefined}
+        notices={<>
+          {statusLocked && <p className="mt-2 text-xs text-amber-700">Waiting for review, so the status is locked. Pass it or send it back from QA Center. Other changes can still be saved.</p>}
+          {task.assignedToId.length > 1 && sameIds(d.assignees, task.assignedToId) && <p className="mt-2 text-xs text-slate-500">This task has {task.assignedToId.length} owners in Taskmandu; picking an owner here replaces them with one.</p>}
+        </>}
         media={<MediaPreview text={d.description} />}
         subtasks={subRows}
         subtaskCols="md:grid-cols-[1fr_160px_130px_70px]"

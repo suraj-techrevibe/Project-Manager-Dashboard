@@ -42,7 +42,14 @@ class ApplyQaVerdicts extends Command
                 continue;
             }
             try {
-                $taskmandu->applyVerdict($review, $passed, $passed ? 'QA passed in the QA Center.' : (string) ($review->qa_fail_note ?: 'Failed QA. See the QA Center.'));
+                $warning = $taskmandu->applyVerdict($review, $passed, $passed ? 'QA passed in the QA Center.' : (string) ($review->qa_fail_note ?: 'Failed QA. See the QA Center.'));
+                if ($warning) {
+                    $failures++;
+                    $this->warn($review->qa_code.': '.$warning);
+
+                    continue;
+                }
+                $card->forceFill(['status' => $passed ? 'Completed' : 'Assigned', 'review_status' => $passed ? 'APPROVED' : 'CHANGES_REQUESTED'])->save();
                 $this->info('applied '.$line);
             } catch (ValidationException $e) {
                 $failures++;

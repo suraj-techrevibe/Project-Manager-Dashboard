@@ -11,6 +11,7 @@ type Panel = 'none' | 'project' | 'site' | 'item' | 'summary';
 type Sort = 'newest' | 'oldest' | 'code';
 
 const tab = (active: boolean) => (active ? primary : button);
+const hasRemarks = (i: QAItem) => !!i.remarks?.trim();
 const EMPTY: Payload = { items: [], sites: [], businesses: [], members: [], staff: [], projects: [], warnings: [] };
 const stageTone: Record<Stage, string> = { Queue: 'text-blue-700', Testing: 'text-amber-700', Failed: 'text-rose-700', Passed: 'text-emerald-700' };
 
@@ -27,6 +28,7 @@ export default function QACenter() {
   const [assignee, setAssignee] = useState('');
   const [stage, setStage] = useState<'' | Stage>('');
   const [sort, setSort] = useState<Sort>('newest');
+  const [remarksOnly, setRemarksOnly] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -84,21 +86,22 @@ export default function QACenter() {
   }, [data.items, search, business, site, source, assignee]);
 
   const visible = useMemo(() => {
-    const list = stage ? scoped.filter(i => i.stage === stage) : scoped;
+    const list = scoped.filter(i => (!stage || i.stage === stage) && (!remarksOnly || hasRemarks(i)));
     const by: Record<Sort, (a: QAItem, b: QAItem) => number> = {
       newest: (a, b) => b.updated_at.localeCompare(a.updated_at),
       oldest: (a, b) => a.updated_at.localeCompare(b.updated_at),
       code: (a, b) => (a.code ?? '').localeCompare(b.code ?? '', undefined, { numeric: true }),
     };
     return [...list].sort(by[sort]);
-  }, [scoped, stage, sort]);
+  }, [scoped, stage, remarksOnly, sort]);
 
   const selected = data.items.find(i => i.key === selectedKey) ?? null;
   const counts = (s: Stage) => scoped.filter(i => i.stage === s).length;
-  const filtered = !!(search || business || site || source || assignee || stage);
-  const scope = [business || 'All businesses', site || null, source || null, assignee || null, stage || null].filter(Boolean).join(' · ');
+  const remarkCount = scoped.filter(i => (!stage || i.stage === stage) && hasRemarks(i)).length;
+  const filtered = !!(search || business || site || source || assignee || stage || remarksOnly);
+  const scope = [business || 'All businesses', site || null, source || null, assignee || null, stage || null, remarksOnly ? 'With remarks' : null].filter(Boolean).join(' · ');
 
-  function clear() { setSearch(''); setBusiness(''); setSite(''); setSource(''); setAssignee(''); setStage(''); }
+  function clear() { setSearch(''); setBusiness(''); setSite(''); setSource(''); setAssignee(''); setStage(''); setRemarksOnly(false); }
   const toggle = (p: Panel) => setPanel(cur => (cur === p ? 'none' : p));
 
   const form = panel === 'project'
@@ -117,6 +120,8 @@ export default function QACenter() {
         <button role="tab" aria-selected={stage === ''} onClick={() => setStage('')} className={`rounded-lg border px-3 py-1.5 text-sm ${stage === '' ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>All <span className="text-slate-500">{scoped.length}</span></button>
         {STAGES.map(s => <button key={s} role="tab" aria-selected={stage === s} onClick={() => setStage(cur => (cur === s ? '' : s))}
           className={`rounded-lg border px-3 py-1.5 text-sm ${stage === s ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>{s} <span className={`font-semibold ${stageTone[s]}`}>{counts(s)}</span></button>)}
+        <button type="button" aria-pressed={remarksOnly} onClick={() => setRemarksOnly(v => !v)}
+          className={`rounded-lg border px-3 py-1.5 text-sm ${remarksOnly ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>Remarks <span className="font-semibold text-violet-700">{remarkCount}</span></button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button className={tab(panel === 'summary')} aria-pressed={panel === 'summary'} onClick={() => toggle('summary')}>{panel === 'summary' ? 'Back to list' : 'Summary table'}</button>
@@ -163,6 +168,7 @@ export default function QACenter() {
             <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-semibold text-slate-600">{i.code ?? '—'}</span><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${stageClass[i.stage]}`}>{i.stage}</span><span className="text-xs text-slate-400">{i.source}</span></div>
             <div className="mt-1 break-words text-sm font-medium text-slate-900">{i.title}</div>
             <div className="mt-0.5 truncate text-xs text-slate-500">{[i.business, i.site, i.assignee].filter(Boolean).join(' · ') || 'No business or site'}</div>
+            {remarksOnly && <div className="mt-1 line-clamp-2 break-words text-xs text-violet-700">{i.remarks}</div>}
             <div className="mt-1 flex items-center justify-between text-xs text-slate-400"><span>{i.checks.length ? `${done}/${i.checks.length} checked` : 'No checks'}{i.screenshots.length ? ` · ${i.screenshots.length} shot${i.screenshots.length > 1 ? 's' : ''}` : ''}</span><span>{dateTime(i.updated_at)}</span></div>
           </button>;
         })}

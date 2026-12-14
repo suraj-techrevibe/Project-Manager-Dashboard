@@ -75,7 +75,13 @@ class TaskmanduClient
         $attempt = function () use ($method, $path, $options) {
             // POST is never auto-retried: if the first attempt reached Taskmandu but the
             // response was lost, a retry would create the task twice.
-            return $this->client(retry: $method !== 'post')->{$method}($path, $options['json'] ?? $options['query'] ?? []);
+            $client = $this->client(retry: $method !== 'post');
+            // PHP encodes an empty array as [], and Taskmandu's validation only accepts an object.
+            if (($options['json'] ?? null) === []) {
+                return $client->withBody('{}', 'application/json')->{$method}($path);
+            }
+
+            return $client->{$method}($path, $options['json'] ?? $options['query'] ?? []);
         };
 
         $res = $attempt();
@@ -90,7 +96,26 @@ class TaskmanduClient
             throw new RuntimeException("Taskmandu API error ({$res->status()}): {$message}");
         }
 
-        return $res->json();
+        $json = $res->json();
+
+        return is_array($json) ? $this->normaliseStatuses($json) : $json;
+    }
+
+    /**
+     * Taskmandu renamed its review status to "Awaiting Review". The dashboard calls that stage "In Review"
+     * everywhere (QA trigger, filters, boards), so translate it once, where responses come in.
+     */
+    private function normaliseStatuses(array $data): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $data[$key] = $this->normaliseStatuses($value);
+            } elseif ($key === 'status' && $value === 'Awaiting Review') {
+                $data[$key] = 'In Review';
+            }
+        }
+
+        return $data;
     }
 
     private function client(bool $retry = true): PendingRequest

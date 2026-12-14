@@ -526,28 +526,24 @@ class QaCenterService
             }
         }
 
-        // Failing a Taskmandu task sends it back to the fail status (Assigned by default). Update Taskmandu first:
-        // if it refuses, leave the QA item untouched so the two systems do not disagree.
-        // A task awaiting review in Taskmandu is returned through its review call, with the failure note as feedback.
-        if ($stage === QaStage::FAILED && $kind === self::TASK) {
-            $this->taskmandu->applyVerdict($item, false, $note);
+        // Update Taskmandu first: if it refuses, leave the QA item untouched so the two systems do not disagree.
+        // The exception is a task Taskmandu can no longer change at all; then $warning says so and QA carries on.
+        $warning = null;
+
+        // Failing sends the task back to the fail status (Assigned by default); passing completes it.
+        if (in_array($stage, [QaStage::FAILED, QaStage::PASSED], true) && $kind === self::TASK) {
+            $passed = $stage === QaStage::PASSED;
+            $warning = $this->taskmandu->applyVerdict($item, $passed, $passed ? 'QA passed in the QA Center.' : $note);
         }
 
-        // Passing a Taskmandu task completes it in Taskmandu too. Do that first: if Taskmandu refuses, nothing
-        // changes here, so the two systems never disagree about whether the task is done.
-        if ($stage === QaStage::PASSED && $kind === self::TASK) {
-            $this->taskmandu->applyVerdict($item, true, 'QA passed in the QA Center.');
-        }
-
-        // A Taskmandu retest request returns the task to its real pre-work queue status.
-        // Update Taskmandu first so a rejected API write leaves the QA record untouched.
-        $restart = $stage === QaStage::QUEUE && in_array($from, [QaStage::FAILED, QaStage::PASSED], true);
+        // A retest request returns the task to its pre-work queue status.
         // From Failed the developer already has the task back (Taskmandu does not allow moving it to Pending).
+        $restart = $stage === QaStage::QUEUE && in_array($from, [QaStage::FAILED, QaStage::PASSED], true);
         if ($restart && $kind === self::TASK && $from !== QaStage::FAILED) {
-            $this->taskmandu->setStatus($item, 'Pending');
+            $warning = $this->taskmandu->requeue($item);
         }
 
-        DB::transaction(function () use ($item, $kind, $stage, $from, $note, $user) {
+        DB::transaction(function () use ($item, $kind, $stage, $from, $note, $user, $warning) {
             $item->qa_stage = $stage;
             $item->qa_fail_note = $stage === QaStage::FAILED ? $note : null;
 
@@ -559,7 +555,14 @@ class QaCenterService
             if ($kind === self::ISSUE) {
                 $item->status = QaStage::toIssueStatus($stage, $item->status);
             } else {
+                $before = $item->task_status;
                 $this->applyReviewSideEffects($item, $stage, $restart, $note, $user);
+                if ($warning !== null) {
+                    // Taskmandu still has the task as it was. Keep it counted as the same review round, so the
+                    // next sync does not reopen it and wipe this result.
+                    $item->task_status = $before;
+                    $item->qa_in_trigger = true;
+                }
             }
 
             $this->log($item, match (true) {
@@ -569,7 +572,7 @@ class QaCenterService
                 $from === QaStage::PASSED => 'Reopened for retest',
                 $from === QaStage::FAILED => 'Re-queued for retest',
                 default => 'Back to queue',
-            }, $user);
+            }.($warning !== null ? '. '.$warning : ''), $user);
             $item->save();
         });
     }
@@ -624,7 +627,7 @@ class QaCenterService
             $review->events()->create([
                 'cycle' => $review->cycle,
                 'result' => 'Queued',
-                'notes' => 'Retest requested; Taskmandu task moved to Pending.',
+                'notes' => 'Retest requested.',
             ]);
         }
     }

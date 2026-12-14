@@ -93,6 +93,13 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
       await tmRun(() => axios.delete(`${tm}/subtasks/${check.subtask_id}`), 'Could not delete the subtask in Taskmandu.');
     } else await run(() => axios.delete(`${base}/checks/${id}`), 'Could not remove the check.');
   };
+  /** One at a time, so the first tick can move the item to Testing before the rest arrive. */
+  const checkAll = () => run(async () => {
+    for (const c of item.checks.filter(c => !c.is_done)) {
+      const { data } = await axios.patch<{ item: QAItem }>(`${base}/checks/${c.id}`, { is_done: true });
+      onChange(data.item);
+    }
+  }, 'Could not tick every check.');
   const addChecks = (labels: string[]) => run(() => axios.post(`${base}/checks`, { labels }), 'Could not add the check.');
 
   async function submitCheck() {
@@ -171,7 +178,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     {item.stage === 'Failed' && item.fail_note && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><div className="text-xs font-semibold uppercase tracking-wide">Failed</div><p className="mt-1 whitespace-pre-wrap break-words"><Linkify>{item.fail_note}</Linkify></p></div>}
 
     <div className="mt-4">
-      <div className="flex items-center justify-between"><h4 className={heading}>Checklist</h4><span className="text-xs text-slate-500">{done}/{item.checks.length} checked</span></div>
+      <div className="flex items-center justify-between"><h4 className={heading}>Checklist</h4><span className="flex items-center gap-2 text-xs text-slate-500">{done}/{item.checks.length} checked{item.stage !== 'Passed' && done < item.checks.length && <button type="button" className="rounded-md border border-slate-300 px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={busy} onClick={() => void checkAll()}>Check all</button>}</span></div>
       <p className="text-xs text-slate-500">Ticking a check starts testing. Pass needs every check ticked{isTask ? ' and marks the task Completed in Taskmandu' : ''}.</p>
       {item.checks.length === 0 && <div className="mt-2 rounded-lg border border-dashed p-3 text-sm text-slate-600">No checks yet. <button className="font-medium text-indigo-700 hover:underline" disabled={busy} onClick={() => void addChecks(STANDARD_CHECKS)}>Add standard checks</button></div>}
       <ul className="mt-2 space-y-1">
@@ -220,6 +227,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
         }}>{m.label}</button>)}
     </div>
 
+    {/Taskmandu (was not updated|does not allow)/.test(item.history[item.history.length - 1]?.message ?? '') && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{item.history[item.history.length - 1]?.message}</p>}
     <div className="mt-4 border-t pt-3">
       <button className="text-sm font-medium text-slate-600" onClick={() => setShowHistory(v => !v)}>{showHistory ? 'Hide' : 'Show'} history ({item.history.length})</button>
       {showHistory && <ul className="mt-2 space-y-1 text-xs text-slate-600">{[...item.history].reverse().map((h, i) => <li key={i}><span className="text-slate-400">{dateTime(h.at)}</span> · {h.message}{h.by ? ` · ${h.by}` : ''}</li>)}</ul>}

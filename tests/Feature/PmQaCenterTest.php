@@ -524,6 +524,44 @@ class PmQaCenterTest extends TestCase
         $this->assertSame('In Review', $review->fresh()->task_status);
     }
 
+    public function test_pass_submits_an_unsubmitted_task_before_approving_it(): void
+    {
+        $user = User::factory()->create();
+        $review = $this->readyToPass(['project_id' => 'cccccccccccccccccccccccc', 'task_id' => 'dddddddddddddddddddddddd']);
+        $base = '/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd';
+        $client = $this->mockTaskmandu();
+        $client->shouldReceive('patch')->once()->with($base, ['status' => 'Completed'])
+            ->andThrow(new \RuntimeException('Taskmandu API error (403): A task becomes completed only after an Admin or Super Admin passes QA'));
+        $client->shouldReceive('post')->once()->with($base.'/submit-review', [])->andReturn([]);
+        $client->shouldReceive('patch')->once()->with($base.'/review', ['decision' => 'APPROVED', 'feedback' => 'QA passed in the QA Center.'])->andReturn([]);
+
+        $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])->assertOk();
+        $this->assertSame('Passed', $review->fresh()->qa_stage);
+    }
+
+    public function test_stuck_review_is_recorded_in_qa_and_commented_in_taskmandu(): void
+    {
+        $user = User::factory()->create();
+        $review = $this->readyToPass(['project_id' => 'cccccccccccccccccccccccc', 'task_id' => 'dddddddddddddddddddddddd']);
+        $base = '/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd';
+        $client = $this->mockTaskmandu();
+        // The response is the whole project; the project status must not be mistaken for the task status.
+        $client->shouldReceive('patch')->once()->with($base, ['status' => 'Completed'])->andReturn(['data' => [
+            'status' => 'Active',
+            'tasks' => [['_id' => 'dddddddddddddddddddddddd', 'status' => 'Completed', 'reviewStatus' => 'PENDING']],
+        ]]);
+        $client->shouldReceive('patch')->once()->with($base.'/review', \Mockery::any())
+            ->andThrow(new \RuntimeException('Taskmandu API error (409): The task status is out of sync with its pending review'));
+        $client->shouldReceive('post')->once()->with($base.'/comments', \Mockery::any())->andReturn([]);
+
+        $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])->assertOk();
+        $fresh = $review->fresh();
+        $this->assertSame('Passed', $fresh->qa_stage);
+        $this->assertSame('In Review', $fresh->task_status);
+        $this->assertTrue($fresh->qa_in_trigger);
+        $this->assertStringContainsString('Taskmandu was not updated', collect($fresh->qa_history)->last()['message']);
+    }
+
     public function test_failing_task_sends_it_to_pending_and_next_review_opens_new_cycle(): void
     {
         $user = User::factory()->create();
