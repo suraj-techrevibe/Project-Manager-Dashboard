@@ -153,18 +153,24 @@ class QaTaskmanduService
     }
 
     /**
-     * QA wants a passed task tested again. Returns a warning when Taskmandu can't move the task back.
+     * QA wants a task tested again: put it back into review in Taskmandu (Awaiting Review, review PENDING) through
+     * its submit-review call, the same as a developer submitting it. Returns a warning when Taskmandu refuses
+     * (a Completed task cannot be reopened there), and the item is still re-queued here.
      */
     public function requeue(PmQaTaskReview $review): ?string
     {
         try {
-            $this->setStatus($review, 'Pending');
+            if (blank($review->project_id)) {
+                $this->setStatus($review, 'In Review');
+            } else {
+                $this->review($review, 'post', '/submit-review', []);
+            }
         } catch (ValidationException $e) {
-            if (! $this->refusedBecause($e, 'cannot be reopened') && ! $this->refusedBecause($e, 'review is pending')) {
-                throw $e;
+            if ($this->refusedBecause($e, 'already awaiting review')) {
+                return null;
             }
 
-            return 'Re-opened in QA only. Taskmandu does not allow this task to be moved back to Pending.';
+            return 'Re-queued in QA only. Taskmandu would not put this task back in review: '.collect($e->errors())->flatten()->first();
         }
 
         return null;

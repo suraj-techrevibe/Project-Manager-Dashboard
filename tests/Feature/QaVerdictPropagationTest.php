@@ -47,4 +47,22 @@ class QaVerdictPropagationTest extends TestCase
         // Second run: already in step, no more Taskmandu calls.
         $this->artisan('pm:qa:apply-verdicts')->assertSuccessful();
     }
+
+    public function test_requeue_submits_the_task_for_review_again(): void
+    {
+        $review = $this->review('Failed');
+        $c = $this->client();
+        $c->shouldReceive('post')->once()->with('/projects/'.self::P.'/tasks/'.self::T.'/submit-review', [])->andReturn([]);
+
+        $this->assertNull(app(QaTaskmanduService::class)->requeue($review));
+    }
+
+    public function test_requeue_warns_but_does_not_throw_when_taskmandu_refuses(): void
+    {
+        $review = $this->review('Passed');
+        $c = $this->client();
+        $c->shouldReceive('post')->once()->andThrow(new \RuntimeException('This task cannot be submitted from its current status'));
+
+        $this->assertStringContainsString('Re-queued in QA only', (string) app(QaTaskmanduService::class)->requeue($review));
+    }
 }

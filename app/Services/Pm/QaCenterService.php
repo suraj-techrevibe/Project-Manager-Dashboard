@@ -537,9 +537,9 @@ class QaCenterService
         }
 
         // A retest request returns the task to its pre-work queue status.
-        // From Failed the developer already has the task back (Taskmandu does not allow moving it to Pending).
+        // The task goes back into review in Taskmandu (Awaiting Review) so the developer's board matches the QA queue.
         $restart = $stage === QaStage::QUEUE && in_array($from, [QaStage::FAILED, QaStage::PASSED], true);
-        if ($restart && $kind === self::TASK && $from !== QaStage::FAILED) {
+        if ($restart && $kind === self::TASK) {
             $warning = $this->taskmandu->requeue($item);
         }
 
