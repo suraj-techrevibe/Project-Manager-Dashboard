@@ -29,6 +29,15 @@ export default function QACenter() {
   const [stage, setStage] = useState<'' | Stage>('');
   const [sort, setSort] = useState<Sort>('newest');
   const [remarksOnly, setRemarksOnly] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  async function syncVerdicts() {
+    setSyncing(true);
+    try {
+      const res = await axios.post<{ ok: boolean; lines: string[] }>('/pm/api/qa-center/apply-verdicts');
+      window.alert(res.data.lines.length ? res.data.lines.join('\n') : 'Every Pass and Fail already matches Taskmandu.');
+      await load(true);
+    } catch { window.alert('Could not send verdicts to Taskmandu. Try again.'); } finally { setSyncing(false); }
+  }
   const rootRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -132,6 +141,7 @@ export default function QACenter() {
             <button className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={(e) => { toggle('site'); (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; }}>+ Site or app</button>
           </div>
         </details>
+        <button className={button} disabled={syncing} onClick={() => void syncVerdicts()}>{syncing ? 'Sending…' : 'Send verdicts to Taskmandu'}</button>
         <button className={button} onClick={() => void load()}>Refresh</button>
         <button className={panel === 'item' ? button : primary} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>{panel === 'item' ? 'Cancel' : '+ QA item'}</button>
       </div>

@@ -56,6 +56,15 @@ class PmQaCenterController extends Controller
         return response()->json(['item' => $this->qa->present($issue, QaCenterService::ISSUE, $request->user())], 201);
     }
 
+    /** Push every recorded Pass/Fail that Taskmandu still disagrees with (same as `php artisan pm:qa:apply-verdicts`). */
+    public function applyVerdicts(): JsonResponse
+    {
+        $exit = \Illuminate\Support\Facades\Artisan::call('pm:qa:apply-verdicts');
+        $lines = array_values(array_filter(array_map('trim', explode("\n", \Illuminate\Support\Facades\Artisan::output()))));
+
+        return response()->json(['ok' => $exit === 0, 'lines' => $lines]);
+    }
+
     public function update(Request $request, string $kind, int $id): JsonResponse
     {
         $item = $this->find($request, $kind, $id);
