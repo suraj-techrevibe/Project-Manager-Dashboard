@@ -22,6 +22,7 @@ class ApplyQaVerdicts extends Command
     public function handle(QaTaskmanduService $taskmandu): int
     {
         $failures = 0;
+        $stuck = [];
         $reviews = PmQaTaskReview::query()
             ->whereIn('qa_stage', [QaStage::PASSED, QaStage::FAILED])
             ->whereNotNull('task_id')
@@ -45,7 +46,11 @@ class ApplyQaVerdicts extends Command
                 $warning = $taskmandu->applyVerdict($review, $passed, $passed ? 'QA passed in the QA Center.' : (string) ($review->qa_fail_note ?: 'Failed QA. See the QA Center.'));
                 if ($warning) {
                     $failures++;
-                    $this->warn($review->qa_code.': '.$warning);
+                    if (str_contains($warning, 'pending review is stuck')) {
+                        $stuck[] = $review->qa_code;
+                    } else {
+                        $this->warn($review->qa_code.': '.$warning);
+                    }
 
                     continue;
                 }
@@ -55,6 +60,11 @@ class ApplyQaVerdicts extends Command
                 $failures++;
                 $this->error($review->qa_code.': '.implode(' ', collect($e->errors())->flatten()->all()));
             }
+        }
+
+        if ($stuck) {
+            $this->warn(count($stuck).' not updated: the live Taskmandu server still refuses these older reviews. Your QA results are saved here. Deploy the latest Taskmandu, then send verdicts again.');
+            $this->warn(implode(', ', $stuck));
         }
 
         return $failures ? self::FAILURE : self::SUCCESS;

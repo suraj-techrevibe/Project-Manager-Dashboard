@@ -562,6 +562,33 @@ class PmQaCenterTest extends TestCase
         $this->assertStringContainsString('Taskmandu was not updated', collect($fresh->qa_history)->last()['message']);
     }
 
+    public function test_stuck_review_does_not_repeat_the_same_comment(): void
+    {
+        $user = User::factory()->create();
+        $review = $this->readyToPass(['project_id' => 'cccccccccccccccccccccccc', 'task_id' => 'dddddddddddddddddddddddd']);
+        $base = '/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd';
+        $client = $this->mockTaskmandu();
+        // The response is the whole project; the project status must not be mistaken for the task status.
+        $client->shouldReceive('patch')->once()->with($base, ['status' => 'Completed'])->andReturn(['data' => [
+            'status' => 'Active',
+            'tasks' => [['_id' => 'dddddddddddddddddddddddd', 'status' => 'Completed', 'reviewStatus' => 'PENDING']],
+        ]]);
+        $client->shouldReceive('patch')->once()->with($base.'/review', \Mockery::any())
+            ->andThrow(new \RuntimeException('Taskmandu API error (409): The task status is out of sync with its pending review'));
+        $client->shouldReceive('get')->andReturn(['data' => ['tasks' => [[
+            '_id' => 'dddddddddddddddddddddddd',
+            'comments' => [['text' => "QA passed. QA passed in the QA Center.\n(Task status was not updated: its pending review is stuck.)"]],
+        ]]]]);
+        $client->shouldReceive('post')->never();
+
+        $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])->assertOk();
+        $fresh = $review->fresh();
+        $this->assertSame('Passed', $fresh->qa_stage);
+        $this->assertSame('In Review', $fresh->task_status);
+        $this->assertTrue($fresh->qa_in_trigger);
+        $this->assertStringContainsString('Taskmandu was not updated', collect($fresh->qa_history)->last()['message']);
+    }
+
     public function test_failing_task_sends_it_to_pending_and_next_review_opens_new_cycle(): void
     {
         $user = User::factory()->create();

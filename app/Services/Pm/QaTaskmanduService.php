@@ -235,8 +235,12 @@ class QaTaskmanduService
     {
         $result = $passed ? 'QA passed' : 'QA failed';
         $warning = "{$result} is saved here, but Taskmandu was not updated: {$why}.";
+        $text = mb_substr(trim("{$result}. {$feedback}")."\n(Task status was not updated: {$why}.)", 0, 2000);
         try {
-            $this->client->post($this->base($review).'/comments', ['text' => mb_substr(trim("{$result}. {$feedback}")."\n(Task status was not updated: {$why}.)", 0, 2000)]);
+            // Sending verdicts again must not stack the same comment on the task.
+            if (! $this->hasComment($review, $text)) {
+                $this->client->post($this->base($review).'/comments', ['text' => $text]);
+            }
         } catch (RuntimeException $e) {
             report($e);
 
@@ -244,6 +248,17 @@ class QaTaskmanduService
         }
 
         return $warning.' The result was added to the task as a comment.';
+    }
+
+    private function hasComment(PmQaTaskReview $review, string $text): bool
+    {
+        try {
+            $comments = $this->shapeComments($this->fetchTask($review)['comments'] ?? []);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return collect($comments)->contains(fn (array $c) => $c['text'] === trim($text));
     }
 
     /**
