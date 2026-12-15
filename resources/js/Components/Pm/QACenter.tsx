@@ -178,7 +178,7 @@ export default function QACenter() {
 
     {panel === 'summary'
       ? <SummaryTable members={data.members} items={visible} scope={scope} onChange={replaceItem}/>
-      : <div className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      : <div className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <div className="space-y-2">
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
         {!loading && visible.length === 0 && <div className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-slate-500">{data.items.length === 0 ? 'No QA items yet. Tasks submitted for review in Taskmandu arrive automatically (Taskmandu records these as Completed + reviewStatus: PENDING). You can also add a site or app, then a QA item.' : 'Nothing matches these filters.'}</div>}

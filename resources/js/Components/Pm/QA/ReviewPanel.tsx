@@ -173,7 +173,11 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     </div>}
 
     {item.details.length > 0 && <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-      {item.details.map(d => <div key={d.label} className="min-w-0"><dt className="inline text-slate-500">{d.label}: </dt><dd className="inline break-words text-slate-800"><Linkify>{d.value}</Linkify></dd></div>)}
+      {item.details.map(d => {
+        // Long text (the task description, notes) gets the full width and keeps its line breaks.
+        const long = d.value.length > 60 || d.value.includes('\n');
+        return <div key={d.label} className={long ? 'min-w-0 sm:col-span-2' : 'min-w-0'}><dt className={long ? 'text-slate-500' : 'inline text-slate-500'}>{d.label}: </dt><dd className={long ? 'whitespace-pre-wrap break-words text-slate-800' : 'inline break-words text-slate-800'}><Linkify>{d.value}</Linkify></dd></div>;
+      })}
     </dl>}
 
     {item.stage === 'Failed' && item.fail_note && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><div className="text-xs font-semibold uppercase tracking-wide">Failed</div><p className="mt-1 whitespace-pre-wrap break-words"><Linkify>{item.fail_note}</Linkify></p></div>}
