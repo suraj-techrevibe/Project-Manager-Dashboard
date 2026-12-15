@@ -2,7 +2,7 @@ import { TaskComposerModal } from './TaskComposer';
 import Linkify from './Linkify';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import axios from 'axios';
-import { setReturnTo, type PmPage } from '@/lib/pmNav';
+import type { PmPage } from '@/lib/pmNav';
 import { pmApi } from '@/lib/pmApi';
 import { startPrefill, type PrefillTarget } from '@/lib/pmPrefill';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
@@ -86,11 +86,6 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const toggleOpen = (id: number) => setExpanded((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [sortBy, setSortBy] = useState<'smart' | 'manual' | 'new' | 'old'>('smart');
   const [taskFor, setTaskFor] = useState<number | null>(null);
-  // Request and idea are created right here; the other destinations still open their own page (with a Back link).
-  const [quick, setQuick] = useState<{ item: Item; target: 'request' | 'idea' } | null>(null);
-  const [quickForm, setQuickForm] = useState({ title: '', details: '', priority: 'medium', due: '' });
-  const [quickBusy, setQuickBusy] = useState(false);
-  const [quickErr, setQuickErr] = useState('');
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -185,35 +180,13 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const sendTo = async (item: Item, target: string) => {
     if (!target) return;
     if (target === 'task') { setTaskFor(item.id); setEditing(null); setFuId(null); return; }
-    if (target === 'request' || target === 'idea') {
-      setQuick({ item, target });
-      setQuickForm({ title: item.title, details: [(item.notes ?? item.original_text ?? '').trim(), item.project_name && `Project: ${item.project_name}`].filter(Boolean).join('\n\n'), priority: item.priority.toLowerCase(), due: day(item.due_date) ?? '' });
-      setQuickErr('');
-      return;
-    }
     // Open the destination's create form, filled from the note. Nothing is created or tagged until you press Create there.
     startPrefill({
       target: target as PrefillTarget, itemId: item.id, title: item.title,
       details: (item.notes ?? item.original_text ?? '').trim(), business: item.business ?? '', project: item.project_name ?? '',
       priority: item.priority, due: day(item.due_date) ?? '', waitingFor: item.waiting_for ?? '',
     });
-    setReturnTo();
     onNavigate?.(TARGET_PAGE[target]);
-  };
-
-  const saveQuick = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!quick) return;
-    setQuickBusy(true); setQuickErr('');
-    try {
-      await pmApi.createIntake({ kind: quick.target, title: quickForm.title.trim(), description: quickForm.details.trim() || null, priority: quickForm.priority as 'low' | 'medium' | 'high' | 'critical', requested_due_at: quickForm.due || null, source_type: 'self' });
-      const { data } = await api.post(`/action-items/${quick.item.id}/send`, { target: quick.target, ref: quickForm.title.trim() });
-      replace(data.item);
-      flash(`Saved as an Operations ${quick.target}. Your note is kept and tagged.`);
-      setQuick(null);
-    } catch (err) {
-      setQuickErr((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Could not save. Try again.');
-    } finally { setQuickBusy(false); }
   };
 
   /** The note was turned into a real Taskmandu task by the shared task form: tag the note as sent. */
@@ -463,23 +436,5 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
           </>}</Sortable>;
         })}</div></SortableContext></DndContext>}
     </section>
-    {quick && (
-      <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label={`New ${quick.target}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setQuick(null); }}>
-        <form onSubmit={saveQuick} className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-4 shadow-2xl">
-          <h3 className="text-base font-semibold text-slate-900">New Operations {quick.target}</h3>
-          <input value={quickForm.title} onChange={(e) => setQuickForm({ ...quickForm, title: e.target.value })} required maxLength={200} aria-label="Title" className={`${inField} w-full`} />
-          <textarea value={quickForm.details} onChange={(e) => setQuickForm({ ...quickForm, details: e.target.value })} rows={5} aria-label="Details" className={`${inField} w-full`} />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <select aria-label="Priority" value={quickForm.priority} onChange={(e) => setQuickForm({ ...quickForm, priority: e.target.value })} className={inField}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select>
-            <label className="flex items-center gap-2 text-xs text-slate-500">Due<input type="date" value={quickForm.due} onChange={(e) => setQuickForm({ ...quickForm, due: e.target.value })} className={`${inField} min-w-0 flex-1`} /></label>
-          </div>
-          {quickErr && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{quickErr}</p>}
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={() => setQuick(null)} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-            <button type="submit" disabled={quickBusy || !quickForm.title.trim()} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{quickBusy ? 'Saving…' : 'Create'}</button>
-          </div>
-        </form>
-      </div>
-    )}
   </div>;
 }

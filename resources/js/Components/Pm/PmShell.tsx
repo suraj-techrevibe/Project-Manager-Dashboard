@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ScrollToTop from '@/Components/ScrollToTop';
 import AssistantBubble from '@/Components/Pm/AssistantBubble';
 import { Icon } from '@/Components/Pm/ui/kit';
-import { PM_PAGES, clearReturnTo, useReturnTo, visitPm, type PmPage } from '@/lib/pmNav';
+import { PM_PAGES, visitPm, type PmPage } from '@/lib/pmNav';
 import { installPasteMedia } from '@/lib/pasteMedia';
 import { setOpen as setAssistantOpen, useAssistant } from '@/lib/assistantStore';
 
@@ -190,7 +190,6 @@ function UserCard({ name, email }: { name: string; email: string }) {
  * menu on phones/tablets, and a sticky page header (title, search, shortcut) over the content.
  */
 export default function PmShell({ page, attention = 0, onOpenSearch, businesses = [], businessId = 'all', onBusinessChange, renderSheet, sync, children }: Props) {
-  const back = useReturnTo(page);
   useEffect(() => installPasteMedia(), []); // paste / drop images into any text box
   const user = usePage().props.auth.user;
   const [drawer, setDrawer] = useState(false);
@@ -266,15 +265,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
           )}
         </header>
 
-        <main className="mx-auto w-full max-w-[1400px] px-3 pb-32 pt-4 sm:px-6 sm:pb-32 sm:pt-6">
-          {back && (
-            <button type="button" onClick={() => { const b = back; clearReturnTo(); visitPm(b.page, Object.fromEntries(new URLSearchParams(b.params))); }}
-              className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-800 hover:bg-indigo-100">
-              ← Back to {back.label}
-            </button>
-          )}
-          {children}
-        </main>
+        <main className="mx-auto w-full max-w-[1400px] px-3 pb-32 pt-4 sm:px-6 sm:pb-32 sm:pt-6">{children}</main>
       </div>
 
       <Dock active={sheet} onOpen={(k) => setSheet((cur) => (cur === k ? null : k))} />
