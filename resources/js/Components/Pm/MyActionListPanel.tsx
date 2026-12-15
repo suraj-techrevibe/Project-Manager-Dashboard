@@ -67,7 +67,11 @@ function Sortable({ id, enabled, className, children }: { id: number; enabled: b
   return <div ref={setNodeRef} style={style} className={className}>{children(handle)}</div>;
 }
 
-export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: PmPage) => void }) {
+/**
+ * `focusId` (used by Check-in): hide the list and open that one item's real edit popup, then call `onFocusDone`
+ * when it is saved or closed.
+ */
+export default function MyActionListPanel({ onNavigate, focusId, onFocusDone }: { onNavigate?: (page: PmPage) => void; focusId?: number; onFocusDone?: () => void }) {
   const [items, setItems] = useState<Item[]>([]);
   const [att, setAtt] = useState<Attention | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,6 +154,19 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
     setEditing(i.id);
     setForm({ kind: KINDS.includes(i.kind) && i.kind !== 'Note' ? i.kind : (i.organised_at ? 'Note' : 'Action'), title: i.title, notes: rest(i), business: i.business ?? '', project: i.project_name ?? '', priority: i.priority, due: day(i.due_date) ?? '', follow: day(i.follow_up_date) ?? '', waiting: i.waiting_for ?? '' });
   };
+
+  const focusStarted = useRef(false);
+  useEffect(() => {
+    if (focusId == null || loading || focusStarted.current) return;
+    focusStarted.current = true;
+    const it = items.find((x) => x.id === focusId);
+    if (it) beginEdit(it); else onFocusDone?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, loading, items]);
+  useEffect(() => {
+    if (focusId != null && focusStarted.current && editing === null) onFocusDone?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
   const saveEdit = async (e: FormEvent) => {
     e.preventDefault();
     const item = items.find((i) => i.id === editing);
@@ -303,7 +320,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
   const manual = sortBy === 'manual';
   let lastRank = -1;
 
-  return <div className="min-w-0 max-w-full space-y-4">
+  return <div className={`min-w-0 max-w-full space-y-4 ${focusId != null ? 'hidden' : ''}`}>
     <form onSubmit={capture} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <label htmlFor="al-capture" className="mb-1 block text-sm font-semibold text-slate-900">Write anything down</label>
       <textarea id="al-capture" ref={captureRef} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000}

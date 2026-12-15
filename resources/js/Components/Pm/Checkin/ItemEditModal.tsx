@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import axios from 'axios';
 import { TaskComposerModal } from '../TaskComposer';
+import MyActionListPanel from '../MyActionListPanel';
+import QaItemPopup from './QaItemPopup';
 import { SOURCE_LABEL } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
@@ -56,30 +58,6 @@ function useSave(patch: (body: Rec) => Promise<unknown>, onSaved: () => void) {
   return { busy, error, save };
 }
 
-function ActionForm({ item, onClose, onSaved }: Props) {
-  const { rec, error: loadErr } = useRecord(async () => (await api.get<{ items: Rec[] }>('/action-items')).data.items.find((i) => String(i.id) === String(item.source_id)));
-  if (!rec) return <Loading item={item} onClose={onClose} error={loadErr} />;
-  return <ActionInner item={item} rec={rec} onClose={onClose} onSaved={onSaved} />;
-}
-function ActionInner({ item, rec, onClose, onSaved }: Props & { rec: Rec }) {
-  const [f, setF] = useState({ title: rec.title ?? '', notes: rec.notes ?? '', priority: rec.priority ?? 'Medium', status: rec.status ?? 'Open', due_date: day(rec.due_date), follow_up_date: day(rec.follow_up_date), waiting_for: rec.waiting_for ?? '' });
-  const { busy, error, save } = useSave((b) => api.patch(`/action-items/${item.source_id}`, b), onSaved);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  return (
-    <Shell item={item} onClose={onClose} busy={busy} error={error} onSubmit={(e) => { e.preventDefault(); void save({ ...f, due_date: f.due_date || null, follow_up_date: f.follow_up_date || null, waiting_for: f.waiting_for || null, notes: f.notes || null }); }}>
-      <F name="Title"><input className={field} value={f.title} onChange={set('title')} required maxLength={200} /></F>
-      <F name="Details"><textarea className={field} rows={4} value={f.notes} onChange={set('notes')} /></F>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <F name="Status"><select className={field} value={f.status} onChange={set('status')}>{['Open', 'Waiting', 'Done', 'Archived'].map((s) => <option key={s}>{s}</option>)}</select></F>
-        <F name="Priority"><select className={field} value={f.priority} onChange={set('priority')}>{['High', 'Medium', 'Low'].map((s) => <option key={s}>{s}</option>)}</select></F>
-        <F name="Due"><input type="date" className={field} value={f.due_date} onChange={set('due_date')} /></F>
-        <F name="Follow up"><input type="date" className={field} value={f.follow_up_date} onChange={set('follow_up_date')} /></F>
-      </div>
-      <F name="Waiting for (person)"><input className={field} value={f.waiting_for} onChange={set('waiting_for')} maxLength={120} /></F>
-    </Shell>
-  );
-}
-
 const REQUEST_STATUSES = ['received', 'needs_clarification', 'in_review', 'approved', 'rejected', 'deferred', 'planned'];
 function RequestForm({ item, onClose, onSaved }: Props) {
   const { rec, error: loadErr } = useRecord(async () => (await api.get<{ intakes: Rec[] }>('/intakes', { params: { kind: 'request' } })).data.intakes.find((i) => String(i.id) === String(item.source_id)));
@@ -124,36 +102,15 @@ function InvestigationInner({ item, rec, onClose, onSaved }: Props & { rec: Rec 
   );
 }
 
-function QaForm({ item, onClose, onSaved }: Props) {
-  const kind = item.source === 'qa_review' ? 'task' : 'issue';
-  const { rec, error: loadErr } = useRecord(async () => (await api.get<{ items: Rec[] }>('/qa-center')).data.items.find((i) => i.kind === kind && String(i.id) === String(item.source_id)));
-  if (!rec) return <Loading item={item} onClose={onClose} error={loadErr} />;
-  return <QaInner item={item} kind={kind} rec={rec} onClose={onClose} onSaved={onSaved} />;
-}
-function QaInner({ item, kind, rec, onClose, onSaved }: Props & { kind: string; rec: Rec }) {
-  const [f, setF] = useState({ stage: rec.stage ?? 'Queue', remarks: rec.remarks ?? '', fail_note: rec.fail_note ?? '' });
-  const { busy, error, save } = useSave((b) => api.patch(`/qa-center/items/${kind}/${item.source_id}`, b), onSaved);
-  const decided = f.stage !== rec.stage;
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  return (
-    <Shell item={item} onClose={onClose} busy={busy} error={error} onSubmit={(e) => { e.preventDefault(); void save({ remarks: f.remarks || null, fail_note: f.fail_note || null, ...(decided ? { stage: f.stage } : {}) }); }}>
-      <p className="text-sm font-medium text-slate-800">{rec.title ?? item.title}</p>
-      <F name="Result"><select className={field} value={f.stage} onChange={set('stage')}>{['Queue', 'Testing', 'Passed', 'Failed'].map((s) => <option key={s}>{s}</option>)}</select></F>
-      {f.stage === 'Failed' && <F name="Fail note (sent to the developer)"><textarea className={field} rows={3} value={f.fail_note} onChange={set('fail_note')} required placeholder="What is wrong, and what should be fixed?" /></F>}
-      <F name="Remarks"><textarea className={field} rows={4} value={f.remarks} onChange={set('remarks')} /></F>
-      {decided && <p className="text-xs text-slate-500">Saving a Pass or Fail also updates the task in Taskmandu.</p>}
-    </Shell>
-  );
-}
-
 type Props = { item: CheckinItem; onClose: () => void; onSaved: () => void };
 
 /** Check-in: the edit form that fits the item's type, saved right here. Tasks and sub-tasks keep their own task popup. */
 export default function ItemEditModal({ item, onClose, onSaved }: Props) {
-  if (item.source === 'action') return <ActionForm item={item} onClose={onClose} onSaved={onSaved} />;
+  // Action items and QA items open the real editors from their own screens.
+  if (item.source === 'action') return <MyActionListPanel focusId={Number(item.source_id)} onFocusDone={onSaved} />;
   if (item.source === 'request') return <RequestForm item={item} onClose={onClose} onSaved={onSaved} />;
   if (item.source === 'investigation') return <InvestigationForm item={item} onClose={onClose} onSaved={onSaved} />;
-  if (item.source === 'qa_review' || item.source === 'qa_issue') return <QaForm item={item} onClose={onClose} onSaved={onSaved} />;
+  if (item.source === 'qa_review' || item.source === 'qa_issue') return <QaItemPopup item={item} onClose={onSaved} />;
   // Meeting items are lines from the minutes that were never pushed: the next step is turning them into a task.
   return (
     <TaskComposerModal heading="Create a task from this meeting item" onClose={onClose}
