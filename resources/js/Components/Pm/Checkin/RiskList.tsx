@@ -1,8 +1,9 @@
 import { useContext, useState } from 'react';
-import { FilterContext, filtering, passesFilter, sortItems, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { FilterContext, OpenItemContext, filtering, passesFilter, sortItems, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
 function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; mark?: string }) {
+  const openItem = useContext(OpenItemContext);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(tick?.note ?? '');
   const last = item.nudged_at ? `Nudged ${ago(item.nudged_at)}` : item.followed_up_at ? `Followed up ${ago(item.followed_up_at)}` : null;
@@ -19,7 +20,7 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
             <ReasonTags item={item} />
           </div>
           <p className={`mt-1 text-sm font-medium text-slate-900 ${tick?.fixed_at ? 'line-through' : ''}`}>
-            {item.task_ref && onOpen ? <button type="button" onClick={() => onOpen(item.task_ref!)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button> : item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="hover:text-indigo-700 hover:underline">{item.title}</a> : item.title}
+            {item.task_ref && onOpen ? <button type="button" onClick={() => onOpen(item.task_ref!)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button> : <><button type="button" onClick={() => openItem(item)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button>{item.url && <a href={item.url} target="_blank" rel="noreferrer" className="ml-2 text-xs font-normal text-slate-400 hover:text-indigo-700" aria-label="Open the full page in a new tab">↗</a>}</>}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             {show === 'project' && item.project && <JumpChip onClick={() => onJump('project', item.project!)}>{item.project}</JumpChip>}
