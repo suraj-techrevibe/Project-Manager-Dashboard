@@ -101,3 +101,32 @@ export function usePmPage(initial: PmPage = 'today'): PmPage {
 
   return page;
 }
+
+/** "← Back to Check-in": set before sending someone to another tab, so they can return in one click. */
+export type ReturnTo = { page: PmPage; params: string; label: string };
+const RETURN_EVENT = 'pm:return-changed';
+let returnTo: ReturnTo | null = null;
+
+export function setReturnTo(): void {
+  const page = pageFromPath();
+  returnTo = { page, params: window.location.search, label: PM_PAGES.find((p) => p.key === page)?.label ?? 'previous page' };
+  window.dispatchEvent(new Event(RETURN_EVENT));
+}
+
+export function clearReturnTo(): void {
+  returnTo = null;
+  window.dispatchEvent(new Event(RETURN_EVENT));
+}
+
+/** The pending return link, hidden while you are already on that page. */
+export function useReturnTo(current: PmPage): ReturnTo | null {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const on = () => tick((n) => n + 1);
+    window.addEventListener(RETURN_EVENT, on);
+    return () => window.removeEventListener(RETURN_EVENT, on);
+  }, []);
+  // Arriving back on the page you left clears the link.
+  useEffect(() => { if (returnTo && returnTo.page === current) clearReturnTo(); }, [current]);
+  return returnTo && returnTo.page !== current ? returnTo : null;
+}
