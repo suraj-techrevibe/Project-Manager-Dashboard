@@ -1,6 +1,7 @@
 import { TaskComposerModal } from './TaskComposer';
 import Linkify from './Linkify';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import type { PmPage } from '@/lib/pmNav';
 import { pmApi } from '@/lib/pmApi';
@@ -418,7 +419,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                   initial={[{ title: i.title, description: body, ...(who ? { assigneeId: who.id } : {}), priority: i.priority === 'High' ? 'High' : i.priority === 'Low' ? 'Low' : 'Medium', dueDate: day(i.due_date) ?? day(i.follow_up_date) ?? '', ...(match ? { projectId: match.id, projectName: match.name, projectConfirmed: true } : {}) }]}
                   maxTasks={1} onCreated={({ results, tickets }) => { if (results[0]?.ok) void taskCreated(i, tickets[0]?.projectName ?? ''); }} />;
               })()}
-              {editing === i.id && <form onSubmit={saveEdit} className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+              {editing === i.id && createPortal(<div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label="Edit item" onMouseDown={(e) => { if (e.target === e.currentTarget) setEditing(null); }}><form onSubmit={saveEdit} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl"><h3 className="mb-2 text-base font-semibold text-slate-900">Edit item</h3>
                 <div className="flex gap-1.5">{KINDS.map((k) => <button key={k} type="button" onClick={() => setForm({ ...form, kind: k })} className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${form.kind === k ? 'bg-white text-indigo-700 ring-1 ring-indigo-300' : 'bg-white/60 text-slate-500'}`}>{k}</button>)}</div>
                 <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required maxLength={200} aria-label="Title" className={`${inField} mt-2 w-full`} />
                 <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3} aria-label="Details" placeholder="Details" className={`${inField} mt-2 w-full`} />
@@ -431,7 +432,7 @@ export default function MyActionListPanel({ onNavigate }: { onNavigate?: (page: 
                   <PersonSelect value={form.waiting} onChange={(waiting) => setForm({ ...form, waiting })} extra={items.map((item) => item.waiting_for ?? '').filter(Boolean)} placeholder="Waiting for (person)" ariaLabel="Waiting for person" className={inField} />
                 </div>
                 <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">Cancel</button><button disabled={saving || !form.title.trim()} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button></div>
-              </form>}
+              </form></div>, document.body)}
             </article>
           </>}</Sortable>;
         })}</div></SortableContext></DndContext>}
