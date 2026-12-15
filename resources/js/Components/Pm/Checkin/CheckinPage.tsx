@@ -6,10 +6,9 @@ import ProjectView from './ProjectView';
 import RiskList from './RiskList';
 import TeamView from './TeamView';
 import TaskModal from './TaskModal';
-import ItemPanel from './ItemPanel';
 import Controls from './Controls';
-import { EMPTY_FILTER, FilterContext, OpenItemContext, LEVEL_TONE, type CheckinFilter, type JumpFn, type TickFn } from './shared';
-import type { CheckinData, CheckinItem, CheckinSeen, CheckinTick } from '@/types/pmCheckin';
+import { EMPTY_FILTER, FilterContext, LEVEL_TONE, type CheckinFilter, type JumpFn, type TickFn } from './shared';
+import type { CheckinData, CheckinSeen, CheckinTick } from '@/types/pmCheckin';
 
 const DOT: Record<string, string> = { danger: 'bg-red-500', warn: 'bg-amber-400', ok: 'bg-emerald-500', neutral: 'bg-slate-300' };
 
@@ -27,7 +26,6 @@ export default function CheckinPage() {
   const hideReview = hide.includes('In review');
   const [showUnlinked, setShowUnlinked] = useState(false);
   const [open, setOpen] = useState<{ project_id: string; task_id: string } | null>(null);
-  const [panelItem, setPanelItem] = useState<CheckinItem | null>(null);
   const [seen, setSeen] = useState<Record<string, CheckinSeen>>({});
   const [ticks, setTicks] = useState<Record<string, CheckinTick | undefined>>({});
 
@@ -104,7 +102,7 @@ export default function CheckinPage() {
       {!data && !err && <p className="text-sm text-slate-500">Loading…</p>}
 
       {data && (
-        <OpenItemContext.Provider value={setPanelItem}><FilterContext.Provider value={filter}>
+        <FilterContext.Provider value={filter}>
           <Controls filter={filter} setFilter={setFilter} hide={hide} setHide={setHide} statuses={statuses} projects={projectOptions} />
           {list.length === 0 ? (
             <EmptyState title="Nothing to show yet">Sync Taskmandu from Today, then refresh. Items appear here once they can be linked to a person or a project.</EmptyState>
@@ -139,9 +137,8 @@ export default function CheckinPage() {
               )}
             </div>
           )}
-        </FilterContext.Provider></OpenItemContext.Provider>
+        </FilterContext.Provider>
       )}
-      {panelItem && <ItemPanel item={panelItem} onClose={(changed) => { setPanelItem(null); if (changed) void load(); }} />}
       {open && <TaskModal projectId={open.project_id} taskId={open.task_id} onClose={(changed) => { setOpen(null); if (changed) void load(); }} />}
     </div>
   );

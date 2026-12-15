@@ -1,11 +1,8 @@
 import { useContext, useState } from 'react';
-import axios from 'axios';
-import { FilterContext, OpenItemContext, filtering, passesFilter, sortItems, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { FilterContext, filtering, passesFilter, sortItems, JumpChip, ReasonTags, StatusBadge, isFinished, isInReview, SOURCE_LABEL, ago, dueText, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinItem } from '@/types/pmCheckin';
 
 function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: CheckinItem; tick?: TickMap[string]; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; mark?: string }) {
-  const openItem = useContext(OpenItemContext);
-  const [saved, setSaved] = useState<'saving' | 'saved' | 'error' | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState(tick?.note ?? '');
   const last = item.nudged_at ? `Nudged ${ago(item.nudged_at)}` : item.followed_up_at ? `Followed up ${ago(item.followed_up_at)}` : null;
@@ -22,7 +19,7 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
             <ReasonTags item={item} />
           </div>
           <p className={`mt-1 text-sm font-medium text-slate-900 ${tick?.fixed_at ? 'line-through' : ''}`}>
-            {item.task_ref && onOpen ? <button type="button" onClick={() => onOpen(item.task_ref!)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button> : <button type="button" onClick={() => openItem(item)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button>}
+            {item.task_ref && onOpen ? <button type="button" onClick={() => onOpen(item.task_ref!)} className="text-left hover:text-indigo-700 hover:underline">{item.title}</button> : item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="hover:text-indigo-700 hover:underline">{item.title}</a> : item.title}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             {show === 'project' && item.project && <JumpChip onClick={() => onJump('project', item.project!)}>{item.project}</JumpChip>}
@@ -38,11 +35,6 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
           <label className="inline-flex cursor-pointer items-center gap-1.5">
             <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={!!tick?.fixed_at} onChange={(e) => onTick(item, { fixed: e.target.checked })} /> Fixed
           </label>
-          <button type="button" disabled={saved === 'saving' || saved === 'saved'} className="text-indigo-700 underline disabled:no-underline disabled:opacity-70" title="Save to your Action List with this item's title, project and person"
-            onClick={async () => {
-              setSaved('saving');
-              try { await axios.post('/pm/api/action-items', { text: [item.title, item.project && `(${item.project})`, item.people.length ? `· ${item.people.join(', ')}` : ''].filter(Boolean).join(' ') }); setSaved('saved'); } catch { setSaved('error'); }
-            }}>{saved === 'saved' ? 'Added to Action List' : saved === 'error' ? 'Retry + Action' : '+ Action'}</button>
           <button type="button" className="text-indigo-700 underline" onClick={() => setNoteOpen((v) => !v)}>{tick?.note ? 'Edit note' : '+ Note'}</button>
         </div>
       </div>

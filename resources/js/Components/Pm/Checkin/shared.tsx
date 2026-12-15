@@ -75,8 +75,6 @@ export type SortKey = 'risk' | 'due' | 'nudged';
 export type CheckinFilter = { sources: string[]; reasons: string[]; statuses: string[]; projects: string[]; more: string[]; q: string; sort: SortKey; from: string; to: string; keepRisky: boolean };
 export const EMPTY_FILTER: CheckinFilter = { sources: [], reasons: [], statuses: [], projects: [], more: [], q: '', sort: 'risk', from: '', to: '', keepRisky: true };
 export const FilterContext = createContext<CheckinFilter>(EMPTY_FILTER);
-/** Opens a non-task Check-in item (action, QA, meeting, request, investigation) in the side panel. */
-export const OpenItemContext = createContext<(item: CheckinItem) => void>(() => {});
 export const MORE_OPTIONS = ['Has agreed note', 'Not discussed yet'];
 export const SORT_LABEL: Record<SortKey, string> = { risk: 'Risk score', due: 'Due date', nudged: 'Longest since nudge / follow-up' };
 
