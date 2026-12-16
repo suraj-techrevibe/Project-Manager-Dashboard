@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import AgendaBox from './AgendaBox';
 import Changes, { Trend, allItems, diffCard } from './Changes';
 import RiskList from './RiskList';
-import { ProjectSnapshot } from './Snapshot';
+import { ProjectSnapshot, TILE_LABEL, TileBar, itemsForTile, type TileKey } from './Snapshot';
 import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinProject, CheckinSeen } from '@/types/pmCheckin';
 
 export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, seen, onSeen, onReset }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; hideReview: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
+  const [tile, setTile] = useState<TileKey | null>(null);
   const d = diffCard(project, seen);
   const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, marks: d.marks, show: 'person' as const };
   return (
@@ -23,7 +25,14 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
           </div>
         )}
       </header>
-      <ProjectSnapshot s={project.snapshot} />
+      <ProjectSnapshot s={project.snapshot} pick={{ active: tile, onPick: setTile }} />
+      {tile ? (() => {
+        const rows = itemsForTile(tile, allItems(project));
+        return <>
+          <TileBar tile={tile} count={rows.length} onClear={() => setTile(null)} />
+          <RiskList {...common} hideReview={tile === 'in_qa' ? false : common.hideReview} title={TILE_LABEL[tile]} items={rows} />
+        </>;
+      })() : <>
       <Changes view="project" card={project} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" all={allItems(project)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
@@ -31,6 +40,7 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
       <RiskList {...common} title="Working on now" items={project.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={project.waiting} />
       <RiskList {...common} title="Other open items" items={project.other} total={project.other_count} collapsed />
+      </>}
       {project.risky.length + project.qa.length + project.in_progress.length + project.waiting.length + project.other_count === 0 && <p className="text-sm text-slate-500">No open items for {project.name}.</p>}
     </div>
   );

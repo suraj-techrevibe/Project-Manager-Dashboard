@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import AgendaBox from './AgendaBox';
 import Changes, { Trend, allItems, diffCard } from './Changes';
 import RiskList from './RiskList';
-import { TeamSnapshot } from './Snapshot';
+import { TeamSnapshot, TILE_LABEL, TileBar, itemsForTile, type TileKey } from './Snapshot';
 import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinPerson, CheckinSeen } from '@/types/pmCheckin';
 
 export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, seen, onSeen, onReset }: { person: CheckinPerson; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; hideReview: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
+  const [tile, setTile] = useState<TileKey | null>(null);
   const d = diffCard(person, seen);
   const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, marks: d.marks, show: 'project' as const };
   return (
@@ -24,7 +26,14 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
         )}
       </header>
       {person.snapshot.leave_days > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">On leave {person.snapshot.leave_days} day{person.snapshot.leave_days === 1 ? '' : 's'} this week, so capacity is {person.snapshot.capacity} h.</p>}
-      <TeamSnapshot s={person.snapshot} />
+      <TeamSnapshot s={person.snapshot} pick={{ active: tile, onPick: setTile }} />
+      {tile ? (() => {
+        const rows = itemsForTile(tile, allItems(person));
+        return <>
+          <TileBar tile={tile} count={rows.length} onClear={() => setTile(null)} />
+          <RiskList {...common} hideReview={tile === 'in_qa' ? false : common.hideReview} title={TILE_LABEL[tile]} items={rows} />
+        </>;
+      })() : <>
       <Changes view="team" card={person} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${person.name}`} items={person.risky} ticks={ticks} who="person" all={allItems(person)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={person.risky} />
@@ -32,6 +41,7 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
       <RiskList {...common} title="Working on now" items={person.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={person.waiting} />
       <RiskList {...common} title="Other open items" items={person.other} total={person.other_count} collapsed />
+      </>}
       {person.risky.length + person.qa.length + person.in_progress.length + person.waiting.length + person.other_count === 0 && <p className="text-sm text-slate-500">No open items for {person.name}.</p>}
     </div>
   );

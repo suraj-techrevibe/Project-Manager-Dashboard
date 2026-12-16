@@ -32,7 +32,7 @@ export type CheckinPerson = Groups & {
   level: 'High' | 'Medium' | 'Low';
   weight: number;
   reasons: CheckinSummary[];
-  snapshot: { open: number; overdue: number; blocked: number; due_soon: number; no_estimate: number; week_hours: number; capacity: number; over_hours: number; leave_days: number };
+  snapshot: { open: number; in_qa: number; overdue: number; blocked: number; due_soon: number; no_estimate: number; week_hours: number; capacity: number; over_hours: number; leave_days: number };
   over_capacity: { hours: number; weight: number } | null;
   involved: CheckinInvolved[];
 };

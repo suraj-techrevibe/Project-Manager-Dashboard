@@ -11,7 +11,7 @@ namespace App\Services\Pm\Checkin;
  */
 final class CheckinBuilder
 {
-    private const OTHER_CAP = 100;
+    private const OTHER_CAP = 500;
 
     /**
      * @param  array<int, array<string, mixed>>  $raw
@@ -99,10 +99,12 @@ final class CheckinBuilder
                 'reasons' => self::summary($list, $capW > 0 ? [['code' => 'over_capacity', 'label' => CheckinRules::LABELS['over_capacity'], 'count' => 1]] : []),
                 'snapshot' => [
                     'open' => (int) ($w['open'] ?? 0),
-                    'overdue' => (int) ($w['overdue'] ?? 0),
-                    'blocked' => (int) ($w['blocked'] ?? 0),
+                    // The same counts as the lists below (clicking a tile filters to exactly these items).
+                    'overdue' => self::count($list, 'overdue'),
+                    'blocked' => self::count($list, 'blocked'),
+                    'in_qa' => count(array_filter($list, fn ($i) => $i['status'] === 'qa' && in_array($i['source'], ['task', 'subtask'], true))),
                     'due_soon' => self::count($list, 'due_soon'),
-                    'no_estimate' => (int) ($w['no_estimate'] ?? 0),
+                    'no_estimate' => self::count($list, 'no_estimate'),
                     'week_hours' => round((float) ($w['week_hours'] ?? 0), 1),
                     'capacity' => round((float) ($w['capacity'] ?? 0), 1),
                     'over_hours' => round($over, 1),

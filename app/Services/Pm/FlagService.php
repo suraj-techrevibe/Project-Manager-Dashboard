@@ -242,6 +242,7 @@ class FlagService
             'overdue' => 0,
             'blocked' => 0,
             'due_today' => 0,
+            'in_qa' => 0,
             'hours' => 0.0,
             'week_hours' => 0.0,
             'no_estimate' => 0,
@@ -270,9 +271,17 @@ class FlagService
                 $share = $names ? ((float) $c->estimated_hours) / count($names) : 0.0;
                 $cat = $category[$c->id] ?? TaskCategoryService::UNCLASSIFIED;
 
+                // Waiting for QA: still open, but not the developer's load, overdue or estimate gap.
+                $inQa = self::awaitingQa($c);
+
                 foreach ($names as $name) {
                     $rows[$name] ??= $blank($name);
                     $rows[$name]['open']++;
+                    if ($inQa) {
+                        $rows[$name]['in_qa']++;
+
+                        continue;
+                    }
                     $rows[$name]['hours'] += $share;
                     $rows[$name]['category_hours'][$cat] += $share;
                     $rows[$name]['category_tasks'][$cat]++;

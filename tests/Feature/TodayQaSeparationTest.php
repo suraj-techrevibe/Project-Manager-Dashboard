@@ -35,4 +35,19 @@ class TodayQaSeparationTest extends TestCase
         $this->assertSame(1, $m['sent_back']);
         $this->assertSame(1, $m['overdue']);
     }
+
+    public function test_workload_keeps_qa_tasks_out_of_overdue_and_hours(): void
+    {
+        $this->card('a', 'Awaiting Review', 'PENDING');
+        $this->card('b', 'Completed', 'PENDING');
+        $this->card('c', 'Assigned', 'CHANGES_REQUESTED');
+        PmCard::query()->update(['estimated_hours' => 8]);
+
+        $row = collect(app(FlagService::class)->workload())->firstWhere('name', 'Dev');
+
+        $this->assertSame(3, $row['open']);
+        $this->assertSame(2, $row['in_qa']);
+        $this->assertSame(1, $row['overdue']);
+        $this->assertEquals(8.0, $row['week_hours']);
+    }
 }
