@@ -62,6 +62,7 @@ export interface TaskRow {
   description: string | null;
   /** Last movement on the task (synced board). Drives the Stuck 3+ days filter. */
   lastActivity: string | null;
+  reviewStatus: string | null;
 }
 
 const day = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
@@ -109,6 +110,7 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
           tags: t.tags ?? [],
           description: t.description || null,
           lastActivity: activity.get(`${p._id}:${t._id}`) ?? null,
+          reviewStatus: t.reviewStatus ?? null,
         });
       }
     }
@@ -136,6 +138,7 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
         tags: t.tags ?? [],
         description: t.description,
         lastActivity: t.last_activity_at,
+        reviewStatus: t.review_status ?? null,
       });
     }
 
@@ -162,8 +165,8 @@ const startOfToday = () => {
 };
 const dueTime = (t: TaskRow) => (t.due ? new Date(`${t.due}T00:00:00`).getTime() : null);
 
-export type QuickKey = 'all' | 'open' | 'overdue' | 'week' | 'unassigned' | 'blocked' | 'stuck' | 'review' | 'done';
-export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassigned', 'blocked', 'stuck', 'review', 'done'];
+export type QuickKey = 'all' | 'open' | 'overdue' | 'week' | 'unassigned' | 'blocked' | 'stuck' | 'sent_back' | 'subtasks' | 'review' | 'done';
+export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassigned', 'blocked', 'stuck', 'sent_back', 'subtasks', 'review', 'done'];
 const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) => boolean }[] = [
   { key: 'all', label: 'All', test: () => true },
   { key: 'open', label: 'Open', test: (t) => isOpen(t) },
@@ -172,6 +175,8 @@ const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) =
   { key: 'unassigned', label: 'No owner', test: (t) => isOpen(t) && t.assignees.length === 0 },
   { key: 'blocked', label: 'Blocked', test: (t) => isOpen(t) && t.status.toLowerCase().includes('block') },
   { key: 'stuck', label: 'Stuck 3+ days', test: (t) => isOpen(t) && !isInQa(t) && ['in progress', 'pending'].includes(t.status.toLowerCase()) && t.lastActivity !== null && Date.now() - new Date(t.lastActivity).getTime() >= 3 * 86_400_000 },
+  { key: 'sent_back', label: 'Sent back by QA', test: (t) => isOpen(t) && t.reviewStatus === 'CHANGES_REQUESTED' },
+  { key: 'subtasks', label: 'Incomplete subtasks', test: (t) => t.status === 'Completed' && t.subs.some((x) => x.status !== 'Completed' && x.status !== 'Cancelled') },
   { key: 'review', label: 'In QA', test: (t) => isInQa(t) },
   { key: 'done', label: 'Completed', test: (t) => t.status === 'Completed' },
 ];

@@ -364,7 +364,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
                     // The full task list lives on the All tasks tab — open it with the matching quick filter.
                     const quick: Record<string, string> = {
                       blocking: 'blocked', blocked: 'blocked', duesoon: 'week', due_soon: 'week', due_today: 'week',
-                      unowned: 'unassigned', stuck: 'stuck', unassigned: 'unassigned', overdue: 'overdue', in_qa: 'review', open: 'open', done_since: 'done',
+                      unowned: 'unassigned', stuck: 'stuck', sent_back: 'sent_back', subtasks_incomplete: 'subtasks', unassigned: 'unassigned', overdue: 'overdue', in_qa: 'review', open: 'open', done_since: 'done',
                     };
                     visitPm('projects', { tq: quick[filter] ?? 'open' });
                   }}
