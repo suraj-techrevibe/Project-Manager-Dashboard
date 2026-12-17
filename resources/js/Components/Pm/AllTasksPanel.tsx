@@ -60,6 +60,8 @@ export interface TaskRow {
   hours: number | null;
   tags: string[];
   description: string | null;
+  /** Last movement on the task (synced board). Drives the Stuck 3+ days filter. */
+  lastActivity: string | null;
 }
 
 const day = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
@@ -76,6 +78,8 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
     const nameFor = (id: string) => resolveEmployeeName(employees, id);
     const rows: TaskRow[] = [];
     const seen = new Set<string>();
+    const activity = new Map<string, string | null>();
+    for (const c of tasks ?? []) if (c.project_id && c.task_id) activity.set(`${c.project_id}:${c.task_id}`, c.last_activity_at);
 
     for (const p of projects) {
       for (const t of p.tasks) {
@@ -104,6 +108,7 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
           hours: t.estimatedHours || null,
           tags: t.tags ?? [],
           description: t.description || null,
+          lastActivity: activity.get(`${p._id}:${t._id}`) ?? null,
         });
       }
     }
@@ -130,6 +135,7 @@ export function useTaskRows(tasks: AllTask[] | null, projects: Project[], projec
         hours: t.estimated_hours,
         tags: t.tags ?? [],
         description: t.description,
+        lastActivity: t.last_activity_at,
       });
     }
 
@@ -156,8 +162,8 @@ const startOfToday = () => {
 };
 const dueTime = (t: TaskRow) => (t.due ? new Date(`${t.due}T00:00:00`).getTime() : null);
 
-export type QuickKey = 'all' | 'open' | 'overdue' | 'week' | 'unassigned' | 'blocked' | 'review' | 'done';
-export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassigned', 'blocked', 'review', 'done'];
+export type QuickKey = 'all' | 'open' | 'overdue' | 'week' | 'unassigned' | 'blocked' | 'stuck' | 'review' | 'done';
+export const QUICK_KEYS: QuickKey[] = ['all', 'open', 'overdue', 'week', 'unassigned', 'blocked', 'stuck', 'review', 'done'];
 const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) => boolean }[] = [
   { key: 'all', label: 'All', test: () => true },
   { key: 'open', label: 'Open', test: (t) => isOpen(t) },
@@ -165,6 +171,7 @@ const QUICK: { key: QuickKey; label: string; test: (t: TaskRow, today: number) =
   { key: 'week', label: 'Due this week', test: (t, today) => isOpen(t) && dueTime(t) !== null && dueTime(t)! >= today && dueTime(t)! < today + 7 * 86_400_000 },
   { key: 'unassigned', label: 'No owner', test: (t) => isOpen(t) && t.assignees.length === 0 },
   { key: 'blocked', label: 'Blocked', test: (t) => isOpen(t) && t.status.toLowerCase().includes('block') },
+  { key: 'stuck', label: 'Stuck 3+ days', test: (t) => isOpen(t) && !isInQa(t) && ['in progress', 'pending'].includes(t.status.toLowerCase()) && t.lastActivity !== null && Date.now() - new Date(t.lastActivity).getTime() >= 3 * 86_400_000 },
   { key: 'review', label: 'In QA', test: (t) => isInQa(t) },
   { key: 'done', label: 'Completed', test: (t) => t.status === 'Completed' },
 ];
