@@ -88,11 +88,30 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
         </span>
       </div>
       {t.send_error && !sent && <p className="mt-2 text-xs text-red-700">Not sent: {t.send_error}</p>}
+      <TaskComments api={api} ctx={ctx} task={t} />
       {sent && ctx.live[t.tmid!]?.url && <p className="mt-2 text-xs text-green-700">In Taskmandu · <a className="underline" href={ctx.live[t.tmid!].url!} target="_blank" rel="noreferrer">Open project</a>{ctx.live[t.tmid!].subtasks ? ` · ${ctx.live[t.tmid!].done} of ${ctx.live[t.tmid!].subtasks} subtasks done` : ''}</p>}
     </>}
   /></div>;
 }
 
+
+/** Comments on the Taskmandu task (read only), newest last, so you see what was said before you change anything. */
+function TaskComments({ api, ctx, task: t }: { api: PlanApi; ctx: Ctx; task: Task }) {
+  const tmId = t.tmid ?? ctx.matches?.[String(t.id)]?.task_id;
+  if (!tmId) return null;
+  const projectId = ctx.doc.projects.find((p) => p.id === t.pid)?.taskmandu_project_id;
+  const found = api.projects.find((p) => p._id === projectId)?.tasks.find((x) => x._id === tmId);
+  const list = [...(found?.comments ?? [])].sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+  const when = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+  return <section aria-label={`Comments on ${t.title}`} className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Comments{found ? ` (${list.length})` : ''}</h4>
+    {!found ? <p className="mt-1 text-xs text-slate-500">Comments are not loaded for this task yet.</p>
+      : !list.length ? <p className="mt-1 text-xs text-slate-500">No comments on this task.</p>
+      : <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">{list.map((c) => <li key={c._id} className="rounded-md bg-white p-2 text-sm ring-1 ring-slate-200">
+        <p className="text-xs text-slate-500"><b className="text-slate-700">{c.authorName || 'Someone'}</b> · {when(c.createdAt)}</p>
+        <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{c.text}</p></li>)}</ul>}
+  </section>;
+}
 
 /** The standard new-task form, shown in the page itself: the same form as editing, with Add / Discard. */
 export function NewTaskForm({ api, ctx, projectName, id, onClose, onDiscard, send, busy, msg, plan, onPlanned }: { api: PlanApi; ctx: Ctx; projectName: string; id: number | null; onClose: () => void; onDiscard?: () => void; send: (ids: number[], update: boolean) => void; busy: boolean; msg?: string | null; plan?: Plan; onPlanned?: (taskId: number) => void }) {

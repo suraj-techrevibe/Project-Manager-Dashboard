@@ -29,9 +29,14 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false);
   // Nothing selected = every task is shown and every chip is light. Selecting chips filters down to them (bright).
   const { selected, toggle: toggleSel, reset: resetSel } = useChipSelection();
-  const stageSel = selected.filter((k) => k !== 'ext');
-  const extOnlySel = selected.includes('ext') && stageSel.length === 0;
-  const stageOk = (k: Stage) => (stageSel.length ? stageSel.includes(k) : true);
+  const retSel = selected.includes('returned');
+  const stageSel = selected.filter((k) => k !== 'ext' && k !== 'returned');
+  const extOnlySel = selected.includes('ext') && stageSel.length === 0 && !retSel;
+  const anyPick = stageSel.length > 0 || retSel;
+  // Returned from QA: QA failed it and it is back with the developer (Taskmandu review status: changes requested).
+  const isReturned = (t: Task) => (t.tmid ? ctx.live[t.tmid] : ctx.matches?.[String(t.id)])?.review === 'CHANGES_REQUESTED';
+  const planOk = (t: Task) => !extOnlySel && (!anyPick || stageSel.includes(stage(ctx, t)) || (retSel && isReturned(t)));
+  const extOk = (x: ExtCard) => !anyPick || stageSel.includes(extStage(x)) || (retSel && x.review === 'CHANGES_REQUESTED');
   const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
@@ -96,7 +101,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const weekExt = ctx.ext.filter((x) => !!x.due && x.due >= p.start && x.due <= p.end && !inPlanTm.has(x.task_id) && !matchedTm.has(x.task_id) && hit(x.title, x.assignee, x.project_name))
   weekExt.sort((a, b) => cmp({ title: a.title, due: a.due ?? '', pri: a.priority ?? 'Medium', hrs: a.hours, who: a.assignee ?? '', st: 0 }, { title: b.title, due: b.due ?? '', pri: b.priority ?? 'Medium', hrs: b.hours, who: b.assignee ?? '', st: 0 }));
   const extStage = (x: ExtCard): Stage => (x.status === 'In Review' ? 'review' : x.status === 'Blocked' ? 'blocked' : x.status === 'In Progress' ? 'progress' : 'assigned');
-  const extShown = weekExt.filter((x) => stageOk(extStage(x)));
+  const extShown = weekExt.filter(extOk);
   const docPid = (x: ExtCard) => doc.projects.find((pr) => pr.taskmandu_project_id === x.project_id)?.id;
   const extByPid = extShown.reduce<Record<number, ExtCard[]>>((m, x) => { const k = docPid(x); if (k !== undefined) (m[k] ??= []).push(x); return m; }, {});
   const extOnly = Object.entries(extShown.filter((x) => docPid(x) === undefined).reduce<Record<string, ExtCard[]>>((m, x) => { (m[x.project_id ?? 'none'] ??= []).push(x); return m; }, {}))
@@ -147,8 +152,8 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const nameKey = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
   const staffOfExt = (x: ExtCard) => { const names = (x.assignee ?? '').split(',').map(nameKey).filter(Boolean); return ctx.people.find((st) => names.includes(nameKey(st.name))); };
   const teamCard = (key: string, title: string, mine: Task[], theirExt: ExtCard[], capRow?: (typeof people)[number]) => {
-    const visible = extOnlySel ? [] : mine.filter((t) => stageOk(stage(ctx, t)));
-    const visibleExt = theirExt.filter((x) => stageOk(extStage(x)));
+    const visible = mine.filter(planOk);
+    const visibleExt = theirExt.filter(extOk);
     const planned = mine.reduce((a, t) => a + planHours(p, t), 0); const extH = theirExt.reduce((a, x) => a + (x.hours || 0), 0);
     const total = planned + extH; const count = mine.length + theirExt.length; const target = capRow?.target_hours ?? 0;
     const over = target > 0 && total > target + 0.001; const hidden = count - visible.length - visibleExt.length;
@@ -181,7 +186,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   };
 
   const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
-    const all = inWeek.filter((t) => t.pid === pid); const ts = extOnlySel ? [] : all.filter((t) => stageOk(stage(ctx, t))); const h = all.reduce((a, t) => a + planHours(p, t), 0);
+    const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter(planOk); const h = all.reduce((a, t) => a + planHours(p, t), 0);
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
     const isShut = shut.includes(pid);
     return <Card key={pid}>
@@ -230,6 +235,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     </div>
     <FilterChips
       chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
+        { key: 'returned', label: 'Returned from QA', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200', on: 'bg-rose-600 text-white', count: inWeek.filter(isReturned).length + weekExt.filter((x) => x.review === 'CHANGES_REQUESTED').length },
         { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
       selected={selected} onToggle={toggleSel} onReset={resetSel}
       hint="Showing all tasks. Pick a badge to filter." />
