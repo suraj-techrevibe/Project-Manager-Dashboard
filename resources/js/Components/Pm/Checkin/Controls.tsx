@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import MultiSelect from '../ui/MultiSelect';
 import { btnSecondary } from '../ui/kit';
-import { EMPTY_FILTER, MORE_OPTIONS, SORT_LABEL, SOURCE_GROUPS, filtering, type CheckinFilter, type SortKey } from './shared';
+import { EMPTY_FILTER, MORE_OPTIONS, SORT_LABEL, SOURCE_GROUPS, filtering, isDefaultHidden, type CheckinFilter, type SortKey } from './shared';
 import { REASON_LABELS } from './reasons';
 
 export const HIDE_OPTIONS = ['Discussed', 'Completed', 'In review'];
@@ -38,7 +38,7 @@ export default function Controls({ filter, setFilter, hide, setHide, statuses, p
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         <MultiSelect label="Type" allLabel="Filter: all types" options={SOURCE_GROUPS.map((g) => g.label)} value={filter.sources} onChange={(v) => set('sources', v)} className={field} />
         <MultiSelect label="Reason" allLabel="Filter: any reason" options={REASON_LABELS} value={filter.reasons} onChange={(v) => set('reasons', v)} className={field} />
-        <MultiSelect label="Status" allLabel="Filter: any status" options={statuses} value={filter.statuses} onChange={(v) => set('statuses', v)} className={field} />
+        <MultiSelect label="Status" allLabel="Filter: any status" options={statuses} value={filter.statuses ?? statuses.filter((s) => !isDefaultHidden(s))} onChange={(v) => set('statuses', v)} className={field} />
         <MultiSelect label="Project" allLabel="Filter: any project" options={projects} value={filter.projects} onChange={(v) => set('projects', v)} className={field} />
         <MultiSelect label="More" allLabel="Filter: more…" options={MORE_OPTIONS} value={filter.more} onChange={(v) => set('more', v)} className={field} />
         <MultiSelect label="Hide" allLabel="Hide: nothing" options={HIDE_OPTIONS} value={hide} onChange={setHide} className={field} />

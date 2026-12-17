@@ -72,8 +72,10 @@ export const SOURCE_GROUPS: { key: string; label: string; sources: CheckinSource
   { key: 'request', label: 'Requests', sources: ['request'] },
 ];
 export type SortKey = 'risk' | 'due' | 'nudged';
-export type CheckinFilter = { sources: string[]; reasons: string[]; statuses: string[]; projects: string[]; more: string[]; q: string; sort: SortKey; from: string; to: string; keepRisky: boolean };
-export const EMPTY_FILTER: CheckinFilter = { sources: [], reasons: [], statuses: [], projects: [], more: [], q: '', sort: 'risk', from: '', to: '', keepRisky: true };
+export type CheckinFilter = { sources: string[]; reasons: string[]; statuses: string[] | null; projects: string[]; more: string[]; q: string; sort: SortKey; from: string; to: string; keepRisky: boolean };
+export const EMPTY_FILTER: CheckinFilter = { sources: [], reasons: [], statuses: null, projects: [], more: [], q: '', sort: 'risk', from: '', to: '', keepRisky: true };
+/** statuses === null is the default view: every status ticked except Completed. [] means any status, Completed included. */
+export const isDefaultHidden = (status: string | null | undefined) => /^completed$/i.test((status ?? '').trim());
 export const FilterContext = createContext<CheckinFilter>(EMPTY_FILTER);
 /** Opens a non-task Check-in item (action, QA, meeting, request, investigation) in its edit popup. */
 export const OpenItemContext = createContext<(item: CheckinItem) => void>(() => {});
@@ -81,7 +83,7 @@ export const MORE_OPTIONS = ['Has agreed note', 'Not discussed yet'];
 export const SORT_LABEL: Record<SortKey, string> = { risk: 'Risk score', due: 'Due date', nudged: 'Longest since nudge / follow-up' };
 
 /** True when any filter is set (the sort order is not a filter). */
-export const filtering = (f: CheckinFilter) => f.sources.length + f.reasons.length + f.statuses.length + f.projects.length + f.more.length > 0 || f.q.trim() !== '' || f.from !== '' || f.to !== '';
+export const filtering = (f: CheckinFilter) => f.sources.length + f.reasons.length + (f.statuses?.length ?? 0) + f.projects.length + f.more.length > 0 || f.q.trim() !== '' || f.from !== '' || f.to !== '';
 
 /** Items that stay visible outside the chosen date range when "also show overdue and blocked" is on. */
 const RANGE_KEEP = ['overdue', 'blocked', 'failed QA', 'request past due'];
@@ -89,7 +91,7 @@ const RANGE_KEEP = ['overdue', 'blocked', 'failed QA', 'request past due'];
 export function passesFilter(item: CheckinItem, f: CheckinFilter, tick?: CheckinTick): boolean {
   if (f.sources.length && !SOURCE_GROUPS.some((g) => f.sources.includes(g.label) && g.sources.includes(item.source))) return false;
   if (f.reasons.length && !item.reasons.some((r) => f.reasons.includes(r.label))) return false;
-  if (f.statuses.length && !f.statuses.includes(item.detail ?? '')) return false;
+  if (f.statuses === null ? isDefaultHidden(item.detail) : f.statuses.length > 0 && !f.statuses.includes(item.detail ?? '')) return false;
   if (f.projects.length && !(item.project && f.projects.includes(item.project))) return false;
   if (f.more.includes('Has agreed note') && !tick?.note) return false;
   if (f.more.includes('Not discussed yet') && tick?.discussed_at) return false;

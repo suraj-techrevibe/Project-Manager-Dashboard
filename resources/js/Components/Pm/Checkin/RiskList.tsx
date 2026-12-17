@@ -56,7 +56,7 @@ export default function RiskList({ title, hint, items, ticks, onTick, onJump, on
   const f = useContext(FilterContext);
   const base = sortItems(items.filter((i) => passesFilter(i, f, ticks[i.key])), f.sort);
   const shown = base.filter((i) => !(hideDiscussed && (ticks[i.key]?.discussed_at || ticks[i.key]?.fixed_at)) && !(hideCompleted && isFinished(i)) && !(hideReview && isInReview(i)));
-  const count = filtering(f) ? base.length : (total ?? items.length);
+  const count = filtering(f) ? base.length : (total ?? items.length) - (items.length - base.length);
   if (count === 0) return null;
 
   const list = (
