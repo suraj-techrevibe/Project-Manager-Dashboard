@@ -235,7 +235,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     </div>
     <FilterChips
       chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
-        { key: 'returned', label: 'Returned from QA', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200', on: 'bg-rose-600 text-white', count: inWeek.filter(isReturned).length + weekExt.filter((x) => x.review === 'CHANGES_REQUESTED').length },
+        { key: 'returned', label: 'Failed QA', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200', on: 'bg-rose-600 text-white', count: inWeek.filter(isReturned).length + weekExt.filter((x) => x.review === 'CHANGES_REQUESTED').length },
         { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
       selected={selected} onToggle={toggleSel} onReset={resetSel}
       hint="Showing all tasks. Pick a badge to filter." />
