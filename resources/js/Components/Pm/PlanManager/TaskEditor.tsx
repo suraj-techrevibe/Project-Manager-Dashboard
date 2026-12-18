@@ -102,8 +102,10 @@ function TaskComments({ api, ctx, task: t }: { api: PlanApi; ctx: Ctx; task: Tas
   const projectId = ctx.doc.projects.find((p) => p.id === t.pid)?.taskmandu_project_id;
   const found = api.projects.find((p) => p._id === projectId)?.tasks.find((x) => x._id === tmId);
   const list = [...(found?.comments ?? [])].sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+  const qa = ctx.live[tmId]?.qa;
   const when = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   return <section aria-label={`Comments on ${t.title}`} className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    {qa?.remarks && <div className="mb-3 rounded-md bg-indigo-50 p-2 text-sm ring-1 ring-indigo-200"><p className="text-xs font-semibold text-indigo-800">QA Center{qa.code ? ` · ${qa.code}` : ''}{qa.stage ? ` · ${qa.stage}` : ''}{qa.at ? ` · ${when(qa.at)}` : ''}</p><p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{qa.remarks}</p></div>}
     <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Comments{found ? ` (${list.length})` : ''}</h4>
     {!found ? <p className="mt-1 text-xs text-slate-500">Comments are not loaded for this task yet.</p>
       : !list.length ? <p className="mt-1 text-xs text-slate-500">No comments on this task.</p>

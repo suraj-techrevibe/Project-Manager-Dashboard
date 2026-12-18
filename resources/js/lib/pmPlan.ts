@@ -35,7 +35,7 @@ export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
-export type Live = { title?: string; desc?: string; pri?: string | null; subs?: { title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
+export type Live = { qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
 export type ExtCard = { task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; review?: string | null; priority: string | null; url: string | null };
