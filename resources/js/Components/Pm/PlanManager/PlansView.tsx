@@ -1,4 +1,4 @@
-import { approvePlan, carryPeriod, closePlan, editPlan, reopenPlan, type CarryItem } from './planOps';
+import { approvePlan, carryPeriod, closePlan, editPlan, reopenPlan, restoredDueIds, type CarryItem } from './planOps';
 import { scheduleCarryDueDates } from '../../../lib/carryDueDates';
 import ImportExisting from './ImportExisting';
 import TaskEditor, { AddTask, useSend } from './TaskEditor';
@@ -68,7 +68,7 @@ export function PlansView({ api, ctx, go }: Props) {
   const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st) && stage(ctx, t) === 'unpushed');
   const approve = (p: Plan) => approvePlan(api, ctx, p, setErr);
   const [closing, setClosing] = useState<Plan | null>(null);
-  const close = (p: Plan, carry: CarryItem[], dues: Record<number, string>) => { closePlan(api, ctx, p, carry, dues); setClosing(null); };
+  const close = (p: Plan, carry: CarryItem[], dues: Record<number, string>) => { const ids = closePlan(api, ctx, p, carry, dues); setClosing(null); if (ids.length) void send(ids, true); };
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">All weeks</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
       <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
@@ -83,7 +83,7 @@ export function PlansView({ api, ctx, go }: Props) {
         <div className="flex flex-wrap gap-2">{p.status === 'draft' && <button type="button" className={btnSecondary} onClick={() => approve(p)}>Approve plan</button>}
           {p.status === 'approved' && (() => { const n = unsentOf(p).length; return <button type="button" className={btnPrimary} disabled={busy || !n} title="Creates every task of this plan, with its subtasks, in Taskmandu" onClick={() => void send(unsentOf(p).map((t) => t.id), false)}>{busy ? 'Sending…' : n ? `Send ${n} to Taskmandu` : 'All sent to Taskmandu'}</button>; })()}
           {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
-          {p.status === 'closed' && p.closeUndo && <ConfirmButton label="Reopen week" onConfirm={() => setErr(`Approved: ${reopenPlan(api, ctx, p)}`)} />}
+          {p.status === 'closed' && p.closeUndo && <ConfirmButton label="Reopen week" onConfirm={() => { const ids = restoredDueIds(ctx, p); setErr(`Approved: ${reopenPlan(api, ctx, p)}`); if (ids.length) void send(ids, true); }} />}
           <button type="button" className={btnPrimary} onClick={() => go({ v: 'edit', id: p.id })}>{p.status === 'closed' ? 'View' : '+ Add / edit tasks'}</button>
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.plans = d.plans.filter((x) => x.id !== p.id); })} /></div></div></Card>; })}
     {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items, dues) => close(closing, items, dues)} />}

@@ -159,7 +159,9 @@ class PmMeetingTicketController extends Controller
             if($projectId){
                 $task=$this->taskmandu->getProjectTask($projectId,$taskId);
                 $desc=trim($ticket['description']??''); if($desc==='' && ! empty($ticket['keep_description'])) $desc=trim((string)($task['description']??$existing->description??''));
-                $res=$this->taskmandu->updateProjectTask($projectId,$taskId,$ticket['title'],$desc,$assigneeId,$assignedBy,$due,$extra);
+                // Keep everyone already on the task when the owner is one of them; only a different owner replaces the list.
+                $have=array_map(fn($a)=>is_array($a)?(string)($a['_id']??''):(string)$a,(array)($task['assignedToId']??[]));
+                $res=$this->taskmandu->updateProjectTask($projectId,$taskId,$ticket['title'],$desc,in_array((string)$assigneeId,$have,true)?$have:$assigneeId,$assignedBy,$due,$extra);
                 $subSync=$this->taskmandu->syncProjectTaskSubtasks($projectId,$taskId,$subtasks,$assignedBy,$task);
                 $projectName=$existing->project_name??$ticket['project_name']??null; $updatedTasks=$res['data']['tasks']??[]; $task=collect($updatedTasks)->firstWhere('_id',$taskId)??$this->taskmandu->getProjectTask($projectId,$taskId); $subtasksCount=count($subtasks);
                 $url=rtrim((string)config('services.taskmandu.frontend_url'),'/')."/projects/{$projectId}";

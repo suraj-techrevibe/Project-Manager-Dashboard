@@ -263,6 +263,6 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {extOnly.map((g) => card(g.pid, g.title, false, g.rows))}</>}
       </div>
     </div>
-    {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items, dues) => { closePlan(api, ctx, closing, items, dues); setClosing(null); }} />}
+    {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items, dues) => { const ids = closePlan(api, ctx, closing, items, dues); setClosing(null); if (ids.length) void send(ids, true); }} />}
   </div>;
 }
