@@ -11,20 +11,24 @@ export const editPlan = (api: PlanApi, id: number, fn: (x: Plan) => void) => api
 export type CarryItem = { task_id: number; remaining_hours: number; allocated_hours: number; review?: boolean };
 
 /** Close a week: done tasks are archived, everything else in `carry` moves to a next-week draft. Fully reversible with reopenPlan. */
-export const closePlan = (api: PlanApi, ctx: Ctx, p: Plan, carry: CarryItem[]) => {
+/** The week a close creates for the carried tasks: the day after `p` ends, for seven days. */
+export const carryPeriod = (p: Plan) => { const start = new Date(`${p.end}T00:00:00Z`); start.setUTCDate(start.getUTCDate() + 1); const end = new Date(start); end.setUTCDate(end.getUTCDate() + 6); return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) }; };
+
+/** `dues` (task id -> new date) is written onto the carried tasks in the same update; the old dates are kept in closeUndo. */
+export const closePlan = (api: PlanApi, ctx: Ctx, p: Plan, carry: CarryItem[], dues: Record<number, string> = {}) => {
   const sum = { ...track(ctx, p), carry: carry.length };
   api.update((d) => {
-    const x = d.plans.find((y) => y.id === p.id)!; const undo: Record<string, Task['st']> = {};
+    const x = d.plans.find((y) => y.id === p.id)!; const undo: Record<string, Task['st']> = {}; const dueOld: Record<string, string> = {}, dueNew: Record<string, string> = {};
     x.sum = sum; x.status = 'closed';
     x.tids.forEach((id) => { const t = d.tasks.find((y) => y.id === id); if (!t) return; undo[String(id)] = t.st; const k = state(ctx, t); if (k === 'done') t.st = 'archived'; });
     let carryPlanId: number | null = null;
     if (carry.length) {
-      const start = new Date(`${p.end}T00:00:00Z`); start.setUTCDate(start.getUTCDate() + 1); const end = new Date(start); end.setUTCDate(end.getUTCDate() + 6);
+      const period = carryPeriod(p);
       const id = d.nid++; carryPlanId = id; const allocations: Record<string, number> = {};
-      carry.forEach((v) => { allocations[String(v.task_id)] = v.allocated_hours; const task = d.tasks.find((t) => t.id === v.task_id); if (task) task.remaining_hours = v.remaining_hours; });
-      d.plans.push({ id, name: `Carry-over: ${p.name}`, start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10), notes: `Carried over from ${p.name}. Tasks waiting for review have 0 hours and drop out once verified.`, tids: carry.map((v) => v.task_id), base: [], status: 'draft', allocations, carryovers: carry.map((v) => ({ ...v, source_plan_id: p.id, source_actual_hours: p.actuals?.[String(v.task_id)] ?? null })) });
+      carry.forEach((v) => { allocations[String(v.task_id)] = v.allocated_hours; const task = d.tasks.find((t) => t.id === v.task_id); if (task) task.remaining_hours = v.remaining_hours; const due = dues[v.task_id]; if (task && due && due !== task.due && !['done', 'archived', 'cancelled'].includes(task.st)) { dueOld[String(task.id)] = task.due; dueNew[String(task.id)] = due; task.due = due; task.carry_due = due; } });
+      d.plans.push({ id, name: `Carry-over: ${p.name}`, start: period.start, end: period.end, notes: `Carried over from ${p.name}. Tasks waiting for review have 0 hours and drop out once verified.`, tids: carry.map((v) => v.task_id), base: [], status: 'draft', allocations, carryovers: carry.map((v) => ({ ...v, source_plan_id: p.id, source_actual_hours: p.actuals?.[String(v.task_id)] ?? null })) });
     }
-    x.closeUndo = { st: undo, carryPlanId };
+    x.closeUndo = { st: undo, carryPlanId, ...(Object.keys(dueOld).length ? { due: dueOld, dueNew } : {}) };
   });
 };
 
@@ -36,6 +40,8 @@ export const reopenPlan = (api: PlanApi, ctx: Ctx, p: Plan): string => {
     const x = d.plans.find((y) => y.id === p.id)!;
     Object.entries(x.closeUndo?.st ?? {}).forEach(([id, st]) => { const t = d.tasks.find((y) => y.id === Number(id)); if (t) t.st = st; });
     if (cp && removable) d.plans = d.plans.filter((y) => y.id !== cp.id);
+    // Put the old due dates back, but only on tasks nobody has re-dated since, and only when the carry-over week is gone.
+    if (!cp || removable) Object.entries(x.closeUndo?.due ?? {}).forEach(([id, due]) => { const t = d.tasks.find((y) => y.id === Number(id)); if (t && t.due === x.closeUndo?.dueNew?.[id]) { t.due = due; delete t.carry_due; } });
     x.status = 'approved'; x.sum = null; delete x.closeUndo;
   });
   return cp && !removable ? `"${p.name}" is open again. The carry-over week "${cp.name}" was already approved, so it was kept. Remove it yourself if you do not want it.` : `"${p.name}" is open again.`;

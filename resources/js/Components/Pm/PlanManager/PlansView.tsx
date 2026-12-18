@@ -1,10 +1,11 @@
-import { approvePlan, closePlan, editPlan, reopenPlan, type CarryItem } from './planOps';
+import { approvePlan, carryPeriod, closePlan, editPlan, reopenPlan, type CarryItem } from './planOps';
+import { scheduleCarryDueDates } from '../../../lib/carryDueDates';
 import ImportExisting from './ImportExisting';
 import TaskEditor, { AddTask, useSend } from './TaskEditor';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { fetchCapacity, useCapacity } from '../../../lib/pmCapacity';
-import { calcPlan, localToday, nextWeekStartAfter, weekEnd, dn, hours, hr, isDone, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
+import { calcPlan, localToday, nextWeekStartAfter, weekEnd, dn, hours, hr, isDone, leaveIn, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
 import { Bar, Card, ConfirmButton, H2, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: Record<Plan['status'], [string, string]> = { draft: ['Draft', 'bg-slate-100 text-slate-700'], approved: ['Approved', 'bg-indigo-50 text-indigo-700'], closed: ['Closed', 'bg-slate-100 text-slate-500'] };
@@ -14,7 +15,7 @@ export function nextWeek(): { start: string; end: string } { const start = nextW
 
 
 type Row = { selected: boolean; remaining: string; allocation: string };
-export function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props['ctx']; plan: Plan; onCancel: () => void; onConfirm: (items: CarryItem[]) => void }) {
+export function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props['ctx']; plan: Plan; onCancel: () => void; onConfirm: (items: CarryItem[], dues: Record<number, string>) => void }) {
   const tasks = plan.tids.map((id) => ctx.doc.tasks.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
   const done = tasks.filter((t) => state(ctx, t) === 'done'), dropped = tasks.filter((t) => ['cancelled', 'archived'].includes(state(ctx, t)) && !done.includes(t));
   const open = tasks.filter((t) => !done.includes(t) && !dropped.includes(t));
@@ -22,12 +23,20 @@ export function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props
   const init = (t: (typeof tasks)[number]): Row => { const prev = plan.allocations?.[String(t.id)] ?? hours(t); const actual = plan.actuals?.[String(t.id)] ?? 0; const rem = t.remaining_hours ?? Math.max(prev - actual, hours(t) - actual, 0.5); return isReview(t) ? { selected: true, remaining: '0', allocation: '0' } : { selected: true, remaining: String(Math.max(rem, 0.5)), allocation: String(Math.min(prev, Math.max(rem, 0.5))) }; };
   const [values, setValues] = useState<Record<string, Row>>(() => Object.fromEntries(open.map((t) => [String(t.id), init(t)])));
   const [error, setError] = useState('');
+  const [auto, setAuto] = useState(true); const [edited, setEdited] = useState<Record<number, string>>({});
+  const period = carryPeriod(plan);
   const set = (id: number, patch: Partial<Row>) => setValues((old) => ({ ...old, [String(id)]: { ...old[String(id)], ...patch } }));
   const chosen = open.filter((t) => values[String(t.id)]?.selected);
+  const items = (): CarryItem[] => chosen.map((t) => { const v = values[String(t.id)]; return isReview(t) ? { task_id: t.id, remaining_hours: 0, allocated_hours: 0, review: true } : { task_id: t.id, remaining_hours: Number(v.remaining) || 0, allocated_hours: Number(v.allocation) || 0 }; });
+  const closedDays = useMemo(() => (ctx.cal?.days_off ?? []).filter((x) => x.office_closed), [ctx.cal]);
+  const sched = useMemo(() => !auto ? {} : scheduleCarryDueDates({ carry: items(), tasks: ctx.doc.tasks, staff: ctx.people, planStart: period.start, planEnd: period.end, leave: (who, day) => closedDays.some((x) => x.start <= day && x.end >= day) || leaveIn(ctx, ctx.people.find((s) => s.id === who), day).length > 0 }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auto, values, ctx.doc.tasks, ctx.people, ctx.cal, period.start, period.end]);
+  const finalDue = (id: number) => (edited[id] ?? sched[id]?.newDue ?? '');
   const confirm = () => {
     const bad = chosen.find((t) => { if (isReview(t)) return false; const v = values[String(t.id)]; const r = Number(v.remaining), a = Number(v.allocation); return !Number.isFinite(r) || !Number.isFinite(a) || r <= 0 || a <= 0 || a > r; });
     if (bad) { setError(`Check the hours for "${bad.title}": next-week hours must be above 0 and not more than the remaining effort.`); return; }
-    onConfirm(chosen.map((t) => { const v = values[String(t.id)]; return isReview(t) ? { task_id: t.id, remaining_hours: 0, allocated_hours: 0, review: true } : { task_id: t.id, remaining_hours: Number(v.remaining), allocated_hours: Number(v.allocation) }; }));
+    onConfirm(items(), auto ? Object.fromEntries(chosen.filter((t) => sched[t.id] || edited[t.id]).map((t) => [t.id, finalDue(t.id)]).filter(([, due]) => due)) : {});
   };
   const who = (t: (typeof tasks)[number]) => ctx.people.find((s) => s.id === t.who)?.name ?? 'Unassigned';
   const pill = (t: (typeof tasks)[number]) => { const k = STAGES.find((s) => s.key === stage(ctx, t)); return <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${k?.cls ?? ''}`}>{k?.label ?? state(ctx, t)}</span>; };
@@ -39,6 +48,11 @@ export function CarryoverReview({ ctx, plan, onCancel, onConfirm }: { ctx: Props
         <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={v.selected} onChange={(e) => set(t.id, { selected: e.target.checked })} /><span>{t.title || 'Untitled'} <span className="font-normal text-slate-500">· {who(t)}</span> {pill(t)}</span></label>
         {v.selected && (rv ? <p className={`${muted} pl-6`}>Waiting for verification. Carried with 0 hours and drops out once it is completed.</p> : <div className="mt-2 flex flex-wrap gap-3 pl-6"><label className={lbl}>Remaining (h)<input type="number" min="0.5" step="0.5" className={`${inputCls} mt-1 block w-28`} value={v.remaining} onChange={(e) => set(t.id, { remaining: e.target.value })} /></label><label className={lbl}>Next week (h)<input type="number" min="0.5" step="0.5" className={`${inputCls} mt-1 block w-28`} value={v.allocation} onChange={(e) => set(t.id, { allocation: e.target.value })} /></label><p className={`${muted} self-end`}>This week: {hr(plan.allocations?.[String(t.id)] ?? hours(t))}{plan.actuals?.[String(t.id)] != null ? ` · actual ${hr(plan.actuals[String(t.id)])}` : ''}</p></div>)}
       </div>; })}</div> : <Card className="mt-4"><p className="text-sm text-slate-600">Nothing left to carry over.</p></Card>}
+      {open.length > 0 && <div className="mt-4 rounded-xl border border-slate-200 p-3">
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Set new due dates automatically</label>
+        {auto && (() => { const rows = chosen.filter((t) => sched[t.id]); return rows.length ? <><p className={`${muted} mt-1`}>New week {dn(period.start)} – {dn(period.end)}. Overdue tasks are lined up by priority and each owner's free hours (Saturdays, leave and closed days skipped). Tasks already due in the new week keep their date. Change any date below.</p>
+          <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="text-slate-500"><th className="py-1 pr-2 font-medium">Task</th><th className="pr-2 font-medium">Owner</th><th className="pr-2 font-medium">Old due</th><th className="font-medium">New due</th></tr></thead><tbody>{rows.map((t) => { const r = sched[t.id]!; const due = finalDue(t.id); const fits = edited[t.id] ? due >= period.start && due <= period.end : r.fits; return <tr key={t.id} className={`border-t border-slate-100 ${fits ? '' : 'bg-amber-50'}`}><td className="py-1.5 pr-2 font-medium text-slate-800">{t.title || 'Untitled'}</td><td className="pr-2 text-slate-600">{who(t)}</td><td className="whitespace-nowrap pr-2 text-slate-500">{dn(r.oldDue)}</td><td className="whitespace-nowrap"><input type="date" aria-label={`New due date for ${t.title || 'task'}`} className={`${inputCls} w-36`} value={due} min={period.start} onChange={(e) => setEdited((old) => ({ ...old, [t.id]: e.target.value }))} />{!fits && <span className="ml-2 font-semibold text-amber-800">doesn't fit this week</span>}</td></tr>; })}</tbody></table></div></> : <p className={`${muted} mt-1`}>None of the carried tasks are overdue, so every date stays as it is.</p>; })()}
+      </div>}
       <p className={`${muted} mt-3`}>Review rule: In Review and Awaiting Review count as not finished until it is Completed in Taskmandu. Completed means done, even if QA is still open; QA has its own list on the Check-in page.</p>
       {error && <Warn tone="r">{error}</Warn>}
       <div className="mt-4 flex justify-end gap-2"><button type="button" className={btnSecondary} onClick={onCancel}>Cancel</button><button type="button" className={btnPrimary} onClick={confirm}>Close week{chosen.length ? ` & carry over ${chosen.length}` : ''}</button></div>
@@ -54,7 +68,7 @@ export function PlansView({ api, ctx, go }: Props) {
   const unsentOf = (p: Plan) => ctx.doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && !t.imported && !['cancelled', 'archived'].includes(t.st) && stage(ctx, t) === 'unpushed');
   const approve = (p: Plan) => approvePlan(api, ctx, p, setErr);
   const [closing, setClosing] = useState<Plan | null>(null);
-  const close = (p: Plan, carry: CarryItem[]) => { closePlan(api, ctx, p, carry); setClosing(null); };
+  const close = (p: Plan, carry: CarryItem[], dues: Record<number, string>) => { closePlan(api, ctx, p, carry, dues); setClosing(null); };
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">All weeks</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
       <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
@@ -72,7 +86,7 @@ export function PlansView({ api, ctx, go }: Props) {
           {p.status === 'closed' && p.closeUndo && <ConfirmButton label="Reopen week" onConfirm={() => setErr(`Approved: ${reopenPlan(api, ctx, p)}`)} />}
           <button type="button" className={btnPrimary} onClick={() => go({ v: 'edit', id: p.id })}>{p.status === 'closed' ? 'View' : '+ Add / edit tasks'}</button>
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.plans = d.plans.filter((x) => x.id !== p.id); })} /></div></div></Card>; })}
-    {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items) => close(closing, items)} />}
+    {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items, dues) => close(closing, items, dues)} />}
     {!doc.plans.length && <Card><p className="text-sm text-slate-500">No plans yet.</p></Card>}
   </div>;
 }
