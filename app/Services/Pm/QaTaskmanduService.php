@@ -110,6 +110,16 @@ class QaTaskmanduService
             }
         }
 
+        // Taskmandu took the verdict: update the local mirror now, so every screen (Plan manager, Today, QA triggers)
+        // agrees straight away instead of showing Completed + pending review ("In Review") until the next five-minute sync.
+        if ($warning === null) {
+            \App\Models\PmCard::query()->where('task_id', $review->task_id)
+                ->when(filled($review->project_id), fn ($q) => $q->where('project_id', $review->project_id))
+                ->get()->each(fn ($card) => $card->forceFill($passed
+                    ? ['status' => 'Completed', 'review_status' => 'APPROVED']
+                    : ['status' => (string) config('pm.qa.fail_status', 'Assigned'), 'review_status' => 'CHANGES_REQUESTED'])->save());
+        }
+
         return $warning;
     }
 

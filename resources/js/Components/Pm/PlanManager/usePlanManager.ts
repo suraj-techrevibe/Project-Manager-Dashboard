@@ -48,6 +48,12 @@ export function usePlanManager() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  /** Taskmandu statuses change under you (QA passes, reviews). Re-read only the live status data every minute and when the tab is shown again; never the document. */
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState !== 'visible' || !docRef.current) return; void pmApi.planManager().then(({ data }) => { setLive(data.live ?? {}); setMatches(data.matches ?? {}); }).catch(() => {}); void pmApi.planExternal().then(({ data }) => setExt(data.cards)).catch(() => {}); };
+    const h = window.setInterval(refresh, 60_000); document.addEventListener('visibilitychange', refresh);
+    return () => { window.clearInterval(h); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
 
   const flush = useCallback((): Promise<void> => {
     window.clearTimeout(timer.current);
