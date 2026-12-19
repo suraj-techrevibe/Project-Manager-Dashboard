@@ -32,6 +32,28 @@ class PmMedia
         return array_values($out);
     }
 
+
+    /**
+     * Make pasted media readable in Taskmandu's plain-text description.
+     * Taskmandu does not render Markdown, so leave the direct URL for a teammate to copy.
+     */
+    public static function plainUrls(?string $text): string
+    {
+        $text = (string) $text;
+
+        // Also handle the escaped/nested form: ![shot.png]\([https://cdn/...](https://cdn/...))
+        $text = preg_replace('~!\[[^\]]*\]\\\\?\(\[(https?://[^\]\s]+)\]\((https?://[^)\s]+)\)\)~', '$2', $text);
+
+        // Normal Markdown image and file links.
+        $text = preg_replace('~!\[[^\]]*\]\((https?://[^)\s]+)\)~', '$1', $text);
+        $text = preg_replace('~(?<!!)\[[^\]]+\]\((https?://[^)\s]+)\)~i', '$1', $text);
+
+        // Editors sometimes HTML-escape spaces around pasted content.
+        $text = str_ireplace(['&#x20;', '&#32;', '&nbsp;'], ' ', $text);
+
+        return trim($text);
+    }
+
     /** $extra with the description's media added to its attachments (existing ones first, no duplicate urls, max 50). */
     public static function into(array $extra, ?string $description): array
     {
