@@ -256,6 +256,7 @@ class ProjectController extends Controller
     public function updateTask(Request $r, string $project, string $task): JsonResponse
     {
         $data = $r->validate($this->taskRules(partial: true));
+        $data = \App\Support\PmMedia::into($data, $data['description'] ?? null);
 
         return $this->respond(fn () => $this->taskmandu->patch(
             "/projects/{$project}/tasks/{$task}",
