@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"'`]+)/gi;
 const TRAIL = /[.,;:!?)\]}'"]+$/;
@@ -6,6 +6,13 @@ const TRAIL = /[.,;:!?)\]}'"]+$/;
 const MEDIA_RE = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?)\)/gi;
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+
+/** A pasted image; if it can't load, say so (with the name) instead of leaving an empty gap. */
+export function MediaImg({ url, name, className }: { url: string; name: string; className: string }) {
+  const [bad, setBad] = useState(false);
+  if (bad) return <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-800">⚠ {name} didn't load — click to open it</span>;
+  return <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className={className} />;
+}
 
 function links(text: string, keyBase: string): ReactNode {
   return text.split(URL_RE).map((part, i) => {
@@ -36,7 +43,7 @@ export default function Linkify({ children }: { children?: ReactNode }) {
     const name = ((isImage ? m[1] : m[3]) || (isImage ? 'image' : 'file')).trim();
     out.push(isImage
       ? <a key={`m${n++}`} href={url} target="_blank" rel="noopener noreferrer" title={name} onClick={stop} className="my-1 block w-fit max-w-full">
-          <img src={url} alt={name} loading="lazy" className="max-h-56 max-w-full rounded-lg border border-slate-200 bg-slate-50 object-contain" />
+          <MediaImg url={url} name={name} className="max-h-56 max-w-full rounded-lg border border-slate-200 bg-slate-50 object-contain" />
         </a>
       : <a key={`m${n++}`} href={url} target="_blank" rel="noopener noreferrer" title={name} onClick={stop} className="my-1 inline-flex max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">
           <span aria-hidden>📄</span><span className="truncate">{name}</span>

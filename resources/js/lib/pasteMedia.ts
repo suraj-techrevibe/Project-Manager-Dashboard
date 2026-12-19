@@ -80,6 +80,13 @@ function syncPreview(el: Field) {
     link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.title = a.name;
     if (/\.(jpe?g|png|gif|webp|svg|heic)(\?|$)/i.test(a.url)) {
       const img = document.createElement('img');
+      img.referrerPolicy = 'no-referrer'; // some hosts block hot-linking by Referer
+      img.onerror = () => { // say so instead of showing nothing
+        const bad = document.createElement('span');
+        bad.textContent = `⚠ ${a.name} didn't load — click to open it`;
+        bad.style.cssText = 'font-size:12px;color:#b45309;border:1px solid #fcd34d;border-radius:6px;padding:4px 8px;background:#fffbeb';
+        img.replaceWith(bad);
+      };
       img.src = a.url; img.alt = a.name; img.loading = 'lazy';
       img.style.cssText = 'display:block;max-height:96px;max-width:160px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;object-fit:contain';
       link.appendChild(img);
