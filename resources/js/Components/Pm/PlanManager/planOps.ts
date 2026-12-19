@@ -12,6 +12,12 @@ export type CarryItem = { task_id: number; remaining_hours: number; allocated_ho
 
 /** Close a week: done tasks are archived, everything else in `carry` moves to a next-week draft. Fully reversible with reopenPlan. */
 /** The week a close creates for the carried tasks: the day after `p` ends, for seven days. */
+/** An open week that was already made for the days right after this one (planned early). Carried tasks go into it instead of a new draft. */
+export const carryTarget = (plans: Plan[], p: Plan): Plan | undefined => {
+  const limit = new Date(`${p.end}T00:00:00Z`); limit.setUTCDate(limit.getUTCDate() + 8);
+  const last = limit.toISOString().slice(0, 10);
+  return plans.filter((y) => y.id !== p.id && y.status !== 'closed' && y.start > p.end && y.start <= last).sort((a, b) => a.start.localeCompare(b.start))[0];
+};
 export const carryPeriod = (p: Plan) => { const start = new Date(`${p.end}T00:00:00Z`); start.setUTCDate(start.getUTCDate() + 1); const end = new Date(start); end.setUTCDate(end.getUTCDate() + 6); return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) }; };
 
 /** `dues` (task id -> new date) is written onto the carried tasks in the same update; the old dates are kept in closeUndo. */
@@ -21,36 +27,53 @@ export const closePlan = (api: PlanApi, ctx: Ctx, p: Plan, carryIn: CarryItem[],
   // Linked tasks whose date changes: the caller pushes these to Taskmandu.
   const pushIds = carry.filter((v) => { const t = ctx.doc.tasks.find((y) => y.id === v.task_id); return !!t?.tmid && !!dues[v.task_id] && dues[v.task_id] !== t.due && !['done', 'archived', 'cancelled'].includes(t.st); }).map((v) => v.task_id);
   const sum = { ...track(ctx, p), carry: carry.length };
+  const target = carryTarget(ctx.doc.plans, p);
   api.update((d) => {
     const x = d.plans.find((y) => y.id === p.id)!; const undo: Record<string, Task['st']> = {}; const dueOld: Record<string, string> = {}, dueNew: Record<string, string> = {};
     x.sum = sum; x.status = 'closed';
     x.tids.forEach((id) => { const t = d.tasks.find((y) => y.id === id); if (!t) return; undo[String(id)] = t.st; const k = state(ctx, t); if (k === 'done') t.st = 'archived'; });
-    let carryPlanId: number | null = null;
+    let carryPlanId: number | null = null; let merged: number[] | undefined; let mergedChanges: number[] | undefined;
+    const tgt = target ? d.plans.find((y) => y.id === target.id) : undefined;
     if (carry.length) {
-      const period = carryPeriod(p);
-      const id = d.nid++; carryPlanId = id; const allocations: Record<string, number> = {};
+      const id = tgt ? tgt.id : d.nid++; carryPlanId = id; const allocations: Record<string, number> = {};
       carry.forEach((v) => { allocations[String(v.task_id)] = v.allocated_hours; const task = d.tasks.find((t) => t.id === v.task_id); if (task) task.remaining_hours = v.remaining_hours; const due = dues[v.task_id]; if (task && due && due !== task.due && !['done', 'archived', 'cancelled'].includes(task.st)) { dueOld[String(task.id)] = task.due; dueNew[String(task.id)] = due; task.due = due; task.carry_due = due; } });
-      d.plans.push({ id, name: `Carry-over: ${p.name}`, start: period.start, end: period.end, notes: `Carried over from ${p.name}. Tasks waiting for review have 0 hours and drop out once verified.`, tids: carry.map((v) => v.task_id), base: [], status: 'draft', allocations, carryovers: carry.map((v) => ({ ...v, source_plan_id: p.id, source_actual_hours: p.actuals?.[String(v.task_id)] ?? null })) });
+      if (tgt) {
+        // The next week was already made: the unfinished tasks join it (with their new due dates) instead of a second plan being created.
+        merged = carry.map((v) => v.task_id).filter((tid) => !tgt.tids.includes(tid)); mergedChanges = [];
+        tgt.allocations = { ...(tgt.allocations ?? {}), ...allocations };
+        tgt.tids = [...tgt.tids, ...merged];
+        tgt.carryovers = [...(tgt.carryovers ?? []), ...carry.map((v) => ({ ...v, source_plan_id: p.id, source_actual_hours: p.actuals?.[String(v.task_id)] ?? null }))];
+        tgt.notes = [tgt.notes, `Carried over from ${p.name}.`].filter(Boolean).join('\n');
+        if (tgt.status === 'approved') {
+          tgt.changes ??= []; const stamp = new Date().toISOString();
+          carry.forEach((v) => { const reason = `Carried over from ${p.name}`; const c1 = d.nid++; tgt.changes!.push({ id: c1, at: stamp, task_id: v.task_id, field: 'included', from: false, to: true, reason }); mergedChanges!.push(c1); if (v.allocated_hours > 0) { const c2 = d.nid++; tgt.changes!.push({ id: c2, at: stamp, task_id: v.task_id, field: 'hours', from: 0, to: v.allocated_hours, reason }); mergedChanges!.push(c2); } });
+        }
+      } else d.plans.push({ id, name: `Carry-over: ${p.name}`, start: carryPeriod(p).start, end: carryPeriod(p).end, notes: `Carried over from ${p.name}. Tasks waiting for review have 0 hours and drop out once verified.`, tids: carry.map((v) => v.task_id), base: [], status: 'draft', allocations, carryovers: carry.map((v) => ({ ...v, source_plan_id: p.id, source_actual_hours: p.actuals?.[String(v.task_id)] ?? null })) });
     }
-    x.closeUndo = { st: undo, carryPlanId, ...(Object.keys(dueOld).length ? { due: dueOld, dueNew } : {}) };
+    x.closeUndo = { st: undo, carryPlanId, ...(merged ? { merged, mergedChanges } : {}), ...(Object.keys(dueOld).length ? { due: dueOld, dueNew } : {}) };
   });
   return pushIds;
 };
 
 /** Linked tasks whose old due date Reopen will put back (so the caller can push them to Taskmandu too). */
-export const restoredDueIds = (ctx: Ctx, p: Plan): number[] => { const cp = p.closeUndo?.carryPlanId != null ? ctx.doc.plans.find((y) => y.id === p.closeUndo!.carryPlanId) : undefined; if (cp && cp.status !== 'draft') return []; return Object.keys(p.closeUndo?.due ?? {}).map(Number).filter((id) => { const t = ctx.doc.tasks.find((y) => y.id === id); return !!t?.tmid && t.due === p.closeUndo?.dueNew?.[String(id)]; }); };
+export const restoredDueIds = (ctx: Ctx, p: Plan): number[] => { const cp = p.closeUndo?.carryPlanId != null ? ctx.doc.plans.find((y) => y.id === p.closeUndo!.carryPlanId) : undefined; if (cp && cp.status !== 'draft' && !p.closeUndo?.merged) return []; return Object.keys(p.closeUndo?.due ?? {}).map(Number).filter((id) => { const t = ctx.doc.tasks.find((y) => y.id === id); return !!t?.tmid && t.due === p.closeUndo?.dueNew?.[String(id)]; }); };
 
 /** Undo a close: restores task statuses, reopens the plan, removes the carry-over draft if it is still untouched. Returns a note for the user. */
 export const reopenPlan = (api: PlanApi, ctx: Ctx, p: Plan): string => {
   const cp = p.closeUndo?.carryPlanId != null ? ctx.doc.plans.find((y) => y.id === p.closeUndo!.carryPlanId) : undefined;
-  const removable = !cp || cp.status === 'draft';
+  const merged = p.closeUndo?.merged; // carried tasks were put into an existing week: take them back out, never delete that week
+  const removable = !cp || !!merged || cp.status === 'draft';
   api.update((d) => {
     const x = d.plans.find((y) => y.id === p.id)!;
     Object.entries(x.closeUndo?.st ?? {}).forEach(([id, st]) => { const t = d.tasks.find((y) => y.id === Number(id)); if (t) t.st = st; });
-    if (cp && removable) d.plans = d.plans.filter((y) => y.id !== cp.id);
+    if (cp && removable) {
+      if (merged) { const tp = d.plans.find((y) => y.id === cp.id); if (tp) { const m = new Set(merged); const chg = new Set(x.closeUndo?.mergedChanges ?? []); tp.tids = tp.tids.filter((id) => !m.has(id)); m.forEach((id) => { if (tp.allocations) delete tp.allocations[String(id)]; }); tp.carryovers = (tp.carryovers ?? []).filter((c) => c.source_plan_id !== p.id); tp.changes = (tp.changes ?? []).filter((c) => !chg.has(c.id)); } }
+      else d.plans = d.plans.filter((y) => y.id !== cp.id);
+    }
     // Put the old due dates back, but only on tasks nobody has re-dated since, and only when the carry-over week is gone.
     if (!cp || removable) Object.entries(x.closeUndo?.due ?? {}).forEach(([id, due]) => { const t = d.tasks.find((y) => y.id === Number(id)); if (t && t.due === x.closeUndo?.dueNew?.[id]) { t.due = due; delete t.carry_due; } });
     x.status = 'approved'; x.sum = null; delete x.closeUndo;
   });
+  if (cp && merged) return `"${p.name}" is open again. The tasks it carried were taken back out of "${cp.name}".`;
   return cp && !removable ? `"${p.name}" is open again. The carry-over week "${cp.name}" was already approved, so it was kept. Remove it yourself if you do not want it.` : `"${p.name}" is open again.`;
 };
