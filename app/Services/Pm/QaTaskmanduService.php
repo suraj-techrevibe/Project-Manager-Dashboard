@@ -101,7 +101,7 @@ class QaTaskmanduService
         // not visible on the task. (When the verdict was recorded outside Taskmandu the comment is already posted.)
         if ($warning === null && ! $passed && trim($feedback) !== '') {
             try {
-                $this->client->post($this->commentPath($review), ['text' => mb_substr("QA failed. {$feedback}", 0, 2000)]);
+                $this->postQaComment($review, mb_substr("QA failed. {$feedback}", 0, 2000));
             } catch (RuntimeException $e) {
                 report($e);
 
@@ -164,13 +164,22 @@ class QaTaskmanduService
      */
     public function postPassRemark(PmQaTaskReview $review, string $note = '', bool $onlyOnce = false): bool
     {
-        $text = $this->passRemark($review, $note);
+        return $this->postQaComment($review, $this->passRemark($review, $note), $onlyOnce);
+    }
+
+    /**
+     * The one place QA results are written to a task's comments. Never repeats itself: if the task already has a
+     * comment with exactly this text (or, with $anyEarlierPass, any "QA passed" comment) nothing is posted.
+     * Returns true when a comment was posted.
+     */
+    private function postQaComment(PmQaTaskReview $review, string $text, bool $anyEarlierPass = false): bool
+    {
         try {
             $comments = $this->shapeComments($this->fetchTask($review)['comments'] ?? []);
         } catch (\Throwable $e) {
             $comments = [];
         }
-        $exists = collect($comments)->contains(fn (array $c) => $onlyOnce
+        $exists = collect($comments)->contains(fn (array $c) => $anyEarlierPass
             ? str_starts_with(strtolower(trim((string) $c['text'])), 'qa passed')
             : trim((string) $c['text']) === trim($text));
         if ($exists) {

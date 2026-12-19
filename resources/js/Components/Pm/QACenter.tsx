@@ -198,7 +198,7 @@ export default function QACenter() {
     {panel === 'summary'
       ? <SummaryTable members={data.members} items={visible} scope={scope} onChange={replaceItem}/>
       : <div ref={gridRef} className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:sticky lg:top-2 lg:min-h-0 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="space-y-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+      <div className="space-y-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
         {!loading && visible.length === 0 && <div className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-slate-500">{data.items.length === 0 ? 'No QA items yet. Tasks submitted for review in Taskmandu arrive automatically (Taskmandu records these as Completed + reviewStatus: PENDING). You can also add a site or app, then a QA item.' : 'Nothing matches these filters.'}</div>}
         {visible.map(i => {
@@ -215,7 +215,7 @@ export default function QACenter() {
       </div>
 
       {/* Desktop: side panel. Mobile: full-screen overlay. */}
-      <div className="hidden md:block lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+      <div className="hidden md:block lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
         {form ? <div className="md:sticky md:top-4 lg:static">{form}</div> : selected
           ? <div className="md:sticky md:top-4 lg:static"><ReviewPanel members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} item={selected} onChange={replaceItem} onClose={() => setSelectedKey(null)} onDeleted={key => { setData(d => ({ ...d, items: d.items.filter(i => i.key !== key) })); setSelectedKey(null); }}/></div>
           : <div className="rounded-xl border border-dashed bg-white p-8 text-center text-sm text-slate-500">Select an item to review it.</div>}

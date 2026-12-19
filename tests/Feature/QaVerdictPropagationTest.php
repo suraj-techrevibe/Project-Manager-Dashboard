@@ -84,6 +84,18 @@ class QaVerdictPropagationTest extends TestCase
         $this->assertFalse(app(QaTaskmanduService::class)->postPassRemark($review, '', true));
     }
 
+    public function test_qa_comments_are_never_repeated_on_the_task(): void
+    {
+        $review = $this->review('Failed');
+        $c = $this->client();
+        $base = '/projects/'.self::P.'/tasks/'.self::T;
+        $c->shouldReceive('get')->with('/projects/'.self::P)->andReturn($this->project([['text' => 'QA failed. Button is broken']]));
+        $c->shouldReceive('patch')->with($base, ['status' => 'Assigned'])->andReturn([]);
+        $c->shouldReceive('post')->never();
+
+        $this->assertNull(app(QaTaskmanduService::class)->applyVerdict($review, false, 'Button is broken'));
+    }
+
     public function test_requeue_submits_the_task_for_review_again(): void
     {
         $review = $this->review('Failed');
