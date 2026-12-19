@@ -126,6 +126,26 @@ class PmMediaTest extends TestCase
             && ($r['attachments'][0]['url'] ?? null) === 'https://cdn.example.com/pm/bug.png');
     }
 
+    public function test_pasted_image_links_in_project_task_updates_are_sent_as_attachments(): void
+    {
+        config(['services.taskmandu.base_url' => 'https://tm.test/api/v1', 'services.taskmandu.email' => 'a', 'services.taskmandu.password' => 'b']);
+        \\Illuminate\\Support\\Facades\\Cache::put('taskmandu:access_token', 't', 600);
+        Http::fake(['*' => Http::response(['data' => ['_id' => 'task-1']], 200)]);
+
+        $project = str_repeat('a', 24);
+        $task = str_repeat('b', 24);
+        $url = 'https://cdn.example.com/pm/login-bug.png';
+
+        $this->patchJson("/pm/api/projects/{$project}/tasks/{$task}", [
+            'description' => "Please fix this: ![Login bug]({$url})",
+        ])->assertOk();
+
+        Http::assertSent(fn (Request $r) => $r->method() === 'PATCH'
+            && str_ends_with($r->url(), "/projects/{$project}/tasks/{$task}")
+            && ($r['attachments'][0]['url'] ?? null) === $url
+            && str_contains((string) ($r['description'] ?? ''), $url));
+    }
+
     public function test_pasted_image_links_in_a_description_become_attachments_without_duplicates(): void
     {
         $text = "See ![shot](https://cdn.example.com/pm/a.png)\nand [spec](https://cdn.example.com/pm/s.pdf) and ![shot](https://cdn.example.com/pm/a.png)";
