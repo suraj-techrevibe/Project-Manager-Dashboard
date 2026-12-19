@@ -38,6 +38,7 @@ function setValue(el: Field, value: string, caret?: number) {
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, value);
   if (caret !== undefined) el.setSelectionRange(caret, caret);
   el.dispatchEvent(new Event('input', { bubbles: true }));
+  if (el instanceof HTMLTextAreaElement) refreshEditor(el);
 }
 
 let toastEl: HTMLDivElement | null = null;
@@ -98,8 +99,155 @@ function syncPreview(el: Field) {
   }));
 }
 
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Inline pictures. A <textarea> can only hold characters, so once a text box contains a pasted image it is swapped
+ * for an editable block that shows the picture on the exact line it was pasted. The text box underneath stays the
+ * source of truth (hidden, same value, same events), so every form keeps working and still saves the same
+ * `![name](url)` Markdown that Taskmandu and the rest of the app already understand.
+ * ---------------------------------------------------------------------------------------------------------- */
+type Editor = HTMLDivElement & { _ta?: HTMLTextAreaElement; _last?: string };
+const editors = new WeakMap<HTMLTextAreaElement, Editor>();
+const MEDIA_SPLIT = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|(?<!!)\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?\))/gi;
+const HAS_MEDIA = /!\[[^\]]*\]\(https?:\/\/|\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)/i;
+
+function mediaNode(md: string): HTMLElement {
+  const img = /^!\[([^\]]*)\]\((.+)\)$/.exec(md);
+  if (img) {
+    const el = document.createElement('img');
+    el.src = img[2]; el.alt = img[1] || 'image'; el.title = img[1] || ''; el.referrerPolicy = 'no-referrer'; el.draggable = false;
+    el.contentEditable = 'false'; el.dataset.md = md;
+    el.style.cssText = 'display:inline-block;vertical-align:top;max-width:100%;max-height:240px;margin:4px 0;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;object-fit:contain;cursor:default';
+    el.onerror = () => { el.style.cssText += ';padding:4px 8px;font-size:12px;color:#b45309;border-color:#fcd34d;background:#fffbeb'; };
+    return el;
+  }
+  const file = /^\[([^\]]+)\]/.exec(md);
+  const chip = document.createElement('span');
+  chip.contentEditable = 'false'; chip.dataset.md = md; chip.textContent = `📄 ${file?.[1] ?? 'file'}`;
+  chip.style.cssText = 'display:inline-block;margin:2px 0;font-size:12px;color:#334155;border:1px solid #e2e8f0;border-radius:6px;padding:2px 8px;background:#f8fafc';
+  return chip;
+}
+
+function build(ed: Editor, value: string) {
+  const nodes: Node[] = [];
+  value.split(MEDIA_SPLIT).forEach((part, i) => { if (i % 2) nodes.push(mediaNode(part)); else if (part) nodes.push(document.createTextNode(part)); });
+  ed.replaceChildren(...nodes);
+}
+
+/** Editor content back to the Markdown text the text box holds. */
+function ser(node: Node): string {
+  let out = '';
+  node.childNodes.forEach((c) => {
+    if (c.nodeType === 3) out += (c as Text).data.replace(/\u00a0/g, ' ');
+    else if (c instanceof HTMLElement) {
+      if (c.dataset.md) out += c.dataset.md;
+      else if (c.tagName === 'BR') out += '\n';
+      else { const inner = ser(c); if (out && !out.endsWith('\n')) out += '\n'; out += inner; }
+    }
+  });
+  return out;
+}
+
+function caretOffset(ed: Editor): number {
+  const sel = window.getSelection();
+  if (!sel?.rangeCount || !ed.contains(sel.anchorNode)) return ser(ed).length;
+  const pre = document.createRange();
+  pre.selectNodeContents(ed);
+  pre.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+  const holder = document.createElement('div');
+  holder.appendChild(pre.cloneContents());
+  return ser(holder).length;
+}
+
+function setCaretAt(ed: Editor, offset: number) {
+  const r = document.createRange();
+  let placed = false;
+  for (const c of Array.from(ed.childNodes)) {
+    if (c.nodeType === 3) {
+      const len = (c as Text).data.length;
+      if (offset <= len) { r.setStart(c, offset); placed = true; break; }
+      offset -= len;
+    } else if (c instanceof HTMLElement && c.dataset.md) {
+      if (offset === 0) { r.setStartBefore(c); placed = true; break; }
+      offset -= Math.min(offset, c.dataset.md.length);
+    }
+  }
+  if (!placed) { r.selectNodeContents(ed); r.collapse(false); } else r.collapse(true);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(r);
+}
+
+function forward(ta: HTMLTextAreaElement, type: 'focusin' | 'focusout') {
+  ta.dispatchEvent(new FocusEvent(type, { bubbles: true })); // so the form's own onFocus / onBlur still run
+}
+
+function ensureEditor(ta: HTMLTextAreaElement): Editor {
+  const have = editors.get(ta);
+  if (have?.isConnected) return have;
+  const ed = document.createElement('div') as Editor;
+  ed._ta = ta;
+  ed.className = ta.className;
+  ed.setAttribute('data-pm-editor', '');
+  ed.setAttribute('role', 'textbox');
+  ed.setAttribute('aria-multiline', 'true');
+  const label = ta.getAttribute('aria-label');
+  if (label) ed.setAttribute('aria-label', label);
+  try { ed.contentEditable = 'plaintext-only'; } catch { /* older Firefox */ }
+  if (ed.contentEditable !== 'plaintext-only') ed.contentEditable = 'true';
+  const h = ta.offsetHeight || (ta.rows || 3) * 24 + 16;
+  ed.style.cssText = `display:block;width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;resize:vertical;min-height:${h}px;max-height:70vh`;
+  ta.nextElementSibling?.hasAttribute(PREVIEW_ATTR) && ta.nextElementSibling.remove(); // the picture is inline now
+  ta.insertAdjacentElement('afterend', ed);
+  ta.style.display = 'none';
+  editors.set(ta, ed);
+  build(ed, ta.value);
+  ed._last = ta.value;
+
+  const push = () => { const v = ser(ed); if (v !== ed._last) { ed._last = v; setValue(ta, v); } };
+  ed.addEventListener('input', push);
+  const upload = (files: File[]) => { const at = caretOffset(ed); ta.setSelectionRange(at, at); void insertFiles(ta, files); };
+  ed.addEventListener('paste', (e) => {
+    const files = Array.from(e.clipboardData?.files ?? []).filter(accepted);
+    e.preventDefault();
+    if (files.length) upload(files);
+    else document.execCommand('insertText', false, e.clipboardData?.getData('text/plain') ?? '');
+  });
+  ed.addEventListener('dragover', (e) => { if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) e.preventDefault(); });
+  ed.addEventListener('drop', (e) => {
+    const files = Array.from(e.dataTransfer?.files ?? []).filter(accepted);
+    if (!files.length) return;
+    e.preventDefault(); ed.focus(); upload(files);
+  });
+  ed.addEventListener('focus', () => forward(ta, 'focusin'));
+  ed.addEventListener('blur', () => forward(ta, 'focusout'));
+  ta.addEventListener('focus', () => ed.focus()); // label clicks / code that focuses the box
+  if (document.activeElement === ta) { ed.focus(); setCaretAt(ed, ta.selectionStart ?? ta.value.length); }
+  return ed;
+}
+
+/** The text box changed from outside (an upload finished, a form reset): redraw the editor from it. */
+function refreshEditor(ta: HTMLTextAreaElement) {
+  const ed = editors.get(ta);
+  if (!ed || ta.value === ed._last) return;
+  const focused = document.activeElement === ed;
+  ed._last = ta.value;
+  build(ed, ta.value);
+  if (focused) setCaretAt(ed, ta.selectionStart ?? ta.value.length);
+}
+
 function syncAllPreviews() {
-  document.querySelectorAll<Field>('textarea, input[type="text"]').forEach((el) => { if (el.value.includes('](http') || el.nextElementSibling?.hasAttribute(PREVIEW_ATTR)) syncPreview(el); });
+  document.querySelectorAll<Field>('textarea, input[type="text"]').forEach((el) => {
+    if (el instanceof HTMLTextAreaElement) {
+      const ed = editors.get(el);
+      if (ed?.isConnected) { refreshEditor(el); return; }
+      if (!el.readOnly && !el.disabled && HAS_MEDIA.test(el.value)) { ensureEditor(el); return; }
+    }
+    if (el.value.includes('](http') || el.nextElementSibling?.hasAttribute(PREVIEW_ATTR)) syncPreview(el);
+  });
+  // leftovers whose text box React has removed
+  document.querySelectorAll<Editor>('[data-pm-editor]').forEach((ed) => { if (!ed._ta?.isConnected) ed.remove(); });
+  document.querySelectorAll(`[${PREVIEW_ATTR}]`).forEach((b) => { const p = b.previousElementSibling; if (!(p instanceof HTMLTextAreaElement || p instanceof HTMLInputElement)) b.remove(); });
 }
 
 let seq = 0;
@@ -131,6 +279,7 @@ async function insertFiles(el: Field, files: File[]) {
     // The text may have moved on while uploading: swap the placeholder wherever it is now.
     if (el.value.includes(marks[i])) setValue(el, replacement ? el.value.replace(marks[i], replacement) : el.value.replace(marks[i] + '\n', '').replace(marks[i], ''));
   }
+  if (ok && el instanceof HTMLTextAreaElement && el.isConnected && !el.readOnly && !el.disabled) ensureEditor(el);
   if (ok && !failed) toast(ok > 1 ? `${ok} files added` : 'Added', 1500);
 }
 
@@ -153,7 +302,7 @@ export function installPasteMedia(): () => void {
     void insertFiles(e.target, files);
   };
   const onInput = (e: Event) => { if (isTextField(e.target)) syncPreview(e.target); };
-  const timer = window.setInterval(() => { if (!document.hidden) syncAllPreviews(); }, 1000); // catches values React sets (opening an item to edit, clearing a form)
+  const timer = window.setInterval(() => { if (!document.hidden) syncAllPreviews(); }, 500); // catches values React sets (opening an item to edit, clearing a form)
   document.addEventListener('input', onInput);
   document.addEventListener('focusin', onInput);
   document.addEventListener('paste', onPaste);
