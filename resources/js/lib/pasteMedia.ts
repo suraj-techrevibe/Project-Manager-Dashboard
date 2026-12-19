@@ -10,7 +10,6 @@ import type { Attachment } from '../types/pm';
 const IMG = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
 const FILE = /(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?)\)/gi;
 
-/** Every image/file link written in a piece of text, as Taskmandu attachments. */
 /**
  * Taskmandu displays descriptions as plain text, not Markdown.
  * Convert pasted media markup into a direct URL teammates can copy into a browser.
@@ -23,6 +22,7 @@ export function plainMediaUrls(text: string): string {
     .replace(/&#x20;|&#32;|&nbsp;/gi, ' ');
 }
 
+/** Every image/file link written in a piece of text, as Taskmandu attachments. */
 export function mediaIn(text: string): Attachment[] {
   const out: Attachment[] = [];
   for (const m of text.matchAll(IMG)) out.push({ name: m[1] || 'image', size: '', url: m[2] });
