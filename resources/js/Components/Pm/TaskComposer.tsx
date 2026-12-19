@@ -6,7 +6,6 @@ import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Employee, ExistingTitle, Project, PushResult, PushTicket } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
-import { MediaPreview } from './Projects/MediaPreview';
 import { mediaIn } from '../../lib/pasteMedia';
 import { TASK_NOTE_TEMPLATE, parseTaskNote } from '../../lib/parseTaskNote';
 
@@ -82,7 +81,6 @@ export function TicketCard({ t, index, employees, projects, lockProject, allowNe
       </select>}
       priority={<select aria-label="Priority" className={inputCls} value={t.priority} onChange={(e) => onChange({ priority: e.target.value as EditableTicket['priority'] })}>{TASK_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>}
       due={<input aria-label="Due date" className={inputCls} type="date" min={today} value={t.dueDate} onChange={(e) => onChange({ dueDate: e.target.value })} />}
-      media={<MediaPreview text={t.description} />}
       belowGrid={newProject ? <input className={`${inputCls} mt-2 w-full`} placeholder="Name of the new Taskmandu project" value={t.projectName} onChange={(e) => onChange({ projectName: e.target.value, projectConfirmed: e.target.value.trim() !== '' })} /> : undefined}
       notices={<>
         {t.projectNeedsConfirmation && !t.projectConfirmed && !newProject && <p className="mt-2 text-xs text-amber-700">New project “{t.projectName}” requires confirmation before push.</p>}

@@ -253,7 +253,6 @@ export default function TaskDetail({
           {statusLocked && <p className="mt-2 text-xs text-amber-700">Waiting for review, so the status is locked. Pass it or send it back from QA Center. Other changes can still be saved.</p>}
           {task.assignedToId.length > 1 && sameIds(d.assignees, task.assignedToId) && <p className="mt-2 text-xs text-slate-500">This task has {task.assignedToId.length} owners in Taskmandu; picking an owner here replaces them with one.</p>}
         </>}
-        media={<MediaPreview text={d.description} />}
         subtasks={subRows}
         subtaskCols="md:grid-cols-[1fr_160px_130px_70px]"
         subtaskHeaders={['Title', 'Owner', 'Status', '']}

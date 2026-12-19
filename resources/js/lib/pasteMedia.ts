@@ -54,6 +54,47 @@ function toast(message: string, ms = 4000) {
   (toast as any).t = window.setTimeout(() => { if (toastEl) toastEl.style.display = 'none'; }, ms);
 }
 
+
+/**
+ * A text box can only hold text, so a pasted image shows there as `![name](url)`. This adds a live strip of
+ * thumbnails right under any text box that contains pasted media, so you see the picture while you edit.
+ * It is plain DOM (no React) so it works for every text box in the app without wiring each one.
+ */
+const PREVIEW_ATTR = 'data-pm-media-preview';
+function syncPreview(el: Field) {
+  const items = mediaIn(el.value ?? '');
+  const next = el.nextElementSibling;
+  let box = next instanceof HTMLElement && next.hasAttribute(PREVIEW_ATTR) ? next : null;
+  if (!items.length) { box?.remove(); return; }
+  const sig = items.map((a) => a.url).join('|');
+  if (box && box.dataset.sig === sig) return;
+  if (!box) {
+    box = document.createElement('div');
+    box.setAttribute(PREVIEW_ATTR, '');
+    box.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px';
+    el.insertAdjacentElement('afterend', box);
+  }
+  box.dataset.sig = sig;
+  box.replaceChildren(...items.map((a) => {
+    const link = document.createElement('a');
+    link.href = a.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.title = a.name;
+    if (/\.(jpe?g|png|gif|webp|svg|heic)(\?|$)/i.test(a.url)) {
+      const img = document.createElement('img');
+      img.src = a.url; img.alt = a.name; img.loading = 'lazy';
+      img.style.cssText = 'display:block;max-height:96px;max-width:160px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;object-fit:contain';
+      link.appendChild(img);
+    } else {
+      link.textContent = `📄 ${a.name}`;
+      link.style.cssText = 'font-size:12px;color:#334155;border:1px solid #e2e8f0;border-radius:6px;padding:4px 8px;background:#f8fafc';
+    }
+    return link;
+  }));
+}
+
+function syncAllPreviews() {
+  document.querySelectorAll<Field>('textarea, input[type="text"]').forEach((el) => { if (el.value.includes('](http') || el.nextElementSibling?.hasAttribute(PREVIEW_ATTR)) syncPreview(el); });
+}
+
 let seq = 0;
 async function insertFiles(el: Field, files: File[]) {
   const start = el.selectionStart ?? el.value.length;
@@ -104,10 +145,17 @@ export function installPasteMedia(): () => void {
     e.target.focus();
     void insertFiles(e.target, files);
   };
+  const onInput = (e: Event) => { if (isTextField(e.target)) syncPreview(e.target); };
+  const timer = window.setInterval(() => { if (!document.hidden) syncAllPreviews(); }, 1000); // catches values React sets (opening an item to edit, clearing a form)
+  document.addEventListener('input', onInput);
+  document.addEventListener('focusin', onInput);
   document.addEventListener('paste', onPaste);
   document.addEventListener('dragover', onDragOver);
   document.addEventListener('drop', onDrop);
   return () => {
+    window.clearInterval(timer);
+    document.removeEventListener('input', onInput);
+    document.removeEventListener('focusin', onInput);
     document.removeEventListener('paste', onPaste);
     document.removeEventListener('dragover', onDragOver);
     document.removeEventListener('drop', onDrop);
