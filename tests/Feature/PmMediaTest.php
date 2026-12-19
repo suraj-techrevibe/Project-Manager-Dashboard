@@ -104,28 +104,34 @@ class PmMediaTest extends TestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/tasks') && ($r['attachments'][0]['url'] ?? null) === 'https://cdn.example.com/pm/a.png');
     }
 
-    public function test_brief_push_validates_attachments_and_sends_them_with_the_task(): void
+    public function test_brief_push_sends_a_plain_image_url_in_description_without_attachments(): void
     {
         config(['services.taskmandu.base_url' => 'https://tm.test/api/v1', 'services.taskmandu.email' => 'a', 'services.taskmandu.password' => 'b']);
         \Illuminate\Support\Facades\Cache::put('taskmandu:access_token', 't', 600);
         $project = str_repeat('c', 24);
+        $url = 'https://cdn.example.com/pm/bug.png';
         Http::fake([
             '*/employees*' => Http::response(['data' => [['_id' => 'm1', 'employeeId' => 'E1', 'firstName' => 'Ash', 'lastName' => 'Im']], 'pagination' => ['totalPages' => 1]], 200),
-            '*/projects/*/tasks' => Http::response(['data' => ['_id' => $project, 'name' => 'Shop', 'tasks' => [['_id' => 't1', 'title' => 'Fix login']]]], 201),
+            '*/projects/*/tasks' => Http::response(['data' => ['_id' => $project, 'name' => 'Shop', 'tasks' => [['_id' => 't1', 'title' => 'Fix login', 'description' => $url]]]], 201),
             '*' => Http::response(['data' => []], 200),
         ]);
-        $ticket = fn (array $att) => ['tickets' => [[
-            'title' => 'Fix login', 'description' => '', 'assignee_employee_id' => 'E1', 'due_date' => '2026-12-12',
-            'project_id' => $project, 'project_confirmed' => true, 'attachments' => $att,
+        $ticket = ['tickets' => [[
+            'title' => 'Fix login',
+            'description' => "Screenshot: ![bug.png]\\([{$url}]({$url}))",
+            'assignee_employee_id' => 'E1',
+            'due_date' => '2026-12-12',
+            'project_id' => $project,
+            'project_confirmed' => true,
+            // Older clients may still send this field; it must not be forwarded to Taskmandu.
+            'attachments' => [['name' => 'bug.png', 'size' => '3 KB', 'url' => $url]],
         ]]];
 
-        $this->postJson('/pm/api/brief/push', $ticket([['name' => 'x', 'url' => 'not a url']]))->assertStatus(422);
+        $this->postJson('/pm/api/brief/push', $ticket)->assertOk();
 
-        $this->postJson('/pm/api/brief/push', $ticket([['name' => 'bug.png', 'size' => '3 KB', 'url' => 'https://cdn.example.com/pm/bug.png']]));
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), "/projects/{$project}/tasks")
-            && ($r['attachments'][0]['url'] ?? null) === 'https://cdn.example.com/pm/bug.png');
+            && ($r['description'] ?? null) === "Screenshot: {$url}"
+            && ! array_key_exists('attachments', $r->data()));
     }
-
     public function test_pasted_image_links_in_project_task_updates_are_sent_as_attachments(): void
     {
         config(['services.taskmandu.base_url' => 'https://tm.test/api/v1', 'services.taskmandu.email' => 'a', 'services.taskmandu.password' => 'b']);
@@ -144,6 +150,16 @@ class PmMediaTest extends TestCase
             && str_ends_with($r->url(), "/projects/{$project}/tasks/{$task}")
             && ($r['attachments'][0]['url'] ?? null) === $url
             && str_contains((string) ($r['description'] ?? ''), $url));
+    }
+
+
+    public function test_plain_urls_replaces_normal_and_escaped_nested_image_markdown(): void
+    {
+        $url = 'https://cdn.example.com/pm/shot.png';
+        $this->assertSame(
+            "Screenshot: {$url}\nOther: {$url}",
+            \App\Support\PmMedia::plainUrls("Screenshot: ![shot.png]({$url})\nOther: ![shot.png]\\([{$url}]({$url}))")
+        );
     }
 
     public function test_pasted_image_links_in_a_description_become_attachments_without_duplicates(): void
