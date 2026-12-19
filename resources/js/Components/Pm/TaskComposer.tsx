@@ -6,7 +6,7 @@ import { TASK_PRIORITIES } from '../../types/pm';
 import type { BriefContext, Employee, ExistingTitle, Project, PushResult, PushTicket } from '../../types/pm';
 import { btnPrimary, btnSecondary } from './ui/kit';
 import TaskForm from './TaskForm';
-import { mediaIn } from '../../lib/pasteMedia';
+import { plainMediaUrls } from '../../lib/pasteMedia';
 import { TASK_NOTE_TEMPLATE, parseTaskNote } from '../../lib/parseTaskNote';
 
 /**
@@ -33,10 +33,9 @@ export function pushProblem(list: EditableTicket[]): string | null {
 
 export function toPushPayload(list: EditableTicket[]): PushTicket[] {
   return list.map((t) => ({
-    title: t.title.trim(), description: t.description.trim(), level: t.level,
+    title: t.title.trim(), description: plainMediaUrls(t.description.trim()), level: t.level,
     estimate_hours: t.estimate_hours === '' ? null : Number(t.estimate_hours), priority: t.priority,
     assignee_employee_id: t.assigneeId, due_date: t.dueDate || null,
-    ...(mediaIn(t.description).length ? { attachments: mediaIn(t.description) } : {}),
     project_id: t.projectId || null, project_name: t.projectName || null, project_confirmed: t.projectConfirmed,
     subtasks: t.subtasks.filter((s) => s.title.trim()).map((s) => ({ title: s.title.trim(), description: s.description?.trim() || '', assignee_employee_id: s.assigneeId || t.assigneeId, due_date: s.dueDate || null })),
   }));
