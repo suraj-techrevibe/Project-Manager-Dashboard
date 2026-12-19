@@ -490,6 +490,7 @@ class PmQaCenterTest extends TestCase
         $client = $this->mockTaskmandu();
         $client->shouldReceive('get')->andReturn(['data' => ['tasks' => []]]);
         $client->shouldReceive('patch')->once()->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd', ['status' => 'Completed'])->andReturn([]);
+        $client->shouldReceive('post')->once()->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd/comments', \Mockery::on(fn ($b) => str_starts_with($b['text'], 'QA passed')))->andReturn([]);
 
         $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])
             ->assertOk()->assertJsonPath('item.stage', 'Passed');
@@ -506,6 +507,8 @@ class PmQaCenterTest extends TestCase
         $review = $this->readyToPass(['project_id' => null, 'task_id' => 'eeeeeeeeeeeeeeeeeeeeeeee']);
         $client = $this->mockTaskmandu();
         $client->shouldReceive('patch')->once()->with('/tasks/eeeeeeeeeeeeeeeeeeeeeeee/status', ['status' => 'Completed'])->andReturn([]);
+        $client->shouldReceive('get')->with('/tasks/eeeeeeeeeeeeeeeeeeeeeeee')->andReturn(['data' => ['_id' => 'eeeeeeeeeeeeeeeeeeeeeeee', 'comments' => []]]);
+        $client->shouldReceive('post')->once()->with('/tasks/eeeeeeeeeeeeeeeeeeeeeeee/comments', \Mockery::on(fn ($b) => str_starts_with($b['text'], 'QA passed')))->andReturn([]);
 
         $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])->assertOk();
         $this->assertSame('Passed', $review->fresh()->qa_stage);
@@ -534,6 +537,9 @@ class PmQaCenterTest extends TestCase
             ->andThrow(new \RuntimeException('Taskmandu API error (403): A task becomes completed only after an Admin or Super Admin passes QA'));
         $client->shouldReceive('post')->once()->with($base.'/submit-review', [])->andReturn([]);
         $client->shouldReceive('patch')->once()->with($base.'/review', ['decision' => 'APPROVED', 'feedback' => 'QA passed in the QA Center.'])->andReturn([]);
+        // The pass leaves a "QA passed: ..." remark on the task.
+        $client->shouldReceive('get')->andReturn(['data' => ['tasks' => [['_id' => 'dddddddddddddddddddddddd', 'comments' => []]]]]);
+        $client->shouldReceive('post')->once()->with($base.'/comments', \Mockery::on(fn ($b) => str_starts_with($b['text'], 'QA passed')))->andReturn([]);
 
         $this->actingAs($user)->patchJson('/pm/api/qa-center/items/task/'.$review->id, ['stage' => 'Passed'])->assertOk();
         $this->assertSame('Passed', $review->fresh()->qa_stage);
@@ -577,7 +583,7 @@ class PmQaCenterTest extends TestCase
             ->andThrow(new \RuntimeException('Taskmandu API error (409): The task status is out of sync with its pending review'));
         $client->shouldReceive('get')->andReturn(['data' => ['tasks' => [[
             '_id' => 'dddddddddddddddddddddddd',
-            'comments' => [['text' => "QA passed. QA passed in the QA Center.\n(Task status was not updated: its pending review is stuck.)"]],
+            'comments' => [['text' => app(\App\Services\Pm\QaTaskmanduService::class)->passRemark($review)."\n(Task status was not updated: its pending review is stuck.)"]],
         ]]]]);
         $client->shouldReceive('post')->never();
 

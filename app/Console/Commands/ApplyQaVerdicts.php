@@ -43,7 +43,7 @@ class ApplyQaVerdicts extends Command
                 continue;
             }
             try {
-                $warning = $taskmandu->applyVerdict($review, $passed, $passed ? 'QA passed in the QA Center.' : (string) ($review->qa_fail_note ?: 'Failed QA. See the QA Center.'));
+                $warning = $taskmandu->applyVerdict($review, $passed, $passed ? '' : (string) ($review->qa_fail_note ?: 'Failed QA. See the QA Center.'));
                 if ($warning) {
                     $failures++;
                     if (str_contains($warning, 'pending review is stuck')) {

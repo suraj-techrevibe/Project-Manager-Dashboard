@@ -102,7 +102,8 @@ export function state(c: Ctx, t: Task): TaskState {
 export type Stage = 'unpushed' | 'assigned' | 'progress' | 'review' | 'blocked' | 'done' | 'cancelled';
 export function stage(c: Ctx, t: Task): Stage {
   const k = state(c, t);
-  if (k === 'cancelled' || t.st === 'archived') return 'cancelled';
+  if (k === 'cancelled') return 'cancelled';
+  if (t.st === 'archived') return 'done'; // Close week archives finished tasks only, so archived means completed, never cancelled.
   const live = t.tmid ? c.live[t.tmid] : c.matches?.[String(t.id)];
   if (!t.tmid && !live) return k === 'done' ? 'done' : 'unpushed';
   if (!live) return 'assigned';
@@ -209,6 +210,20 @@ export const weekEnd = (start: string) => shiftDay(start, 5);
 export const localToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 /** Start of the first week that begins after the given date (a Sunday). */
 export const nextWeekStartAfter = (s: string) => shiftDay(weekStart(s), 7);
+
+/** Archive finished work that no open week holds any more: Completed in Taskmandu (QA review not pending), linked, and part of a week that was closed. Returns true when anything changed. */
+export function archiveFinished(doc: Doc, live: Record<string, Live>): boolean {
+  let changed = false;
+  const inClosed = new Set<number>(); const inOpen = new Set<number>();
+  doc.plans.forEach((p) => p.tids.forEach((id) => (p.status === 'closed' ? inClosed : inOpen).add(id)));
+  doc.tasks.forEach((t) => {
+    if (t.st === 'archived' || t.st === 'cancelled' || !t.tmid || inOpen.has(t.id) || !inClosed.has(t.id)) return;
+    const l = live[t.tmid];
+    if (!l || l.status !== 'Completed' || String(l.review ?? '').toUpperCase() === 'PENDING') return;
+    t.st = 'archived'; if (!t.doneOn) t.doneOn = localToday(); changed = true;
+  });
+  return changed;
+}
 
 /** Taskmandu is the source of truth: for every task already linked to it, take title, description, due date, priority, owner and subtasks from Taskmandu whenever they changed there since the last look (and once, the first time). Returns true when anything changed. */
 export function adoptLive(doc: Doc, live: Record<string, Live>, people: Staff[]): boolean {

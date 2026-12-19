@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import axios from 'axios';
 import ReviewPanel from './QA/ReviewPanel';
 import SummaryTable from './QA/SummaryTable';
@@ -8,6 +8,23 @@ import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } fr
 import { button, dateTime, errorMessage, input, primary, SOURCES, STAGES, stageClass, type Payload, type QAItem, type Source, type Stage } from './QA/types';
 
 type Panel = 'none' | 'project' | 'site' | 'item' | 'summary';
+
+/** On large screens the list and the detail panel each scroll on their own, so the grid is exactly as tall as the window below it. */
+function useFillViewport(ref: RefObject<HTMLElement | null>, active: boolean) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !active) return;
+    const fit = () => {
+      if (!window.matchMedia('(min-width: 1024px)').matches) { el.style.height = ''; return; }
+      const top = Math.max(el.getBoundingClientRect().top, 8);
+      el.style.height = `${Math.max(420, window.innerHeight - top - 12)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    window.addEventListener('scroll', fit, { passive: true });
+    return () => { window.removeEventListener('resize', fit); window.removeEventListener('scroll', fit); el.style.height = ''; };
+  }, [ref, active]);
+}
 type Sort = 'newest' | 'oldest' | 'code';
 
 const tab = (active: boolean) => (active ? primary : button);
@@ -49,6 +66,8 @@ export default function QACenter() {
     } catch { window.alert('Could not send items back to the Queue. Try again.'); } finally { setSyncing(false); }
   }
   const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useFillViewport(gridRef, panel !== 'summary');
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
@@ -178,8 +197,8 @@ export default function QACenter() {
 
     {panel === 'summary'
       ? <SummaryTable members={data.members} items={visible} scope={scope} onChange={replaceItem}/>
-      : <div className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <div className="space-y-2">
+      : <div ref={gridRef} className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:sticky lg:top-2 lg:min-h-0 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="space-y-2 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
         {loading && <p className="text-sm text-slate-500">Loading…</p>}
         {!loading && visible.length === 0 && <div className="rounded-xl border border-dashed bg-white p-6 text-center text-sm text-slate-500">{data.items.length === 0 ? 'No QA items yet. Tasks submitted for review in Taskmandu arrive automatically (Taskmandu records these as Completed + reviewStatus: PENDING). You can also add a site or app, then a QA item.' : 'Nothing matches these filters.'}</div>}
         {visible.map(i => {
@@ -196,9 +215,9 @@ export default function QACenter() {
       </div>
 
       {/* Desktop: side panel. Mobile: full-screen overlay. */}
-      <div className="hidden md:block">
-        {form ? <div className="sticky top-4">{form}</div> : selected
-          ? <div className="sticky top-4"><ReviewPanel members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} item={selected} onChange={replaceItem} onClose={() => setSelectedKey(null)} onDeleted={key => { setData(d => ({ ...d, items: d.items.filter(i => i.key !== key) })); setSelectedKey(null); }}/></div>
+      <div className="hidden md:block lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+        {form ? <div className="md:sticky md:top-4 lg:static">{form}</div> : selected
+          ? <div className="md:sticky md:top-4 lg:static"><ReviewPanel members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} item={selected} onChange={replaceItem} onClose={() => setSelectedKey(null)} onDeleted={key => { setData(d => ({ ...d, items: d.items.filter(i => i.key !== key) })); setSelectedKey(null); }}/></div>
           : <div className="rounded-xl border border-dashed bg-white p-8 text-center text-sm text-slate-500">Select an item to review it.</div>}
       </div>
     </div>}

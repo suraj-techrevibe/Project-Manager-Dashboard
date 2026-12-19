@@ -11,7 +11,7 @@ const isSaturday = (s: string) => new Date(`${s}T00:00:00Z`).getUTCDay() === 6;
 
 /**
  * Gives carried-over tasks a new due date inside the new plan period.
- * Only tasks due before planStart are moved (and never done/archived/cancelled ones); the rest keep their date.
+ * Tasks due before planStart, and tasks with no due date, are given one (never done/archived/cancelled ones); the rest keep their date.
  * Working days are Sunday to Friday. Each owner has hpd x util% hours a day, minus days `leave(ownerId, day)` says are off.
  * Per owner: priority (Critical first), then old due date, then id; a task is due the day its cumulative hours finish.
  * Review tasks (and 0 h tasks) take the owner's first working day. Tasks with no owner share one generic 6 h/day person.
@@ -25,7 +25,7 @@ export function scheduleCarryDueDates({ carry, tasks, staff, planStart, planEnd,
   carry.forEach((item) => {
     const task = tasks.find((t) => t.id === item.task_id);
     if (!task || ['done', 'archived', 'cancelled'].includes(task.st)) return;
-    if (!task.due || task.due >= planStart) return;
+    if (task.due && task.due >= planStart) return; // already due in the new week or later; an empty date is scheduled too
     const key = task.who || '';
     byOwner.set(key, [...(byOwner.get(key) ?? []), { task, item }]);
   });
@@ -37,7 +37,7 @@ export function scheduleCarryDueDates({ carry, tasks, staff, planStart, planEnd,
     const worksOn = (day: string) => !isSaturday(day) && !(owner && leave(owner, day));
     const firstWorkingDay = () => { for (let d = planStart; d <= planEnd; d = shift(d, 1)) if (worksOn(d)) return d; return null; };
 
-    rows.sort((a, b) => (PRIORITY_RANK[a.task.pri] ?? 2) - (PRIORITY_RANK[b.task.pri] ?? 2) || a.task.due.localeCompare(b.task.due) || a.task.id - b.task.id);
+    rows.sort((a, b) => (PRIORITY_RANK[a.task.pri] ?? 2) - (PRIORITY_RANK[b.task.pri] ?? 2) || (a.task.due || '').localeCompare(b.task.due || '') || a.task.id - b.task.id);
 
     let day = planStart; let left = capacity; let full = false;
     rows.forEach(({ task, item }) => {

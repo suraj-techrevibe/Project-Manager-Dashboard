@@ -40,12 +40,48 @@ class QaVerdictPropagationTest extends TestCase
         $base = '/projects/'.self::P.'/tasks/'.self::T;
         $c->shouldReceive('patch')->once()->with($base, ['status' => 'Completed'])->andReturn(['data' => ['tasks' => [['_id' => self::T, 'status' => 'Completed', 'reviewStatus' => 'PENDING']]]]);
         $c->shouldReceive('patch')->once()->with($base.'/review', \Mockery::on(fn ($b) => $b['decision'] === 'APPROVED'))->andReturn([]);
+        // The pass also leaves a "QA passed" remark on the task.
+        $c->shouldReceive('get')->with('/projects/'.self::P)->andReturn($this->project([]));
+        $c->shouldReceive('post')->once()->with($base.'/comments', \Mockery::on(fn ($b) => str_starts_with($b['text'], 'QA passed')))->andReturn([]);
 
         $this->artisan('pm:qa:apply-verdicts')->assertSuccessful();
         $this->assertSame('APPROVED', PmCard::first()->review_status);
 
         // Second run: already in step, no more Taskmandu calls.
         $this->artisan('pm:qa:apply-verdicts')->assertSuccessful();
+    }
+
+    /** Taskmandu's project payload with the test task carrying these comments. */
+    private function project(array $comments): array
+    {
+        return ['data' => ['_id' => self::P, 'tasks' => [['_id' => self::T, 'status' => 'Completed', 'comments' => $comments]]]];
+    }
+
+    public function test_pass_remark_lists_the_checks_that_passed(): void
+    {
+        $review = $this->review('Passed');
+        \App\Models\PmQaCheck::query()->where('item_id', $review->id)->update(['is_done' => true]);
+        $review->forceFill(['qa_remarks' => 'Tested on Safari too'])->save();
+
+        $text = app(QaTaskmanduService::class)->passRemark($review, 'Looks good');
+
+        $this->assertStringStartsWith('QA passed: 3 checks verified.', $text);
+        $this->assertStringContainsString('- Works on mobile', $text);
+        $this->assertStringContainsString('Remarks: Tested on Safari too', $text);
+        $this->assertStringContainsString('Note: Looks good', $text);
+    }
+
+    public function test_backfill_posts_once_and_skips_tasks_that_already_have_a_qa_passed_comment(): void
+    {
+        $review = $this->review('Passed');
+        $c = $this->client();
+        $base = '/projects/'.self::P.'/tasks/'.self::T;
+        $c->shouldReceive('get')->with('/projects/'.self::P)->once()->andReturn($this->project([]));
+        $c->shouldReceive('post')->once()->with($base.'/comments', \Mockery::on(fn ($b) => str_starts_with($b['text'], 'QA passed')))->andReturn([]);
+        $this->assertTrue(app(QaTaskmanduService::class)->postPassRemark($review, '', true));
+
+        $c->shouldReceive('get')->with('/projects/'.self::P)->once()->andReturn($this->project([['text' => 'QA passed: 3 checks verified.']]));
+        $this->assertFalse(app(QaTaskmanduService::class)->postPassRemark($review, '', true));
     }
 
     public function test_requeue_submits_the_task_for_review_again(): void

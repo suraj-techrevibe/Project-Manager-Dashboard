@@ -100,9 +100,8 @@ class QaTaskmanduService
         // Taskmandu tasks only show comments, so a fail note must be posted there; the review feedback alone is
         // not visible on the task. (When the verdict was recorded outside Taskmandu the comment is already posted.)
         if ($warning === null && ! $passed && trim($feedback) !== '') {
-            $path = blank($review->project_id) ? '/tasks/'.$review->task_id.'/comments' : $this->base($review).'/comments';
             try {
-                $this->client->post($path, ['text' => mb_substr("QA failed. {$feedback}", 0, 2000)]);
+                $this->client->post($this->commentPath($review), ['text' => mb_substr("QA failed. {$feedback}", 0, 2000)]);
             } catch (RuntimeException $e) {
                 report($e);
 
@@ -120,7 +119,71 @@ class QaTaskmanduService
                     : ['status' => (string) config('pm.qa.fail_status', 'Assigned'), 'review_status' => 'CHANGES_REQUESTED'])->save());
         }
 
+        // A pass leaves "QA passed: ..." on the Taskmandu task too, so the task itself shows what was verified.
+        // (When the verdict was recorded outside Taskmandu the comment is already posted.)
+        if ($warning === null && $passed) {
+            try {
+                $this->postPassRemark($review, $feedback);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return 'QA passed and the task is Completed, but the "QA passed" remark could not be posted as a comment. Tell the developer directly.';
+            }
+        }
+
         return $warning;
+    }
+
+    /**
+     * The remark left on a task when QA passes it: what was checked, plus the tester's remarks and note.
+     * Reads "QA passed: ..." so it is easy to find in the task's comments.
+     */
+    public function passRemark(PmQaTaskReview $review, string $note = ''): string
+    {
+        $checks = \App\Models\PmQaCheck::query()->where('item_type', 'task')->where('item_id', $review->id)
+            ->where('is_done', true)->orderBy('sort')->orderBy('id')->pluck('label')
+            ->map(fn ($l) => trim((string) $l))->filter()->values();
+
+        $lines = [$checks->isEmpty() ? 'QA passed.' : 'QA passed: '.$checks->count().' '.str('check')->plural($checks->count()).' verified.'];
+        foreach ($checks as $label) {
+            $lines[] = '- '.$label;
+        }
+        foreach ([['Remarks', $review->qa_remarks], ['Note', $note]] as [$title, $text]) {
+            $text = trim((string) $text);
+            if ($text !== '' && ! in_array($text, ['QA passed in the QA Center.'], true)) {
+                $lines[] = $title.': '.$text;
+            }
+        }
+
+        return mb_substr(implode("\n", $lines), 0, 2000);
+    }
+
+    /**
+     * Post the pass remark on the task's comments. Returns false when it was already there: the same text, or with
+     * $onlyOnce any earlier "QA passed" comment (used when back-filling tasks that were passed before remarks existed).
+     */
+    public function postPassRemark(PmQaTaskReview $review, string $note = '', bool $onlyOnce = false): bool
+    {
+        $text = $this->passRemark($review, $note);
+        try {
+            $comments = $this->shapeComments($this->fetchTask($review)['comments'] ?? []);
+        } catch (\Throwable $e) {
+            $comments = [];
+        }
+        $exists = collect($comments)->contains(fn (array $c) => $onlyOnce
+            ? str_starts_with(strtolower(trim((string) $c['text'])), 'qa passed')
+            : trim((string) $c['text']) === trim($text));
+        if ($exists) {
+            return false;
+        }
+        $this->client->post($this->commentPath($review), ['text' => $text]);
+
+        return true;
+    }
+
+    private function commentPath(PmQaTaskReview $review): string
+    {
+        return blank($review->project_id) ? '/tasks/'.$review->task_id.'/comments' : $this->base($review).'/comments';
     }
 
     private function decideVerdict(PmQaTaskReview $review, bool $passed, string $feedback = ''): ?string
@@ -147,7 +210,7 @@ class QaTaskmanduService
         }
 
         $body = $passed
-            ? ['decision' => 'APPROVED', 'feedback' => $feedback]
+            ? ['decision' => 'APPROVED', 'feedback' => $feedback !== '' ? $feedback : 'QA passed in the QA Center.']
             : ['decision' => 'CHANGES_REQUESTED', 'feedback' => mb_substr($feedback, 0, 2000), 'nextStatus' => $returnTo];
         try {
             $this->review($review, 'patch', '/review', $body);
@@ -245,7 +308,8 @@ class QaTaskmanduService
     {
         $result = $passed ? 'QA passed' : 'QA failed';
         $warning = "{$result} is saved here, but Taskmandu was not updated: {$why}.";
-        $text = mb_substr(trim("{$result}. {$feedback}")."\n(Task status was not updated: {$why}.)", 0, 2000);
+        $body = $passed ? $this->passRemark($review, $feedback) : trim("{$result}. {$feedback}");
+        $text = mb_substr($body."\n(Task status was not updated: {$why}.)", 0, 2000);
         try {
             // Sending verdicts again must not stack the same comment on the task.
             if (! $this->hasComment($review, $text)) {

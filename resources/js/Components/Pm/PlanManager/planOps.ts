@@ -15,7 +15,9 @@ export type CarryItem = { task_id: number; remaining_hours: number; allocated_ho
 export const carryPeriod = (p: Plan) => { const start = new Date(`${p.end}T00:00:00Z`); start.setUTCDate(start.getUTCDate() + 1); const end = new Date(start); end.setUTCDate(end.getUTCDate() + 6); return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) }; };
 
 /** `dues` (task id -> new date) is written onto the carried tasks in the same update; the old dates are kept in closeUndo. */
-export const closePlan = (api: PlanApi, ctx: Ctx, p: Plan, carry: CarryItem[], dues: Record<number, string> = {}): number[] => {
+export const closePlan = (api: PlanApi, ctx: Ctx, p: Plan, carryIn: CarryItem[], dues: Record<number, string> = {}): number[] => {
+  // A task already sitting in another open week is never carried again, so one task is never planned twice.
+  const carry = carryIn.filter((v) => !ctx.doc.plans.some((y) => y.id !== p.id && y.status !== 'closed' && y.tids.includes(v.task_id)));
   // Linked tasks whose date changes: the caller pushes these to Taskmandu.
   const pushIds = carry.filter((v) => { const t = ctx.doc.tasks.find((y) => y.id === v.task_id); return !!t?.tmid && !!dues[v.task_id] && dues[v.task_id] !== t.due && !['done', 'archived', 'cancelled'].includes(t.st); }).map((v) => v.task_id);
   const sum = { ...track(ctx, p), carry: carry.length };

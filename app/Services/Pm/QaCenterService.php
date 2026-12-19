@@ -533,7 +533,7 @@ class QaCenterService
         // Failing sends the task back to the fail status (Assigned by default); passing completes it.
         if (in_array($stage, [QaStage::FAILED, QaStage::PASSED], true) && $kind === self::TASK) {
             $passed = $stage === QaStage::PASSED;
-            $warning = $this->taskmandu->applyVerdict($item, $passed, $passed ? 'QA passed in the QA Center.' : $note);
+            $warning = $this->taskmandu->applyVerdict($item, $passed, $note);
         }
 
         // A retest request returns the task to its pre-work queue status.

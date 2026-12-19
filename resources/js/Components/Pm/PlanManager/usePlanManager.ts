@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
-import { adoptLive, clone, mergePeople, normalizeDoc, today, type Ctx, type Doc, type ExtCard, type Live } from '../../../lib/pmPlan';
+import { adoptLive, archiveFinished, clone, mergePeople, normalizeDoc, today, type Ctx, type Doc, type ExtCard, type Live } from '../../../lib/pmPlan';
 import { useEmployees } from '../Projects/ui';
 import type { Project as TaskmanduProject } from '../../../types/pm';
 import type { TeamCal } from '../../../lib/pmPlan';
@@ -74,7 +74,7 @@ export function usePlanManager() {
   /** Taskmandu wins: pull its title, description, due date, priority, owner and subtasks into linked tasks. */
   useEffect(() => {
     const d = docRef.current; if (!d || stateRef.current === 'conflict') return;
-    const next = clone(d); if (!adoptLive(next, live, mergePeople(next.staff ?? [], employees))) return;
+    const next = clone(d); const adopted = adoptLive(next, live, mergePeople(next.staff ?? [], employees)); const archived = archiveFinished(next, live); if (!adopted && !archived) return;
     docRef.current = next; dirty.current = true; setDoc(next); setSave('saving');
     window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { void flush(); }, 700);
   }, [live, doc?.tasks.length, employees, flush]);
