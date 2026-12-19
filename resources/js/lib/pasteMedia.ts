@@ -19,7 +19,7 @@ export function plainMediaUrls(text: string): string {
   return text
     .replace(/!\[[^\]]*\]\\?\(\[(https?:\/\/[^\]\s]+)\]\((https?:\/\/[^)\s]+)\)\)/g, '$2')
     .replace(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/g, '$1')
-    .replace(/(?<!!)\\[[^\]]+\\]\((https?:\/\/[^)\s]+)\)/gi, '$1')
+    .replace(/(?<!!)\[[^\]]+\]\((https?:\/\/[^)\s]+)\)/gi, '$1')
     .replace(/&#x20;|&#32;|&nbsp;/gi, ' ');
 }
 
