@@ -125,4 +125,17 @@ class PmMediaTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'POST' && str_ends_with($r->url(), "/projects/{$project}/tasks")
             && ($r['attachments'][0]['url'] ?? null) === 'https://cdn.example.com/pm/bug.png');
     }
+
+    public function test_pasted_image_links_in_a_description_become_attachments_without_duplicates(): void
+    {
+        $text = "See ![shot](https://cdn.example.com/pm/a.png)\nand [spec](https://cdn.example.com/pm/s.pdf) and ![shot](https://cdn.example.com/pm/a.png)";
+        $found = \App\Support\PmMedia::in($text);
+
+        $this->assertSame(['https://cdn.example.com/pm/a.png', 'https://cdn.example.com/pm/s.pdf'], array_column($found, 'url'));
+
+        $extra = \App\Support\PmMedia::into(['attachments' => [['name' => 'old', 'size' => '', 'url' => 'https://cdn.example.com/pm/a.png']]], $text);
+        $this->assertCount(2, $extra['attachments']);
+        $this->assertSame('old', $extra['attachments'][0]['name']);
+        $this->assertSame([], \App\Support\PmMedia::into([], 'no media here'));
+    }
 }

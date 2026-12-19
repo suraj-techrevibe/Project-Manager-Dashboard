@@ -1,5 +1,6 @@
 import { TaskComposerModal } from './TaskComposer';
 import Linkify from './Linkify';
+import { MediaPreview } from './Projects/MediaPreview';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
@@ -56,6 +57,11 @@ const rest = (i: Item): string => {
   if (!body || body === i.title) return '';
   return body.startsWith(i.title) ? body.slice(i.title.length).replace(/^[\s…\.]+/, '').trim() : body;
 };
+/** Text with pasted image / file links (![name](url), [name](url.pdf)) taken out — those are shown as previews instead. */
+const stripMedia = (s: string): string => s
+  .replace(/!\[[^\]]*\]\(https?:[^)\s]+\)/g, '')
+  .replace(/(?<!!)\[[^\]]+\]\(https?:[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?\)/gi, '')
+  .replace(/\n{3,}/g, '\n\n').trim();
 const isActive = (i: Item) => i.status === 'Open' || i.status === 'Waiting';
 const inField = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';
 
@@ -394,10 +400,11 @@ export default function MyActionListPanel({ onNavigate, focusId, onFocusDone }: 
                     {fuDue && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">Follow up now</span>}
                     {i.sent_to && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">Sent to {TARGET_LABEL[i.sent_to]}</span>}
                   </div>
-                  {(() => { const more = rest(i); const open = expanded.has(i.id); const long = i.title.length > 90 || more.length > 0;
+                  {(() => { const more = stripMedia(rest(i)); const title = stripMedia(i.title) || 'Image'; const open = expanded.has(i.id); const long = title.length > 90 || more.length > 0;
                     return <>
-                      <h3 className={`break-words font-semibold [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'} ${i.status === 'Done' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{i.title}</h3>
+                      <h3 className={`break-words font-semibold [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'} ${i.status === 'Done' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{title}</h3>
                       {more && <p className={`mt-1 whitespace-pre-wrap break-words text-sm text-slate-600 [overflow-wrap:anywhere] ${open ? '' : 'line-clamp-2'}`}><Linkify>{more}</Linkify></p>}
+                      <MediaPreview text={`${i.title}\n${i.notes ?? ''}\n${i.original_text ?? ''}`} />
                       {long && <button type="button" onClick={() => toggleOpen(i.id)} className="mt-1 text-xs font-semibold text-indigo-700">{open ? 'Show less' : 'Show more'}</button>}
                     </>; })()}
                   <p className="mt-2 text-xs text-slate-500">{[i.business, i.project_name, due ? `Due ${due}` : null, fu ? `Follow up ${fu}` : null, i.last_followed_up_at ? `Last followed up ${day(i.last_followed_up_at)}` : null, i.priority !== 'Medium' ? `${i.priority} priority` : null].filter(Boolean).join(' · ') || 'No dates or details yet'}</p>

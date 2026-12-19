@@ -244,6 +244,7 @@ class ProjectController extends Controller
     public function addTask(Request $r, string $project): JsonResponse
     {
         $data = $r->validate($this->taskRules(partial: false));
+        $data = \App\Support\PmMedia::into($data, $data['description'] ?? null); // pasted images travel as Taskmandu attachments too
         $data['assignedByName'] = ($data['assignedByName'] ?? '') !== '' ? $data['assignedByName'] : \App\Support\PmAssignedBy::name($r);
 
         return $this->respond(fn () => $this->taskmandu->post(

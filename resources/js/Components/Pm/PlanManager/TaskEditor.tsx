@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import TaskForm from '../TaskForm';
+import Linkify from '../Linkify';
 import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, leaveIn, leaveText, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
 import { addStandardPhases, findTask, newTask, setState } from './actions';
 import { TASK_NOTE_TEMPLATE, parseTaskNote } from '../../../lib/parseTaskNote';
@@ -105,13 +106,13 @@ function TaskComments({ api, ctx, task: t }: { api: PlanApi; ctx: Ctx; task: Tas
   const qa = ctx.live[tmId]?.qa;
   const when = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   return <section aria-label={`Comments on ${t.title}`} className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-    {qa?.remarks && <div className="mb-3 rounded-md bg-indigo-50 p-2 text-sm ring-1 ring-indigo-200"><p className="text-xs font-semibold text-indigo-800">QA Center{qa.code ? ` · ${qa.code}` : ''}{qa.stage ? ` · ${qa.stage}` : ''}{qa.at ? ` · ${when(qa.at)}` : ''}</p><p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{qa.remarks}</p></div>}
+    {qa?.remarks && <div className="mb-3 rounded-md bg-indigo-50 p-2 text-sm ring-1 ring-indigo-200"><p className="text-xs font-semibold text-indigo-800">QA Center{qa.code ? ` · ${qa.code}` : ''}{qa.stage ? ` · ${qa.stage}` : ''}{qa.at ? ` · ${when(qa.at)}` : ''}</p><p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800"><Linkify>{qa.remarks}</Linkify></p></div>}
     <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">Comments{found ? ` (${list.length})` : ''}</h4>
     {!found ? <p className="mt-1 text-xs text-slate-500">Comments are not loaded for this task yet.</p>
       : !list.length ? <p className="mt-1 text-xs text-slate-500">No comments on this task.</p>
       : <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">{list.map((c) => <li key={c._id} className="rounded-md bg-white p-2 text-sm ring-1 ring-slate-200">
         <p className="text-xs text-slate-500"><b className="text-slate-700">{c.authorName || 'Someone'}</b> · {when(c.createdAt)}</p>
-        <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{c.text}</p></li>)}</ul>}
+        <p className="mt-0.5 whitespace-pre-wrap break-words text-slate-800"><Linkify>{c.text}</Linkify></p></li>)}</ul>}
   </section>;
 }
 
