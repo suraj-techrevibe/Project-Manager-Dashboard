@@ -81,6 +81,45 @@ class PmPlanManagerController extends Controller
     }
 
     /**
+     * Deletes tasks in Taskmandu after they were deleted in the Plan manager.
+     * Only ids the workspace no longer holds are accepted, so a task still in the plan can never be removed from here.
+     */
+    public function deleteTasks(Request $request, TaskmanduSync $sync): JsonResponse
+    {
+        $data = $request->validate([
+            'items' => 'required|array|min:1|max:50',
+            'items.*.tmid' => 'required|string|max:100',
+            'items.*.project_id' => 'nullable|string|max:100',
+        ]);
+
+        $held = collect(PmPlanWorkspace::current()->data['tasks'] ?? [])->pluck('tmid')->filter()->map(fn ($id) => (string) $id)->all();
+        $results = [];
+        foreach ($data['items'] as $item) {
+            $tmid = (string) $item['tmid'];
+            if (in_array($tmid, $held, true)) {
+                $results[] = ['tmid' => $tmid, 'ok' => false, 'error' => 'That task is still in the Plan manager.'];
+
+                continue;
+            }
+            try {
+                $sync->deletePushedTask($tmid, $item['project_id'] ?? null);
+                $results[] = ['tmid' => $tmid, 'ok' => true, 'error' => null];
+            } catch (Throwable $e) {
+                // Already gone in Taskmandu counts as done.
+                $gone = (bool) preg_match('/\(404\)|not found/i', $e->getMessage());
+                $results[] = ['tmid' => $tmid, 'ok' => $gone, 'error' => $gone ? null : $e->getMessage()];
+            }
+        }
+        try {
+            $sync->run();
+        } catch (Throwable) {
+            // The mirror catches up on the next refresh.
+        }
+
+        return response()->json(['results' => $results] + $this->present(PmPlanWorkspace::current(), false));
+    }
+
+    /**
      * Creates the chosen tasks and their subtasks in Taskmandu. A task that was sent before is updated in place.
      * Tasks for people typed in by hand, and projects not linked to Taskmandu, are reported and left alone.
      */

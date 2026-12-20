@@ -92,6 +92,31 @@ class PmPlanManagerTest extends TestCase
         $this->assertArrayNotHasKey('tmid', $tasks[20]);
     }
 
+    public function test_deleting_in_the_plan_manager_deletes_in_taskmandu_but_never_a_task_still_in_the_plan(): void
+    {
+        $doc = $this->doc([
+            'projects' => [['id' => 1, 'taskmandu_project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'name' => 'Shop']],
+            'tasks' => [['id' => 10, 'pid' => 1, 'title' => 'Kept', 'tmid' => 'tmKEEP', 'desc' => '', 'who' => 'EMP-001', 'due' => '2026-12-10', 'pri' => 'Low', 'st' => 'todo', 'doneOn' => '', 'subs' => []]],
+        ]);
+        $this->putJson('/pm/api/plan-manager', ['revision' => 1, 'doc' => $doc])->assertOk();
+
+        $sync = \Mockery::mock(TaskmanduSync::class);
+        $sync->shouldReceive('deletePushedTask')->once()->with('tmGONE', 'aaaaaaaaaaaaaaaaaaaaaaaa');
+        $sync->shouldReceive('deletePushedTask')->once()->with('tmMISSING', null)->andThrow(new \RuntimeException('Taskmandu failed (404)'));
+        $sync->shouldReceive('run')->once();
+        $this->app->instance(TaskmanduSync::class, $sync);
+
+        $res = $this->postJson('/pm/api/plan-manager/delete-tasks', ['items' => [
+            ['tmid' => 'tmGONE', 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa'],
+            ['tmid' => 'tmKEEP', 'project_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa'],
+            ['tmid' => 'tmMISSING', 'project_id' => null],
+        ]])->assertOk();
+        $by = collect($res->json('results'))->keyBy('tmid');
+        $this->assertTrue($by['tmGONE']['ok']);
+        $this->assertFalse($by['tmKEEP']['ok']);
+        $this->assertTrue($by['tmMISSING']['ok']);
+    }
+
     public function test_send_creates_a_missing_project_in_taskmandu_then_sends_its_tasks(): void
     {
         $doc = $this->doc([

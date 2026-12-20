@@ -63,6 +63,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::get('plan-manager/external', [PmPlanManagerController::class, 'external'])->name('plan-manager.external');
     Route::put('plan-manager', [PmPlanManagerController::class, 'save'])->name('plan-manager.save');
     Route::post('plan-manager/send', [PmPlanManagerController::class, 'send'])->name('plan-manager.send');
+    Route::post('plan-manager/delete-tasks', [PmPlanManagerController::class, 'deleteTasks'])->name('plan-manager.delete-tasks');
     // Legacy assignment-release API; keep for compatibility, not for new Plan Manager workflows.
     Route::middleware(DeprecateLegacyWeeklyPlans::class)->group(function () {
         Route::get('weekly-plans', [PmWeeklyPlanController::class, 'index'])->name('weekly-plans.index');

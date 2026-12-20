@@ -6,6 +6,7 @@ import type { Project as TaskmanduProject } from '../../../types/pm';
 import type { TeamCal } from '../../../lib/pmPlan';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'conflict';
+export type SyncState = 'idle' | 'pending' | 'syncing' | 'synced' | 'error';
 export type SendResult = { task_id: number; ok: boolean; error: string | null; action?: string | null; status?: string | null };
 
 function errorText(e: any, fallback: string): string {
@@ -70,6 +71,14 @@ export function usePlanManager() {
     return run.then(() => (dirty.current && !['conflict', 'error'].includes(stateRef.current) ? flush() : undefined));
   }, []);
   const stateRef = useRef<SaveState>('saved');
+  // Edits and deletes of tasks already in Taskmandu, queued while a week is approved and pushed ~5 s after the last change.
+  const editQueue = useRef<Set<number>>(new Set());
+  const deleteQueue = useRef<Map<string, { tmid: string; project_id: string | null }>>(new Map());
+  const syncTimer = useRef<number>();
+  const syncing = useRef(false);
+  const syncNowRef = useRef<() => Promise<void>>(async () => {});
+  const [sync, setSync] = useState<SyncState>('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
   stateRef.current = save;
   /** Taskmandu wins: pull its title, description, due date, priority, owner and subtasks into linked tasks. */
   useEffect(() => {
@@ -106,6 +115,11 @@ export function usePlanManager() {
         if (oldTask) projectIds.add(oldTask.pid);
         if (newTask) projectIds.add(newTask.pid);
         const from = taskSnapshot(oldTask), to = taskSnapshot(newTask);
+        if (from !== to && newTask?.tmid && !['cancelled', 'archived'].includes(newTask.st ?? 'todo')) editQueue.current.add(taskId);
+        if (oldTask?.tmid && !newTask) {
+          deleteQueue.current.set(String(oldTask.tmid), { tmid: String(oldTask.tmid), project_id: before.projects.find((x) => x.id === oldTask.pid)?.taskmandu_project_id ?? null });
+          editQueue.current.delete(taskId);
+        }
         if (from !== to) {
           plan.changes ??= [];
           plan.changes.push({ id: next.nid++, at: stamp, task_id: taskId, field: 'task_details', from, to, reason: 'Task details changed while this weekly plan was approved' });
@@ -122,6 +136,10 @@ export function usePlanManager() {
     });
     docRef.current = next; dirty.current = true; setDoc(next); setSave('saving');
     window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { void flush(); }, 700);
+    if (editQueue.current.size || deleteQueue.current.size) {
+      setSync('pending');
+      window.clearTimeout(syncTimer.current); syncTimer.current = window.setTimeout(() => { void syncNowRef.current(); }, 5000);
+    }
   }, [flush]);
 
   useEffect(() => {
@@ -151,9 +169,39 @@ export function usePlanManager() {
     return results;
   }, [flush]);
 
+  /** Push queued edits and deletes of approved-week tasks to Taskmandu. Failures stay queued and are retried by the next change or the Retry button. */
+  const syncNow = useCallback(async () => {
+    window.clearTimeout(syncTimer.current);
+    if (syncing.current) { syncTimer.current = window.setTimeout(() => { void syncNowRef.current(); }, 2000); return; }
+    if (!editQueue.current.size && !deleteQueue.current.size) return;
+    syncing.current = true; setSync('syncing'); setSyncError(null);
+    const problems: string[] = [];
+    try {
+      await flush();
+      if (['conflict', 'error'].includes(stateRef.current)) throw new Error('Fix the save problem first.');
+      if (deleteQueue.current.size) {
+        const items = [...deleteQueue.current.values()];
+        const { data } = await pmApi.deletePlanManagerTasks(items);
+        data.results.forEach((r) => { if (r.ok) deleteQueue.current.delete(r.tmid); else problems.push(r.error ?? 'Could not delete a task in Taskmandu.'); });
+        revision.current = data.revision; setLive(data.live ?? {}); setMatches(data.matches ?? {});
+      }
+      const ids = [...editQueue.current].filter((id) => docRef.current?.tasks.some((t) => t.id === id && t.tmid));
+      editQueue.current.clear();
+      if (ids.length) {
+        const results = await send(ids, true);
+        results.forEach((r) => { if (!r.ok) { editQueue.current.add(r.task_id); problems.push(r.error ?? 'Could not update a task in Taskmandu.'); } });
+      }
+    } catch (e: any) {
+      problems.push(errorText(e, e?.message ?? 'Could not sync with Taskmandu.'));
+    } finally { syncing.current = false; }
+    if (problems.length) { setSync('error'); setSyncError(problems[0]); } else if (editQueue.current.size || deleteQueue.current.size) { setSync('pending'); } else { setSync('synced'); }
+  }, [flush, send]);
+  syncNowRef.current = syncNow;
+  useEffect(() => () => window.clearTimeout(syncTimer.current), []);
+
   const people = useMemo(() => mergePeople(doc?.staff ?? [], employees), [doc?.staff, employees]);
   const ctx: Ctx | null = useMemo(() => (doc ? { doc, people, live, matches, ext, today: today(), cal } : null), [doc, people, live, matches, ext, cal]);
 
-  return { ctx, update, send, reload: load, loading, loadError, save, saveError, loadedAt, employees, projects, retry: flush };
+  return { ctx, update, send, reload: load, loading, loadError, save, saveError, loadedAt, employees, projects, retry: flush, sync, syncError, syncNow };
 }
 export type PlanApi = ReturnType<typeof usePlanManager>;
