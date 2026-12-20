@@ -210,6 +210,19 @@ export const weekEnd = (start: string) => shiftDay(start, 5);
 export const localToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; };
 /** Start of the first week that begins after the given date (a Sunday). */
 export const nextWeekStartAfter = (s: string) => shiftDay(weekStart(s), 7);
+/**
+ * Start of the week a "New week" should create: the week right after the latest plan, so no week is ever skipped,
+ * and never in the past. On Saturday the coming Sunday is the next week (weekStart already points there). With no
+ * plans yet it is the next week, except on Saturday, when it is the week starting tomorrow.
+ */
+export const nextOpenWeekStart = (plans: { start: string }[], today = localToday()): string => {
+  const latest = plans.reduce<string>((m, p) => (p.start > m ? p.start : m), '');
+  const floor = latest || dow(today) === 6 ? weekStart(today) : nextWeekStartAfter(today);
+  const after = latest ? nextWeekStartAfter(latest) : floor;
+  let start = after > floor ? after : floor;
+  while (plans.some((p) => p.start === start)) start = shiftDay(start, 7);
+  return start;
+};
 
 /** Archive finished work that no open week holds any more: Completed in Taskmandu (QA review not pending), linked, and part of a week that was closed. Returns true when anything changed. */
 export function archiveFinished(doc: Doc, live: Record<string, Live>): boolean {

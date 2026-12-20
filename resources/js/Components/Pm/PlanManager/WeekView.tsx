@@ -52,7 +52,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     api.update((d) => { for (const x of d.plans) { if (odd.some((o) => o.id === x.id)) { x.start = weekStart(x.start); x.end = weekEnd(x.start); } } });
   }, [doc.plans]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const newWeek = () => { const w = nextWeek(); const last = plans[plans.length - 1]; const after = last ? nextWeekStartAfter(last.start) : w.start; const start = after > w.start ? after : w.start; const nid = doc.nid;
+  const newWeek = () => { const start = nextWeek(plans).start; const nid = doc.nid;
     api.update((d) => { d.plans.push({ id: d.nid++, name: 'New week', start, end: weekEnd(start), notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'week', id: nid }); };
   if (!current) return <Card><p className="text-sm text-slate-600">No weeks yet. A week is where you pick projects and tasks and see whether the team can carry them.</p><button type="button" className={`${btnPrimary} mt-3`} onClick={newWeek}>+ Create the first week</button></Card>;
 

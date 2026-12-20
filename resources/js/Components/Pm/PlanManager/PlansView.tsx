@@ -5,13 +5,13 @@ import TaskEditor, { AddTask, useSend } from './TaskEditor';
 import { useMemo, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { fetchCapacity, useCapacity } from '../../../lib/pmCapacity';
-import { calcPlan, localToday, nextWeekStartAfter, weekEnd, dn, hours, hr, isDone, leaveIn, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
+import { calcPlan, localToday, nextOpenWeekStart, nextWeekStartAfter, weekEnd, dn, hours, hr, isDone, leaveIn, money, planHours, shown, stage, STAGES, state, track, type Plan } from '../../../lib/pmPlan';
 import { Bar, Card, ConfirmButton, H2, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
 
 const STATUS: Record<Plan['status'], [string, string]> = { draft: ['Draft', 'bg-slate-100 text-slate-700'], approved: ['Approved', 'bg-indigo-50 text-indigo-700'], closed: ['Closed', 'bg-slate-100 text-slate-500'] };
 export const Status = ({ p }: { p: Plan }) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS[p.status][1]}`}>{STATUS[p.status][0]}</span>;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-export function nextWeek(): { start: string; end: string } { const start = nextWeekStartAfter(localToday()); return { start, end: weekEnd(start) }; }
+export function nextWeek(plans: { start: string }[] = []): { start: string; end: string } { const start = nextOpenWeekStart(plans); return { start, end: weekEnd(start) }; }
 
 
 type Row = { selected: boolean; remaining: string; allocation: string };
@@ -76,7 +76,7 @@ export function PlansView({ api, ctx, go }: Props) {
   const close = (p: Plan, carry: CarryItem[], dues: Record<number, string>) => { const ids = closePlan(api, ctx, p, carry, dues); setClosing(null); if (ids.length) void send(ids, true); };
   return <div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">All weeks</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
-      <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(doc.plans); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
     {msg && <Warn tone="i">{msg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
     {closedCount > 0 && <button type="button" className="text-xs font-medium text-indigo-700 underline" onClick={() => setShowClosed(!showClosed)}>{showClosed ? 'Hide' : 'Show'} {closedCount} closed week{closedCount === 1 ? '' : 's'}</button>}
