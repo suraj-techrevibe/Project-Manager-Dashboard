@@ -1,4 +1,4 @@
-import { approvePlan, carryPeriod, carryTarget, closePlan, editPlan, reopenPlan, restoredDueIds, type CarryItem } from './planOps';
+import { approvePlan, carryPeriod, carryTarget, closePlan, deletePlan, untouchedTasks, editPlan, reopenPlan, restoredDueIds, type CarryItem } from './planOps';
 import { scheduleCarryDueDates } from '../../../lib/carryDueDates';
 import ImportExisting from './ImportExisting';
 import TaskEditor, { AddTask, useSend } from './TaskEditor';
@@ -90,7 +90,8 @@ export function PlansView({ api, ctx, go }: Props) {
           {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
           {p.status === 'closed' && p.closeUndo && <ConfirmButton label="Reopen week" onConfirm={() => { const ids = restoredDueIds(ctx, p); setErr(`Approved: ${reopenPlan(api, ctx, p)}`); if (ids.length) void send(ids, true); }} />}
           <button type="button" className={btnPrimary} onClick={() => go({ v: 'edit', id: p.id })}>{p.status === 'closed' ? 'View' : '+ Add / edit tasks'}</button>
-          <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { d.plans = d.plans.filter((x) => x.id !== p.id); })} /></div></div></Card>; })}
+          {untouchedTasks(ctx.doc, p).length > 0 && <ConfirmButton label={`Delete week + ${untouchedTasks(ctx.doc, p).length} tasks`} sure={`Sure? Deletes ${untouchedTasks(ctx.doc, p).length} untouched tasks too`} onConfirm={() => deletePlan(api, p, true)} />}
+          <ConfirmButton label={untouchedTasks(ctx.doc, p).length > 0 ? 'Delete week only' : 'Delete'} onConfirm={() => deletePlan(api, p, false)} /></div></div></Card>; })}
     {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items, dues) => close(closing, items, dues)} />}
     {!doc.plans.length && <Card><p className="text-sm text-slate-500">No plans yet.</p></Card>}
   </div>;

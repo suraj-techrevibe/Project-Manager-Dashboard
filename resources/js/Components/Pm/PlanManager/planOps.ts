@@ -1,5 +1,5 @@
 import { fetchCapacity } from '../../../lib/pmCapacity';
-import { hours, hr, planHours, state, track, type Ctx, type Plan, type Task } from '../../../lib/pmPlan';
+import { hours, hr, planHours, state, track, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
 import type { PlanApi } from './usePlanManager';
 
 /** Approve a plan: checks the tasks are complete, warns (never blocks) on overload, then locks the baseline. */
@@ -12,6 +12,14 @@ export type CarryItem = { task_id: number; remaining_hours: number; allocated_ho
 
 /** Close a week: done tasks are archived, everything else in `carry` moves to a next-week draft. Fully reversible with reopenPlan. */
 /** The week a close creates for the carried tasks: the day after `p` ends, for seven days. */
+/** Tasks that only ever belonged to this week and have no work behind them: not in Taskmandu, still to do, no hours logged, in no other week. */
+export const untouchedTasks = (doc: Doc, p: Plan): Task[] => doc.tasks.filter((t) => p.tids.includes(t.id) && !t.tmid && t.st === 'todo'
+  && !t.subs.some((s) => s.act !== '' && s.act != null) && !doc.plans.some((y) => y.id !== p.id && y.tids.includes(t.id)));
+/** Delete a week. With withTasks, the untouched tasks that were planned only in it are deleted too (everything else stays in its project as backlog). */
+export const deletePlan = (api: PlanApi, p: Plan, withTasks: boolean) => api.update((d) => {
+  if (withTasks) { const gone = new Set(untouchedTasks(d, p).map((t) => t.id)); d.tasks = d.tasks.filter((t) => !gone.has(t.id)); }
+  d.plans = d.plans.filter((x) => x.id !== p.id);
+});
 /** An open week that was already made for the days right after this one (planned early). Carried tasks go into it instead of a new draft. */
 export const carryTarget = (plans: Plan[], p: Plan): Plan | undefined => {
   const limit = new Date(`${p.end}T00:00:00Z`); limit.setUTCDate(limit.getUTCDate() + 8);
