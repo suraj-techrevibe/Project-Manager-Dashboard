@@ -16,7 +16,7 @@ const total = (r: Row) => r.subs.reduce((a, s) => a + num(s.hrs), 0);
 /** Week tab: paste a whole week in the same TASK format as the New task form (each task names its Project); every task arrives filled like that form. */
 export default function WeekPasteView({ api, ctx, go, plan }: Props & { plan: number }) {
   const { doc } = ctx; const p = doc.plans.find((x) => x.id === plan);
-  const [text, setText] = useState(''); const [copied, setCopied] = useState(false); const [label, setLabel] = useState<Label>(p.label ?? 'important'); const [error, setError] = useState('');
+  const [text, setText] = useState(''); const [copied, setCopied] = useState(false); const [label, setLabel] = useState<Label>(p?.label ?? 'important'); const [error, setError] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null); const [notes, setNotes] = useState<string[]>([]); const [names, setNames] = useState<Record<string, string>>({});
   const free = api.projects.filter((x) => !doc.projects.some((y) => y.taskmandu_project_id === x._id));
   if (!p || p.status === 'closed') return <Warn>This week is closed or no longer exists.</Warn>;
