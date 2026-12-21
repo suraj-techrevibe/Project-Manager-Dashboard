@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
-import { STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
+import { LABELS, STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Label, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
+import RebalancePanel from './RebalancePanel';
 import { PersonMoney, ProjectMoney } from './Money';
 import { weekMonth } from '../../../lib/pmMoney';
 import { newTask } from './actions';
@@ -11,7 +12,7 @@ import { closePlan } from './planOps';
 import { addExternal, linkExternal } from './extActions';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { FilterChips, useChipSelection } from './TaskFilters';
-import { Card, HealthBar, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
+import { Card, HealthBar, LabelBadge, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
 export const ADHOC = 'Ad-hoc / random work';
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -26,7 +27,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     ?? plans.find((p) => p.status !== 'closed' && p.start >= ctx.today)
     ?? plans[plans.length - 1];
   const [err, setErr] = useState<string | null>(null); const [closing, setClosing] = useState<Plan | null>(null);
-  const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false);
+  const [open, setOpen] = useState<number | null>(null); const [pull, setPull] = useState(false); const [room, setRoom] = useState(false); const [roomMsg, setRoomMsg] = useState<string | null>(null);
   // Nothing selected = every task is shown and every chip is light. Selecting chips filters down to them (bright).
   const { selected, toggle: toggleSel, reset: resetSel } = useChipSelection();
   const retSel = selected.includes('returned');
@@ -120,7 +121,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     return <div key={t.id} className="border-t border-slate-100 py-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
-        <StagePill ctx={ctx} t={t} />
+        <StagePill ctx={ctx} t={t} /><LabelBadge t={t} plan={p} />
         {showProject && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{doc.projects.find((x) => x.id === t.pid)?.name ?? 'Project'}</span>}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
@@ -242,12 +243,16 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     {matched.length > 0 && !locked && <Warn tone="i">{matched.length} task{matched.length === 1 ? ' in this week already exists' : 's in this week already exist'} in Taskmandu (same title). They are not counted as unsent and will never be created twice. <button type="button" className="ml-1 font-semibold underline" disabled={busy} onClick={() => void send(matched.map((t) => t.id), false)}>Link {matched.length === 1 ? 'it' : 'them'} now</button></Warn>}
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
+    {room && !locked && <RebalancePanel api={api} ctx={ctx} plan={p} onClose={() => setRoom(false)} setMsg={setRoomMsg} />}
+    {roomMsg && <Warn tone="i">{roomMsg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
     {warns.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2"><summary className="cursor-pointer text-sm font-semibold text-amber-900">{warns.length} warning{warns.length === 1 ? '' : 's'} for this week</summary><div className="mt-2 space-y-1.5">{warns.slice(0, 12).map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{warns.length > 12 && <p className={muted}>and {warns.length - 12} more in Week settings.</p>}</div></details>}
     <div>
       <div className="space-y-3">
         {<div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
+          <label className={`${muted} flex items-center gap-1`}>Week label<select aria-label="Week label" className={`${inputCls} !py-1`} value={p.label ?? ''} disabled={locked} onChange={(e) => { const v = (e.target.value || undefined) as Label | undefined; api.update((d) => { const x = d.plans.find((y) => y.id === p.id); if (!x) return; const old = x.label; x.label = v; d.tasks.forEach((t) => { if (x.tids.includes(t.id) && (!t.label || t.label === old)) t.label = v; }); }); }}><option value="">No label (Regular)</option>{LABELS.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select></label>
+          {!locked && <button type="button" className={btnSecondary} aria-expanded={room} onClick={() => setRoom(!room)} title="Keep every person within their weekly hours: Important first, started work stays, the rest moves to later weeks">Make room (40h)</button>}
           {!locked && <button type="button" className={btnSecondary} onClick={() => go({ v: 'weekpaste', plan: p.id })} title="Paste a whole weekly note: several projects with their tasks, added to this week">Paste weekly plan</button>}
           {!locked && <><button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
           <button type="button" className={btnSecondary} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>

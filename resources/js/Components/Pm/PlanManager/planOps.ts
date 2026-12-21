@@ -1,5 +1,7 @@
 import { fetchCapacity } from '../../../lib/pmCapacity';
 import { hours, hr, planHours, state, track, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
+import { labelOf } from '../../../lib/pmPlan';
+import type { RebalanceResult } from '../../../lib/rebalance';
 import type { PlanApi } from './usePlanManager';
 
 /** Approve a plan: checks the tasks are complete, warns (never blocks) on overload, then locks the baseline. */
@@ -84,4 +86,26 @@ export const reopenPlan = (api: PlanApi, ctx: Ctx, p: Plan): string => {
   });
   if (cp && merged) return `"${p.name}" is open again. The tasks it carried were taken back out of "${cp.name}".`;
   return cp && !removable ? `"${p.name}" is open again. The carry-over week "${cp.name}" was already approved, so it was kept. Remove it yourself if you do not want it.` : `"${p.name}" is open again.`;
+};
+
+/** Apply a rebalance preview: moves not-started tasks between weeks (creating draft weeks where the work spills past the last one), keeps each task's label, and gives moved tasks new due dates. */
+export const applyRebalance = (api: PlanApi, ctx: Ctx, r: RebalanceResult): number => {
+  if (!r.moves.length) return 0;
+  api.update((d) => {
+    const stamp = new Date().toISOString(); const byStart = new Map<string, number>();
+    r.newWeeks.forEach((w) => { const id = d.nid++; byStart.set(w.start, id); d.plans.push({ id, name: 'New week', start: w.start, end: w.end, notes: 'Made by Make room: work pushed out of earlier weeks.', tids: [], base: [], status: 'draft' }); });
+    const log = (plan: Plan, task_id: number, from: boolean, reason: string) => { if (plan.status !== 'approved') return; plan.changes ??= []; plan.changes.push({ id: d.nid++, at: stamp, task_id, field: 'included', from, to: !from, reason }); };
+    r.moves.forEach((m) => {
+      const src = d.plans.find((p) => p.id === m.from); const dst = d.plans.find((p) => p.id === (m.to ?? byStart.get(m.toStart)));
+      const task = d.tasks.find((t) => t.id === m.task_id);
+      if (!src || !dst || !task || src.id === dst.id) return;
+      task.label = labelOf(task, src);
+      src.tids = src.tids.filter((id) => id !== m.task_id); if (src.allocations) delete src.allocations[String(m.task_id)];
+      if (!dst.tids.includes(m.task_id)) dst.tids.push(m.task_id);
+      dst.allocations = { ...(dst.allocations ?? {}), [String(m.task_id)]: m.hours };
+      log(src, m.task_id, true, 'Moved to a later week to make room for Important work'); log(dst, m.task_id, false, `Moved here from ${src.name} to keep the weekly hours`);
+      const due = r.dues[m.task_id]; if (due && due.newDue !== task.due) { task.due = due.newDue; task.carry_due = due.newDue; }
+    });
+  });
+  return r.moves.length;
 };

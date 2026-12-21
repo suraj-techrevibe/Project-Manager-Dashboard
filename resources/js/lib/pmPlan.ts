@@ -10,12 +10,21 @@ export const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 export type TaskState = 'todo' | 'progress' | 'done' | 'cancelled' | 'archived';
 export type Shown = 'backlog' | 'planned' | TaskState;
 
+/** Important: boss-directed work. Regular: filler assigned only when nothing important needs the hours. Stays in the PM; nothing is sent to Taskmandu. */
+export type Label = 'important' | 'regular';
+export const LABELS: { key: Label; name: string; cls: string }[] = [
+  { key: 'important', name: 'Important', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200' },
+  { key: 'regular', name: 'Regular', cls: 'bg-slate-100 text-slate-700 ring-1 ring-slate-200' },
+];
+export const labelOf = (t: { label?: Label }, p?: { label?: Label }): Label => t.label ?? p?.label ?? 'regular';
+
 export type Sub = { id: number; phase: string; title: string; hrs: number; act: number | '' };
 export type Task = {
   id: number; pid: number; title: string; desc: string; who: string; due: string; pri: string; st: TaskState; doneOn: string;
   subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null; tm_seen?: string;
   /** Due date given by Close week. Kept against the Taskmandu pull until Taskmandu has the same date. */
   carry_due?: string;
+  label?: Label;
 };
 export type Project = {
   id: number; taskmandu_project_id: string | null; name: string; to: string; sum: string; terms: string; kind?: 'internal' | 'client'; client_name?: string; estimate_hours?: number; monthly_budget?: number;
@@ -28,7 +37,7 @@ export type Summary = { c: number; d: number; ot: number; add: number; drop: num
 export type AllocationChange = { id: number; at: string; task_id: number; field: 'included' | 'hours' | 'actual' | 'overhead' | 'availability' | 'task_details' | 'project_details'; staff_id?: string; project_id?: number; from: number | boolean | string | null; to: number | boolean | string | null; reason: string };
 export type OperationalHours = { meetings: number; qa: number; coordination: number; other: number };
 export type CarryoverRecord = { task_id: number; source_plan_id: number; remaining_hours: number; allocated_hours: number; source_actual_hours: number | null; review?: boolean };
-export type Plan = { id: number; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; baseOverhead?: Record<string, OperationalHours>; actuals?: Record<string, number>; overhead?: Record<string, OperationalHours>; availabilityAdjustments?: Record<string, number>; baseAvailabilityAdjustments?: Record<string, number>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null; closeUndo?: { st: Record<string, Task['st']>; carryPlanId: number | null; merged?: number[]; mergedChanges?: number[]; due?: Record<string, string>; dueNew?: Record<string, string> } };
+export type Plan = { id: number; label?: Label; name: string; start: string; end: string; notes: string; status: PlanStatus; tids: number[]; base: number[]; allocations?: Record<string, number>; baseAllocations?: Record<string, number>; baseOverhead?: Record<string, OperationalHours>; actuals?: Record<string, number>; overhead?: Record<string, OperationalHours>; availabilityAdjustments?: Record<string, number>; baseAvailabilityAdjustments?: Record<string, number>; changes?: AllocationChange[]; carryovers?: CarryoverRecord[]; sum?: Summary | null; closeUndo?: { st: Record<string, Task['st']>; carryPlanId: number | null; merged?: number[]; mergedChanges?: number[]; due?: Record<string, string>; dueNew?: Record<string, string> } };
 export type ClientRequestStatus = 'unassessed' | 'estimating' | 'capacity_review' | 'proposed' | 'approved' | 'deferred' | 'declined';
 export type ClientRequest = { id: number; client_name: string; project_name: string; scope: string; deadline: string; urgency: 'low' | 'normal' | 'high' | 'urgent'; estimate_hours: number; status: ClientRequestStatus; notes: string; created_at: string; project_id?: number | null; plan_id?: number | null; weekly_allocations?: Record<string, number>; approved_at?: string | null };
 export type Doc = {

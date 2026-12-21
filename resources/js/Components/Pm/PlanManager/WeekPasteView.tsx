@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { WEEK_NOTE_TEMPLATE, parseTaskNote } from '../../../lib/parseTaskNote';
-import { PHASES, PRIORITIES, hr, num, sameName, type Doc, type Project, type Task } from '../../../lib/pmPlan';
+import { LABELS, PHASES, PRIORITIES, hr, num, sameName, type Doc, type Label, type Project, type Task } from '../../../lib/pmPlan';
 import { editPlan } from './planOps';
 import { noteSubs } from './TaskEditor';
 import { Card, Warn, inputCls, lbl, muted, type Props } from './shared';
@@ -16,7 +16,7 @@ const total = (r: Row) => r.subs.reduce((a, s) => a + num(s.hrs), 0);
 /** Week tab: paste a whole week in the same TASK format as the New task form (each task names its Project); every task arrives filled like that form. */
 export default function WeekPasteView({ api, ctx, go, plan }: Props & { plan: number }) {
   const { doc } = ctx; const p = doc.plans.find((x) => x.id === plan);
-  const [text, setText] = useState(''); const [copied, setCopied] = useState(false); const [error, setError] = useState('');
+  const [text, setText] = useState(''); const [copied, setCopied] = useState(false); const [label, setLabel] = useState<Label>(p.label ?? 'important'); const [error, setError] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null); const [notes, setNotes] = useState<string[]>([]); const [names, setNames] = useState<Record<string, string>>({});
   const free = api.projects.filter((x) => !doc.projects.some((y) => y.taskmandu_project_id === x._id));
   if (!p || p.status === 'closed') return <Warn>This week is closed or no longer exists.</Warn>;
@@ -59,7 +59,7 @@ export default function WeekPasteView({ api, ctx, go, plan }: Props & { plan: nu
           pid = have?.id ?? made.get(name.toLowerCase());
           if (pid === undefined) { pid = d.nid++; made.set(name.toLowerCase(), pid); d.projects.push({ id: pid, taskmandu_project_id: tm?._id ?? null, name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' } as Project); }
         }
-        const t: Task = { id: d.nid++, pid, title: r.title.trim(), desc: r.desc, who: r.who, due: r.due, pri: r.pri, st: 'todo', doneOn: '', subs: r.subs.map((s) => ({ id: d.nid++, phase: s.phase, title: s.title, hrs: num(s.hrs), act: '' as const })) };
+        const t: Task = { label, id: d.nid++, pid, title: r.title.trim(), desc: r.desc, who: r.who, due: r.due, pri: r.pri, st: 'todo', doneOn: '', subs: r.subs.map((s) => ({ id: d.nid++, phase: s.phase, title: s.title, hrs: num(s.hrs), act: '' as const })) };
         d.tasks.push(t); const h = t.subs.reduce((a, s) => a + num(s.hrs), 0);
         if (isDraft) { plan_.tids.push(t.id); plan_.allocations ??= {}; plan_.allocations[String(t.id)] = h; } else late.push({ id: t.id, h });
       });
@@ -106,6 +106,6 @@ export default function WeekPasteView({ api, ctx, go, plan }: Props & { plan: nu
       </div>; })}</div>
     </Card>)}
     {blocker && <Warn tone="w">{blocker}</Warn>}
-    <div className="flex justify-end gap-2">{back}<button type="button" className={btnPrimary} disabled={!!blocker} onClick={create}>Create {chosen.length} tasks in {p.name}</button></div>
+    <div className="flex flex-wrap items-center justify-end gap-2"><label className={`${muted} flex items-center gap-1`}>Label these tasks<select aria-label="Label for the pasted tasks" className={`${inputCls} !py-1`} value={label} onChange={(e) => setLabel(e.target.value as Label)}>{LABELS.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select></label>{back}<button type="button" className={btnPrimary} disabled={!!blocker} onClick={create}>Create {chosen.length} tasks in {p.name}</button></div>
   </div>;
 }
