@@ -63,7 +63,7 @@ class QaTaskmanduService
     public function addComment(PmQaTaskReview $review, ?string $subtaskId, string $text): void
     {
         $text = trim($text);
-        if ($text === '') {
+        if (trim(\App\Support\PmMedia::withoutImages($text)) === '' && \App\Support\PmMedia::in($text) === []) {
             throw ValidationException::withMessages(['text' => 'Write a comment first.']);
         }
         if (blank($review->project_id) && $subtaskId) {
@@ -72,7 +72,7 @@ class QaTaskmanduService
         $path = blank($review->project_id)
             ? '/tasks/'.$review->task_id.'/comments'
             : $this->base($review).($subtaskId ? '/subtasks/'.$subtaskId : '').'/comments';
-        $this->call(fn () => $this->client->post($path, ['text' => mb_substr($text, 0, 2000)]));
+        $this->call(fn () => $this->sendComment($path, $text));
     }
 
     public function renameTask(PmQaTaskReview $review, string $title): void
@@ -181,13 +181,61 @@ class QaTaskmanduService
         }
         $exists = collect($comments)->contains(fn (array $c) => $anyEarlierPass
             ? str_starts_with(strtolower(trim((string) $c['text'])), 'qa passed')
-            : trim((string) $c['text']) === trim($text));
+            : in_array(trim((string) $c['text']), $this->postedForms($text), true));
         if ($exists) {
             return false;
         }
-        $this->client->post($this->commentPath($review), ['text' => $text]);
+        $this->sendComment($this->commentPath($review), $text);
 
         return true;
+    }
+
+    /**
+     * Post a comment. Taskmandu comments are plain text, and a screenshot only previews when it is uploaded with
+     * the comment, so pasted Markdown images (![name](url)) are downloaded from our R2 bucket and sent as the
+     * comment's files; any other media link is left as a plain URL. If a screenshot cannot be fetched the
+     * comment is still posted, with its link as plain text.
+     */
+    private function sendComment(string $path, string $text): void
+    {
+        $files = $this->commentImageFiles($text);
+        $body = $files === [] ? \App\Support\PmMedia::plainUrls($text) : \App\Support\PmMedia::plainUrls(\App\Support\PmMedia::withoutImages($text));
+        $body = mb_substr($body !== '' ? $body : 'Screenshot attached.', 0, 2000);
+        if ($files === []) {
+            $this->client->post($path, ['text' => $body]);
+
+            return;
+        }
+        $this->client->postWithFiles($path, ['text' => $body], $files);
+    }
+
+    /**
+     * Up to 5 images from the text that sit in our own R2 bucket, downloaded (5 MB each, image types only).
+     * Returns [] if any of them cannot be fetched, so the caller falls back to plain links for all of them.
+     *
+     * @return list<array{name:string,contents:string}>
+     */
+    private function commentImageFiles(string $text): array
+    {
+        $base = rtrim((string) config('services.r2.public_url'), '/');
+        $images = array_values(array_filter(
+            \App\Support\PmMedia::in($text),
+            fn (array $a) => $base !== '' && str_starts_with($a['url'], $base.'/') && preg_match('/\.(png|jpe?g|gif|webp)(\?|$)/i', $a['url']) === 1,
+        ));
+        $files = [];
+        foreach (array_slice($images, 0, 5) as $img) {
+            try {
+                $res = \Illuminate\Support\Facades\Http::timeout(15)->get($img['url']);
+            } catch (\Throwable $e) {
+                return [];
+            }
+            if ($res->failed() || strlen($res->body()) > 5 * 1024 * 1024 || ! str_starts_with((string) $res->header('Content-Type'), 'image/')) {
+                return [];
+            }
+            $files[] = ['name' => basename(parse_url($img['url'], PHP_URL_PATH) ?: 'screenshot.png'), 'contents' => $res->body()];
+        }
+
+        return $files;
     }
 
     private function commentPath(PmQaTaskReview $review): string
@@ -322,7 +370,7 @@ class QaTaskmanduService
         try {
             // Sending verdicts again must not stack the same comment on the task.
             if (! $this->hasComment($review, $text)) {
-                $this->client->post($this->base($review).'/comments', ['text' => $text]);
+                $this->sendComment($this->base($review).'/comments', $text);
             }
         } catch (RuntimeException $e) {
             report($e);
@@ -341,7 +389,15 @@ class QaTaskmanduService
             return false;
         }
 
-        return collect($comments)->contains(fn (array $c) => $c['text'] === trim($text));
+        return collect($comments)->contains(fn (array $c) => in_array($c['text'], $this->postedForms($text), true));
+    }
+
+    /** The ways $text can end up in a Taskmandu comment (screenshots uploaded, or left as plain links). */
+    private function postedForms(string $text): array
+    {
+        $noImages = \App\Support\PmMedia::plainUrls(\App\Support\PmMedia::withoutImages($text));
+
+        return array_values(array_unique([trim($text), \App\Support\PmMedia::plainUrls($text), $noImages !== '' ? $noImages : 'Screenshot attached.']));
     }
 
     /**

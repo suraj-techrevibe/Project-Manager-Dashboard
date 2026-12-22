@@ -33,6 +33,12 @@ class PmMedia
     }
 
 
+    /** $text with the Markdown images taken out (they are sent as attachments instead). */
+    public static function withoutImages(?string $text): string
+    {
+        return trim((string) preg_replace(self::IMG, '', (string) $text));
+    }
+
     /**
      * Make pasted media readable in Taskmandu's plain-text description.
      * Taskmandu does not render Markdown, so leave the direct URL for a teammate to copy.

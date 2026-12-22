@@ -37,6 +37,39 @@ class TaskmanduClient
         return $this->request('post', $path, ['json' => $body]);
     }
 
+    /**
+     * POST as multipart: text fields plus image files in the "files" field, which is how Taskmandu's comment
+     * endpoints take screenshots (up to 5). Never auto-retried, like every POST.
+     *
+     * @param array<string,string> $fields
+     * @param list<array{name:string,contents:string}> $files
+     */
+    public function postWithFiles(string $path, array $fields, array $files): array
+    {
+        if (! $this->configured()) {
+            throw new RuntimeException('Taskmandu is not configured — set TASKMANDU_BASE_URL/EMAIL/PASSWORD in .env');
+        }
+        $attempt = function () use ($path, $fields, $files) {
+            $client = $this->client(retry: false);
+            foreach ($files as $f) {
+                $client = $client->attach('files', $f['contents'], $f['name']);
+            }
+
+            return $client->post($path, $fields);
+        };
+        $res = $attempt();
+        if ($res->status() === 401) {
+            $this->login(forceRefresh: true);
+            $res = $attempt();
+        }
+        if ($res->failed()) {
+            throw new RuntimeException("Taskmandu API error ({$res->status()}): ".$res->json('message', $res->body()));
+        }
+        $json = $res->json();
+
+        return is_array($json) ? $this->normaliseStatuses($json) : [];
+    }
+
     public function patch(string $path, array $body = []): array
     {
         return $this->request('patch', $path, ['json' => $body]);
