@@ -512,7 +512,8 @@ class QaCenterService
         $note = trim((string) $note);
         if ($stage === QaStage::PASSED) {
             $checks = $this->checkQuery($item, $kind)->get();
-            if ($checks->isEmpty()) {
+            // A Taskmandu task with no subtasks has nothing to tick; site checks and client reports still need one.
+            if ($checks->isEmpty() && $kind !== self::TASK) {
                 throw ValidationException::withMessages(['stage' => 'Add at least one check before passing.']);
             }
             if ($checks->contains(fn (PmQaCheck $c) => ! $c->is_done)) {

@@ -536,6 +536,26 @@ class QaTaskmanduService
         ];
     }
 
+    /** Image urls of a comment's attachments. Taskmandu serves its uploads from /uploads on its own host. */
+    private function commentImages(mixed $attachments): array
+    {
+        $p = parse_url((string) config('services.taskmandu.base_url'));
+        $origin = isset($p['scheme'], $p['host']) ? $p['scheme'].'://'.$p['host'].(isset($p['port']) ? ':'.$p['port'] : '') : '';
+
+        return collect(is_array($attachments) ? $attachments : [])
+            ->map(function ($a) use ($origin) {
+                $url = is_array($a) ? trim((string) ($a['url'] ?? '')) : '';
+                if ($url === '') {
+                    return null;
+                }
+                if (! preg_match('~^https?://~i', $url)) {
+                    $url = $origin.'/uploads/'.preg_replace('~^/?(uploads/)?~', '', $url);
+                }
+
+                return ['url' => $url, 'name' => (string) ($a['name'] ?? 'image')];
+            })->filter()->values()->all();
+    }
+
     private function shapeComments(array $comments): array
     {
         return collect($comments)->filter(fn ($c) => is_array($c))->map(fn ($c) => [
@@ -543,6 +563,7 @@ class QaTaskmanduService
             'text' => trim((string) ($c['text'] ?? $c['content'] ?? $c['message'] ?? '')),
             'author' => trim((string) ($c['authorName'] ?? $c['createdByName'] ?? $c['userName'] ?? '')) ?: null,
             'at' => $c['createdAt'] ?? $c['created_at'] ?? null,
+            'images' => $this->commentImages($c['attachments'] ?? []),
         ])->filter(fn ($c) => $c['text'] !== '')->values()->all();
     }
 

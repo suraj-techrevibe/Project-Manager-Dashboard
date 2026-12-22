@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PmQaTaskReview extends Model
 {
     /** Starting checklist for every Taskmandu task that enters QA. Edit freely per task in the QA Center. */
-    public const DEFAULT_CHECKS = ['Works as described in the task', 'Works on desktop', 'Works on mobile'];
 
     protected $guarded = [];
 
@@ -40,9 +39,7 @@ class PmQaTaskReview extends Model
         });
 
         static::created(function (self $review) {
-            foreach (self::DEFAULT_CHECKS as $i => $label) {
-                PmQaCheck::create(['item_type' => 'task', 'item_id' => $review->id, 'label' => $label, 'sort' => $i]);
-            }
+            // No standard checklist: the checklist is the task's own Taskmandu subtasks.
             // The task's Taskmandu subtasks are part of what QA has to verify.
             try {
                 app(\App\Services\Pm\QaCenterService::class)->importSubtasks($review);

@@ -4,8 +4,6 @@ import axios from 'axios';
 import { button, dateTime, errorMessage, heading, input, itemUrl, primary, stageClass, type Live, type Project, type QAItem, type Site, type Stage, type TComment } from './types';
 import { Combo, splitNames } from './Combo';
 
-const STANDARD_CHECKS = ['Works on desktop', 'Works on mobile'];
-
 const MOVES: Record<Stage, { to: Stage; label: string; tone: 'primary' | 'danger' | 'plain' }[]> = {
   Queue: [{ to: 'Testing', label: 'Start testing', tone: 'plain' }, { to: 'Failed', label: 'Fail and send back', tone: 'danger' }, { to: 'Passed', label: 'Pass', tone: 'primary' }],
   Testing: [{ to: 'Failed', label: 'Fail and send back', tone: 'danger' }, { to: 'Passed', label: 'Pass', tone: 'primary' }, { to: 'Queue', label: 'Back to queue', tone: 'plain' }],
@@ -66,7 +64,8 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     if (!text) return;
     if (await tmRun(() => axios.post(`${tm}/comments`, { text, subtask_id: subtaskId }), 'Could not post the comment.')) setDrafts(d => ({ ...d, [key]: '' }));
   };
-  const commentsFor = (c: { subtask_id?: string | null }): TComment[] => live?.subtasks.find(x => x.id === c.subtask_id)?.comments ?? [];
+  const liveFor = (c: { subtask_id?: string | null }) => live?.subtasks.find(x => x.id === c.subtask_id);
+  const commentsFor = (c: { subtask_id?: string | null }): TComment[] => liveFor(c)?.comments ?? [];
 
   async function run(fn: () => Promise<{ data: { item: QAItem } } | void>, fallback: string) {
     setBusy(true); setError('');
@@ -133,7 +132,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
 
   const thread = (comments: TComment[], key: string) => <div className="mb-1 space-y-1 rounded-lg bg-slate-50 p-2">
     {comments.length === 0 && <p className="text-xs text-slate-500">No comments yet.</p>}
-    {comments.map((c, i) => <p key={c.id || i} className="text-xs text-slate-700"><span className="font-medium">{c.author ?? 'Someone'}</span> <span className="text-slate-400">{c.at ? dateTime(c.at) : ''}</span><br/><span className="whitespace-pre-wrap break-words"><Linkify>{c.text}</Linkify></span></p>)}
+    {comments.map((c, i) => <p key={c.id || i} className="text-xs text-slate-700"><span className="font-medium">{c.author ?? 'Someone'}</span> <span className="text-slate-400">{c.at ? dateTime(c.at) : ''}</span><br/><span className="whitespace-pre-wrap break-words"><Linkify>{c.text}</Linkify></span>{(c.images ?? []).length > 0 && <span className="mt-1 flex flex-wrap gap-2">{(c.images ?? []).map((im, k) => <a key={k} href={im.url} target="_blank" rel="noreferrer"><img src={im.url} alt={im.name} loading="lazy" className="h-24 max-w-[10rem] rounded border border-slate-200 object-cover"/></a>)}</span>}</p>)}
     <div className="flex gap-2"><input className={input} placeholder="Add a comment (posts to Taskmandu)" value={drafts[key] ?? ''} onChange={e => setDrafts(d => ({ ...d, [key]: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') void addComment(key === 'task' ? null : key); }}/><button className={button} disabled={busy || !(drafts[key] ?? '').trim()} onClick={() => void addComment(key === 'task' ? null : key)}>Post</button></div>
   </div>;
 
@@ -183,24 +182,25 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     {item.stage === 'Failed' && item.fail_note && <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><div className="text-xs font-semibold uppercase tracking-wide">Failed</div><p className="mt-1 whitespace-pre-wrap break-words"><Linkify>{item.fail_note}</Linkify></p></div>}
 
     <div className="mt-4">
-      <div className="flex items-center justify-between"><h4 className={heading}>Checklist</h4><span className="flex items-center gap-2 text-xs text-slate-500">{done}/{item.checks.length} checked{item.stage !== 'Passed' && done < item.checks.length && <button type="button" className="rounded-md border border-slate-300 px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={busy} onClick={() => void checkAll()}>Check all</button>}</span></div>
-      <p className="text-xs text-slate-500">Ticking a check starts testing. Pass needs every check ticked{isTask ? ' and marks the task Completed in Taskmandu' : ''}.</p>
-      {item.checks.length === 0 && <div className="mt-2 rounded-lg border border-dashed p-3 text-sm text-slate-600">No checks yet. <button className="font-medium text-indigo-700 hover:underline" disabled={busy} onClick={() => void addChecks(STANDARD_CHECKS)}>Add standard checks</button></div>}
+      <div className="flex items-center justify-between"><h4 className={heading}>{mirrored ? 'Taskmandu subtasks' : 'Checklist'}</h4><span className="flex items-center gap-2 text-xs text-slate-500">{done}/{item.checks.length} checked{item.stage !== 'Passed' && done < item.checks.length && <button type="button" className="rounded-md border border-slate-300 px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={busy} onClick={() => void checkAll()}>Check all</button>}</span></div>
+      <p className="text-xs text-slate-500">Ticking a subtask starts testing. Pass needs every subtask ticked{isTask ? ' and marks the task Completed in Taskmandu' : ''}.</p>
+      {item.checks.length === 0 && <div className="mt-2 rounded-lg border border-dashed p-3 text-sm text-slate-600">{isTask ? 'This task has no subtasks in Taskmandu, so there is nothing to tick. Add one below to create it in Taskmandu.' : 'No checks yet. Add one below.'}</div>}
       <ul className="mt-2 space-y-1">
         {item.checks.map(c => <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg px-1 py-1 hover:bg-slate-50">
           {renaming === c.id
             ? <><input autoFocus className={input} value={renameText} onChange={e => setRenameText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void renameCheck(c.id); if (e.key === 'Escape') setRenaming(null); }}/><button className="text-xs font-medium text-indigo-700" onClick={() => void renameCheck(c.id)}>Save</button><button className="text-xs text-slate-500" onClick={() => setRenaming(null)}>Cancel</button></>
             : <>
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-slate-800"><input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={c.is_done} disabled={busy} onChange={e => void toggle(c.id, e.target.checked)}/><span className={`break-words ${c.is_done ? 'text-slate-500 line-through' : ''}`}>{c.label}</span></label>
-              {mirrored && c.subtask_id && <button className="px-1 text-xs text-slate-500 hover:text-indigo-700" onClick={() => setOpenThreads(o => ({ ...o, [c.subtask_id as string]: !o[c.subtask_id as string] }))}>{commentsFor(c).length} comment{commentsFor(c).length === 1 ? '' : 's'}</button>}
+              {mirrored && c.subtask_id && liveFor(c)?.status && <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600" title="Subtask status in Taskmandu">{liveFor(c)?.status}</span>}
+              {mirrored && c.subtask_id && <button className="px-1 text-xs text-slate-500 hover:text-indigo-700" onClick={() => setOpenThreads(o => ({ ...o, [c.subtask_id as string]: !(o[c.subtask_id as string] ?? true) }))}>{commentsFor(c).length} comment{commentsFor(c).length === 1 ? '' : 's'}</button>}
               <button className="px-1 text-xs text-slate-500 hover:text-indigo-700" aria-label={`Edit ${c.label}`} disabled={busy} onClick={() => { setRenaming(c.id); setRenameText(c.label); }}>Edit</button>
               <button className="px-1 text-xs text-slate-400 hover:text-rose-700" aria-label={`Remove ${c.label}`} disabled={busy} onClick={() => void removeCheck(c.id)}>✕</button>
             </>}
-          {mirrored && c.subtask_id && openThreads[c.subtask_id] && <div className="basis-full pl-6">{thread(commentsFor(c), c.subtask_id)}</div>}
+          {mirrored && c.subtask_id && (openThreads[c.subtask_id] ?? true) && <div className="basis-full pl-6">{thread(commentsFor(c), c.subtask_id)}</div>}
         </li>)}
       </ul>
-      {isTask && <div className="mt-2 text-xs text-slate-500">{mirrored ? 'Checks mirror the Taskmandu subtasks. Adding, renaming or deleting one here does the same in Taskmandu.' : 'This Taskmandu task is not in a project, so it has no subtasks. Its checks live only here.'} <button className="font-medium text-indigo-700 hover:underline" disabled={busy} onClick={() => void loadLive()}>Refresh from Taskmandu</button>{liveError && <span role="alert" className="ml-1 text-rose-700">{liveError}</span>}</div>}
-      <div className="mt-2 flex gap-2"><input className={input} placeholder="Add check" value={newCheck} onChange={e => setNewCheck(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void submitCheck(); }}/><button className={button} disabled={busy || !newCheck.trim()} onClick={() => void submitCheck()}>Add</button></div>
+      {isTask && <div className="mt-2 text-xs text-slate-500">{mirrored ? 'These are the Taskmandu subtasks. Ticking is QA\'s own check; adding, renaming or deleting one here does the same in Taskmandu.' : 'This Taskmandu task is not in a project, so it has no subtasks. Its checks live only here.'} <button className="font-medium text-indigo-700 hover:underline" disabled={busy} onClick={() => void loadLive()}>Refresh from Taskmandu</button>{liveError && <span role="alert" className="ml-1 text-rose-700">{liveError}</span>}</div>}
+      <div className="mt-2 flex gap-2"><input className={input} placeholder={mirrored ? "Add subtask (creates it in Taskmandu)" : "Add check"} value={newCheck} onChange={e => setNewCheck(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void submitCheck(); }}/><button className={button} disabled={busy || !newCheck.trim()} onClick={() => void submitCheck()}>Add</button></div>
     </div>
 
     {isTask && <div className="mt-4"><h4 className={heading}>Task comments{live ? ` (${live.task.comments.length})` : ''}</h4><div className="mt-1">{live ? thread(live.task.comments, 'task') : <p className="text-xs text-slate-500">{liveError ? 'Comments unavailable.' : 'Loading from Taskmandu…'}</p>}</div></div>}

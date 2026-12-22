@@ -2,7 +2,7 @@ export type Stage = 'Queue' | 'Testing' | 'Failed' | 'Passed';
 export type Source = 'Taskmandu' | 'Site check' | 'Client report';
 
 export type Check = { id: number; label: string; is_done: boolean; subtask_id?: string | null };
-export type TComment = { id: string; text: string; author: string | null; at: string | null };
+export type TComment = { id: string; text: string; author: string | null; at: string | null; images?: { url: string; name: string }[] };
 export type LiveSubtask = { id: string; title: string; status: string | null; comments: TComment[] };
 export type Live = { task: { title: string; description: string | null; status: string | null; comments: TComment[] }; subtasks: LiveSubtask[] };
 export type Shot = { id: string; name: string; url: string; created_at: string };
