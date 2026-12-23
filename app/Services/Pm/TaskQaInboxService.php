@@ -174,11 +174,15 @@ class TaskQaInboxService
         return null;
     }
 
-    /** Current Taskmandu review workflow: a submitted task is Completed + reviewStatus=PENDING. */
+    /**
+     * Taskmandu's reviewStatus=PENDING means a review is waiting, whatever the status says (it is usually
+     * Completed or Awaiting Review, but can be left at e.g. In Progress). The task form locks on PENDING
+     * alone, so all of these must reach the QA Center. Cancelled tasks never do.
+     */
     private function isTaskmanduPendingReview(PmCard $card): bool
     {
-        return $this->normalise((string) $card->status) === 'completed'
-            && $this->normalise((string) $card->review_status) === 'pending';
+        return $this->normalise((string) $card->review_status) === 'pending'
+            && $this->normalise((string) $card->status) !== 'cancelled';
     }
 
     /** A current pending review or the legacy direct In Review status counts as a status trigger. */

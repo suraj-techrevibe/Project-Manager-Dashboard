@@ -50,4 +50,26 @@ class TaskQaInboxServiceTest extends TestCase
 
         self::assertSame('In Review', app(TaskQaInboxService::class)->triggerLabel($card));
     }
+
+    public function test_in_progress_task_with_pending_review_goes_to_qa(): void
+    {
+        $card = new PmCard([
+            'status' => 'In Progress',
+            'review_status' => 'PENDING',
+            'tags' => [],
+        ]);
+
+        self::assertSame('In Review', app(TaskQaInboxService::class)->triggerLabel($card));
+    }
+
+    public function test_cancelled_task_with_pending_review_does_not_go_to_qa(): void
+    {
+        $card = new PmCard([
+            'status' => 'Cancelled',
+            'review_status' => 'PENDING',
+            'tags' => [],
+        ]);
+
+        self::assertNull(app(TaskQaInboxService::class)->triggerLabel($card));
+    }
 }

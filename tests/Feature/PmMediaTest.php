@@ -135,7 +135,7 @@ class PmMediaTest extends TestCase
     public function test_pasted_image_links_in_project_task_updates_are_sent_as_attachments(): void
     {
         config(['services.taskmandu.base_url' => 'https://tm.test/api/v1', 'services.taskmandu.email' => 'a', 'services.taskmandu.password' => 'b']);
-        \\Illuminate\\Support\\Facades\\Cache::put('taskmandu:access_token', 't', 600);
+        \Illuminate\Support\Facades\Cache::put('taskmandu:access_token', 't', 600);
         Http::fake(['*' => Http::response(['data' => ['_id' => 'task-1']], 200)]);
 
         $project = str_repeat('a', 24);
