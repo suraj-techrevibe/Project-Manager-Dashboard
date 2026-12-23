@@ -3,7 +3,7 @@ import AgendaBox from './AgendaBox';
 import Changes, { Trend, allItems, diffCard } from './Changes';
 import RiskList from './RiskList';
 import { TeamSnapshot, TILE_LABEL, TileBar, itemsForTile, type TileKey } from './Snapshot';
-import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { JumpChip, LevelBadge, SummaryLine, workingOn, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinPerson, CheckinSeen } from '@/types/pmCheckin';
 
 export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, seen, onSeen, onReset }: { person: CheckinPerson; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; hideReview: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
@@ -37,8 +37,8 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
       <Changes view="team" card={person} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${person.name}`} items={person.risky} ticks={ticks} who="person" all={allItems(person)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={person.risky} />
+      <RiskList {...common} title="Working on" hint="Status In Progress." items={workingOn(person)} />
       <RiskList {...common} title="In review / QA" hint="Waiting for review. Also in the QA Center; kept out of the risky list." items={person.qa} collapsed />
-      <RiskList {...common} title="Working on now" items={person.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={person.waiting} />
       <RiskList {...common} title="Other open items" items={person.other} total={person.other_count} collapsed />
       </>}

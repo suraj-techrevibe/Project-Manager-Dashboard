@@ -110,3 +110,7 @@ export function sortItems(items: CheckinItem[], sort: SortKey): CheckinItem[] {
   const last = (i: CheckinItem) => i.nudged_at ?? i.followed_up_at ?? '';
   return [...items].sort((a, b) => sort === 'due' ? (a.due ?? '9999').localeCompare(b.due ?? '9999') : last(a).localeCompare(last(b)));
 }
+
+/** "Working on": everything in progress, including items that are also listed under "Riskiest first". */
+export const workingOn = (card: { risky: CheckinItem[]; in_progress: CheckinItem[] }): CheckinItem[] =>
+  [...card.risky.filter((i) => i.detail?.toLowerCase() === 'in progress'), ...card.in_progress];

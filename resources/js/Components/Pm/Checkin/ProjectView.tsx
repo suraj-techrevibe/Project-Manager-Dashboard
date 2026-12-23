@@ -3,7 +3,7 @@ import AgendaBox from './AgendaBox';
 import Changes, { Trend, allItems, diffCard } from './Changes';
 import RiskList from './RiskList';
 import { ProjectSnapshot, TILE_LABEL, TileBar, itemsForTile, type TileKey } from './Snapshot';
-import { JumpChip, LevelBadge, SummaryLine, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
+import { JumpChip, LevelBadge, SummaryLine, workingOn, type JumpFn, type OpenFn, type TickFn, type TickMap } from './shared';
 import type { CheckinProject, CheckinSeen } from '@/types/pmCheckin';
 
 export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, seen, onSeen, onReset }: { project: CheckinProject; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen: OpenFn; hideDiscussed: boolean; hideCompleted: boolean; hideReview: boolean; seen?: CheckinSeen; onSeen: (view: 'team' | 'project', name: string, s: CheckinSeen) => void; onReset: (keys: string[]) => void }) {
@@ -36,8 +36,8 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
       <Changes view="project" card={project} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" all={allItems(project)} />
       <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
+      <RiskList {...common} title="Working on" hint="Status In Progress." items={workingOn(project)} />
       <RiskList {...common} title="In review / QA" hint="Waiting for review. Also in the QA Center; kept out of the risky list." items={project.qa} collapsed />
-      <RiskList {...common} title="Working on now" items={project.in_progress} />
       <RiskList {...common} title="Waiting on them (not late yet)" items={project.waiting} />
       <RiskList {...common} title="Other open items" items={project.other} total={project.other_count} collapsed />
       </>}

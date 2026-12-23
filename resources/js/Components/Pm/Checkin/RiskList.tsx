@@ -67,14 +67,12 @@ export default function RiskList({ title, hint, items, ticks, onTick, onJump, on
     </ul>
   );
 
-  if (collapsed) {
-    return <details className="rounded-xl border border-slate-200 bg-slate-50/50 p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-700">{title} ({count})</summary>{list}</details>;
-  }
+  // Every section folds. `collapsed` only sets how it starts.
   return (
-    <section>
-      <h3 className="text-sm font-semibold text-slate-900">{title} <span className="font-normal text-slate-500">({count})</span></h3>
-      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+    <details open={!collapsed} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+      <summary className="cursor-pointer text-sm font-semibold text-slate-900">{title} <span className="font-normal text-slate-500">({count})</span></summary>
+      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       {list}
-    </section>
+    </details>
   );
 }
