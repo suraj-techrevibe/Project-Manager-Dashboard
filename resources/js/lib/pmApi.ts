@@ -114,6 +114,9 @@ export const pmApi = {
   /** Pull from Taskmandu now (can take a while), then return fresh Today data. */
   sync: () => api.post<TodayData & { synced: number }>('/sync', undefined, { timeout: 180_000 }),
 
+  /** When Taskmandu data was last pulled (by anyone, including the background sync). */
+  syncStatus: () => api.get<{ last_synced_at: string | null }>('/sync-status', { timeout: 10_000 }),
+
   /** The morning digest as text, plus which delivery channels are configured. */
   digest: () => api.get<DigestPreview>('/digest'),
 

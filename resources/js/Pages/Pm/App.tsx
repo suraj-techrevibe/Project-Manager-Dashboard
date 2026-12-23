@@ -27,6 +27,7 @@ import DictionaryPanel from '@/Components/Pm/DictionaryPanel';
 import QACenter from '@/Components/Pm/QACenter';
 import QAReportsPanel from '@/Components/Pm/QAReportsPanel';
 import { pmApi } from '@/lib/pmApi';
+import { awaitSync } from '@/lib/awaitSync';
 import { scopeProjects, scopeToday, useBusinessScope } from '@/lib/businessScope';
 import { PM_PAGES, usePmPage, visitPm, type PmPage } from '@/lib/pmNav';
 import type { PmFlag, TaskFocus, TodayData, Project } from '@/types/pm';
@@ -143,9 +144,10 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
     setSyncError(null);
     const noticeTimer = window.setTimeout(() => setSyncNotice(true), 10_000);
     try {
-      await pmApi.sync();
-      await loadToday();
-      await loadProjects();
+      await awaitSync(pmApi.sync, async () => (await pmApi.syncStatus()).data.last_synced_at);
+      // Refresh in the background: the button must not stay on "Syncing…" while these load.
+      void loadToday();
+      void loadProjects();
     } catch (e) {
       const message = (e as { response?: { data?: { error?: string; message?: string } } })?.response?.data?.error
         ?? (e as { response?: { data?: { message?: string } } })?.response?.data?.message
