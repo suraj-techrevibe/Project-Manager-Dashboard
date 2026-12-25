@@ -68,8 +68,8 @@ export const PAGE_GUIDES: Partial<Record<PmPage, PageGuideContent>> = {
     when: 'When the boss gives direction, a client asks for something, or you need to track a goal.',
     steps: [
       'Overview: check awaiting-approval, changes requested and urgent tiles.',
-      'Goals & Dates: record goals with an owner, priority and deadline.',
-      'Plans: draft a plan, submit it for approval, then act on the decision.',
+      'Goals & Plans: under each business, record goals with a priority and deadline.',
+      'Open a goal to add a plan, submit it for approval, then act on the decision.',
       'Records: look up past decisions and outcomes.',
     ],
     lookFor: ['Plans awaiting approval', 'Goals with no date', 'Requests past their due date'],

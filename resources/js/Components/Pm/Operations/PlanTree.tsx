@@ -22,8 +22,10 @@ type BusinessNode = { key: string; id: number | null; name: string; business: Pm
 export type PlanTreeProps = {
   businesses: PmBusiness[];
   goals: PmOperationGoal[];
-  /** Plans after the filters above the tree. */
+  /** Goals and plans after the filters above the tree. */
   plans: PmOperationPlan[];
+  /** Every plan, so a filter cannot hide that a goal still has some. */
+  allPlans: PmOperationPlan[];
   filtering: boolean;
   businessFilter: string;
   /** A plan to open and scroll to, e.g. picked on the Overview tab or just saved. */
@@ -58,6 +60,8 @@ export default function PlanTree(props: PlanTreeProps) {
   const [form, setForm] = useState<{ id: number | null; name: string; description: string; status: 'active' | 'paused' } | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  // Businesses with nothing in them stay out of the list unless asked for.
+  const [showEmpty, setShowEmpty] = useState(false);
 
   useEffect(() => {
     try { window.localStorage.setItem(STORE, JSON.stringify(open)); } catch { /* private window: folding still works */ }
@@ -90,10 +94,9 @@ export default function PlanTree(props: PlanTreeProps) {
     });
     const size = (n: BusinessNode) => n.goals.length + n.loose.length;
     return Array.from(nodes.values())
-      .map((n) => filtering ? { ...n, goals: n.goals.filter((g) => g.plans.length > 0) } : n)
-      .filter((n) => (businessFilter === 'all' || n.key === businessFilter) && (!filtering || size(n) > 0))
+      .filter((n) => (businessFilter === 'all' || n.key === businessFilter) && (size(n) > 0 || (showEmpty && !filtering)))
       .sort((a, b) => Number(a.id === null) - Number(b.id === null) || Number(size(b) > 0) - Number(size(a) > 0) || a.name.localeCompare(b.name));
-  }, [businesses, goals, plans, filtering, businessFilter]);
+  }, [businesses, goals, plans, filtering, businessFilter, showEmpty]);
 
   // Businesses that hold something start open; goals and plans start closed.
   const isOpen = (key: string, fallback = false) => filtering && !key.startsWith('p') ? true : open[key] ?? fallback;
@@ -131,8 +134,9 @@ export default function PlanTree(props: PlanTreeProps) {
       const { data } = form.id ? await pmApi.updateBusiness(form.id, payload) : await pmApi.createBusiness(payload);
       const rest = businesses.filter((b) => b.id !== data.business.id);
       props.onBusinessesChanged([...rest, data.business].sort((a, b) => a.name.localeCompare(b.name)), 'Business saved.');
-      if (!form.id) setOpen((o) => ({ ...o, [`b${data.business.id}`]: true }));
       setForm(null);
+      // A new business has nothing in it, so go straight to its first goal.
+      if (!form.id) { setOpen((o) => ({ ...o, [`b${data.business.id}`]: true })); props.onNewGoal(data.business.id); }
     } catch (e) { setFormError((e as any)?.response?.data?.message || 'Could not save this business.'); }
     finally { setSaving(false); }
   }
@@ -146,7 +150,8 @@ export default function PlanTree(props: PlanTreeProps) {
 
   function removeGoal(node: GoalNode) {
     // The server refuses too; saying it here keeps the reason next to the button that was pressed.
-    if (node.plans.length) { window.alert(`“${node.goal.title}” has ${node.plans.length} plan(s). Delete those plans, or move them to another goal, first.`); return; }
+    const linked = props.allPlans.filter((p) => p.goal_id === node.goal.id).length;
+    if (linked) { window.alert(`“${node.goal.title}” has ${linked} plan(s). Delete those plans, or move them to another goal, first.`); return; }
     props.onDeleteGoal(node.goal);
   }
 
@@ -190,10 +195,10 @@ export default function PlanTree(props: PlanTreeProps) {
   return <div className="flex flex-col gap-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex gap-1.5"><button type="button" className={small} onClick={() => setAll(true)}>Expand all</button><button type="button" className={small} onClick={() => setAll(false)}>Collapse all</button></div>
-      <button type="button" className={small} onClick={() => editBusiness(null)}>+ New business</button>
+      <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={showEmpty} disabled={filtering} onChange={(e) => setShowEmpty(e.target.checked)}/> Show empty businesses</label><button type="button" className={small} onClick={() => editBusiness(null)}>+ New business</button></div>
     </div>
 
-    {tree.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{filtering ? 'No plans match these filters.' : 'No businesses yet. Add one to start.'}</p>}
+    {tree.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">{filtering || businessFilter !== 'all' ? 'No goals or plans match these filters.' : 'No goals yet. Press “+ New goal / date” and pick a business.'}</p>}
 
     {tree.map((b) => {
       const planCount = b.loose.length + b.goals.reduce((n, g) => n + g.plans.length, 0);
@@ -218,7 +223,7 @@ export default function PlanTree(props: PlanTreeProps) {
             const goalShown = isOpen(`g${g.id}`);
             return <div key={g.id} className="rounded-lg border border-indigo-100">
               <Row className="bg-indigo-50/40" open={goalShown} onToggle={() => toggle(`g${g.id}`)} title={g.title}
-                meta={<><Pill value={g.status}/><Pill value={g.effective_priority}/><span>{g.target_date || 'No target date'} · {node.plans.length} plan(s)</span></>}
+                meta={<><Pill value={g.status}/><Pill value={g.effective_priority}/><span>{statusLabel(g.goal_type)} · {g.target_date || 'No target date'} · {node.plans.length} plan(s)</span></>}
                 actions={<>
                   <button type="button" className={small} onClick={() => props.onNewPlan(g, g.business_id)}>+ Plan</button>
                   <button type="button" className={small} onClick={() => props.onEditGoal(g)}>Edit</button>
@@ -226,6 +231,7 @@ export default function PlanTree(props: PlanTreeProps) {
                 </>}/>
               {goalShown && <div className="flex flex-col gap-2 border-t border-indigo-100 p-2 sm:pl-6">
                 {g.description && <p className="whitespace-pre-wrap break-words px-1 text-xs text-slate-600"><Linkify>{g.description}</Linkify></p>}
+                {g.source_notes && <p className="whitespace-pre-wrap break-words px-1 text-xs text-slate-500">Source: <Linkify>{g.source_notes}</Linkify></p>}
                 {node.plans.length ? node.plans.map(planRow) : <p className="px-1 py-2 text-sm text-slate-500">No plans for this goal yet.</p>}
               </div>}
             </div>;

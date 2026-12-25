@@ -9,12 +9,11 @@ import PlanTree from './Operations/PlanTree';
 import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './Operations/shared';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask } from '../../types/pm';
 
-type Tab = 'overview' | 'goals' | 'plans' | 'requests' | 'records';
+type Tab = 'overview' | 'plans' | 'requests' | 'records';
 type GoalForm = PmOperationGoalInput;
 type PlanForm = PmOperationPlanInput;
 const tabs: { id: Tab; label: string }[] = [
-  { id: 'overview', label: 'Overview' }, { id: 'goals', label: 'Goals & Dates' },
-  { id: 'plans', label: 'Plans' }, { id: 'requests', label: 'Requests' }, { id: 'records', label: 'Records' },
+  { id: 'overview', label: 'Overview' }, { id: 'plans', label: 'Goals & Plans' }, { id: 'requests', label: 'Requests' }, { id: 'records', label: 'Records' },
 ];
 const goalTypes = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
 const goalTypeLabel = (v: string) => ({ business_goal: 'Business goal', event: 'Event', launch: 'Launch', marketing: 'Marketing', deadline: 'Deadline', decision: 'Decision', opportunity: 'Opportunity', other: 'Other' }[v] || v);
@@ -54,9 +53,8 @@ export default function BossOperationsWorkspace() {
   const [recordsSearch, setRecordsSearch] = useState('');
   const [goalTo, setGoalTo] = useState('');
   const [unscheduledOnly, setUnscheduledOnly] = useState(false);
-  const [planBusinessFilter, setPlanBusinessFilter] = useState('all');
   const [planStatusFilter, setPlanStatusFilter] = useState('all');
-  const [planPriorityFilter, setPlanPriorityFilter] = useState('all');
+  const [moreFilters, setMoreFilters] = useState(false);
   const [planFrom, setPlanFrom] = useState('');
   const [planTo, setPlanTo] = useState('');
 
@@ -82,7 +80,7 @@ export default function BossOperationsWorkspace() {
     if (incoming.target !== 'goal') { applied.current = incoming.key; setGoalOpen(false); setFromNote(null); setTab('requests'); return; }
     if (loading) return;
     applied.current = incoming.key;
-    setTab('goals'); setGoalEditId(null); setError(''); setNotice('');
+    setTab('plans'); setGoalEditId(null); setError(''); setNotice('');
     setGoalForm({
       ...blankGoal(), title: incoming.title.slice(0, 200), description: incoming.details,
       business_id: businesses.find((b) => sameName(b.name, incoming.business))?.id ?? null, goal_type: 'other',
@@ -92,25 +90,47 @@ export default function BossOperationsWorkspace() {
   }, [incoming?.key, loading]);
   function closeGoal() { if (fromNote) cancelPrefill(fromNote); setFromNote(null); setGoalOpen(false); }
 
-  const filteredGoals = useMemo(() => goals.filter((g) => {
+  // One set of filters for the tree. Search and priority match a goal or any of its plans;
+  // the goal-only and plan-only filters narrow their own level.
+  const tree = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (!q || [g.title, g.description, g.source_notes, g.business?.name].join(' ').toLowerCase().includes(q))
-      && (businessFilter === 'all' || String(g.business_id ?? '') === businessFilter)
-      && (typeFilter === 'all' || g.goal_type === typeFilter)
-      && (priorityFilter === 'all' || g.effective_priority === priorityFilter || g.priority === priorityFilter)
-      && (statusFilter === 'all' || g.status === statusFilter)
-      && (!unscheduledOnly || !g.target_date)
-      && (!goalFrom || Boolean(g.target_date && g.target_date >= goalFrom))
-      && (!goalTo || Boolean(g.target_date && g.target_date <= goalTo));
-  }), [goals, search, businessFilter, typeFilter, priorityFilter, statusFilter, unscheduledOnly, goalFrom, goalTo]);
-  const orderedGoals = [...filteredGoals].sort((a, b) => {
-    if (goalSort === 'created') return (b.created_at || '').localeCompare(a.created_at || '');
-    if (goalSort === 'priority') {
-      const rank: Record<string, number> = { urgent: 6, high: 5, medium: 4, normal: 3, low: 2, unscheduled: 1 };
-      return (rank[b.effective_priority] || 0) - (rank[a.effective_priority] || 0);
+    const has = (...parts: (string | null | undefined)[]) => !q || parts.join(' ').toLowerCase().includes(q);
+    const ofPriority = (x: { priority: string; effective_priority: string }) => priorityFilter === 'all' || x.priority === priorityFilter || x.effective_priority === priorityFilter;
+    const goalOnly = typeFilter !== 'all' || statusFilter !== 'all' || unscheduledOnly || Boolean(goalFrom || goalTo);
+    const planOnly = planStatusFilter !== 'all' || Boolean(planFrom || planTo);
+    const planPasses = (p: PmOperationPlan) => (planStatusFilter === 'all' || p.status === planStatusFilter)
+      && (!planFrom || Boolean(p.updated_at && p.updated_at.slice(0, 10) >= planFrom))
+      && (!planTo || Boolean(p.updated_at && p.updated_at.slice(0, 10) <= planTo));
+    const planFound = (p: PmOperationPlan) => has(p.title, p.objective, p.business?.name) && ofPriority(p);
+    const shownGoals: PmOperationGoal[] = [];
+    const shownPlans: PmOperationPlan[] = [];
+    for (const g of goals) {
+      const passes = (typeFilter === 'all' || g.goal_type === typeFilter)
+        && (statusFilter === 'all' || g.status === statusFilter)
+        && (!unscheduledOnly || !g.target_date)
+        && (!goalFrom || Boolean(g.target_date && g.target_date >= goalFrom))
+        && (!goalTo || Boolean(g.target_date && g.target_date <= goalTo));
+      if (!passes) continue;
+      const self = has(g.title, g.description, g.source_notes, g.business?.name) && ofPriority(g);
+      const under = plans.filter((p) => p.goal_id === g.id && planPasses(p) && (self || planFound(p)));
+      if ((self && !planOnly) || under.length) { shownGoals.push(g); shownPlans.push(...under); }
     }
-    return (a.target_date || '9999-12-31').localeCompare(b.target_date || '9999-12-31');
-  });
+    if (!goalOnly) shownPlans.push(...plans.filter((p) => !goals.some((g) => g.id === p.goal_id) && planPasses(p) && planFound(p)));
+    const rank: Record<string, number> = { urgent: 6, high: 5, medium: 4, normal: 3, low: 2, unscheduled: 1 };
+    shownGoals.sort((a, b) => {
+      if (goalSort === 'created') return (b.created_at || '').localeCompare(a.created_at || '');
+      if (goalSort === 'priority') return (rank[b.effective_priority] || 0) - (rank[a.effective_priority] || 0);
+      return (a.target_date || '9999-12-31').localeCompare(b.target_date || '9999-12-31');
+    });
+    return { goals: shownGoals, plans: shownPlans, filtering: Boolean(q) || priorityFilter !== 'all' || goalOnly || planOnly };
+  }, [goals, plans, search, priorityFilter, typeFilter, statusFilter, unscheduledOnly, goalFrom, goalTo, planStatusFilter, planFrom, planTo, goalSort]);
+  const hiddenFilters = [typeFilter !== 'all', statusFilter !== 'all', planStatusFilter !== 'all', unscheduledOnly, goalFrom, goalTo, planFrom, planTo].filter(Boolean).length;
+  function clearFilters() {
+    setSearch(''); setBusinessFilter('all'); setPriorityFilter('all'); setTypeFilter('all'); setStatusFilter('all'); setPlanStatusFilter('all');
+    setUnscheduledOnly(false); setGoalFrom(''); setGoalTo(''); setPlanFrom(''); setPlanTo('');
+  }
+  /** Jumps from Overview and Records start from a clean tree, so the thing picked is not filtered away. */
+  function showTree(planId: number | null = null) { clearFilters(); setPlanOpen(false); setSelectedPlan(planId); setTab('plans'); }
   const historicalGoals = goals.filter((g) => (g.status !== 'active' || g.goal_type === 'decision') && (!recordsSearch || [g.title, g.description, g.source_notes, g.business?.name].join(' ').toLowerCase().includes(recordsSearch.toLowerCase())));
   const historicalPlans = plans.filter((p) => ['approved', 'in_progress', 'completed', 'rejected', 'archived'].includes(p.status) && (!recordsSearch || [p.title, p.objective, p.business?.name].join(' ').toLowerCase().includes(recordsSearch.toLowerCase())));
   const upcoming = goals.filter((g) => g.status === 'active' && g.target_date).sort((a, b) => (a.target_date || '').localeCompare(b.target_date || '')).slice(0, 6);
@@ -121,14 +141,6 @@ export default function BossOperationsWorkspace() {
   const awaiting = plans.filter((p) => p.status === 'submitted_for_approval');
   const changes = plans.filter((p) => p.status === 'changes_requested');
   const recentPlans = [...plans].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).slice(0, 5);
-  const filteredPlans = plans.filter((p) =>
-    (!search || [p.title, p.business?.name, p.objective].join(' ').toLowerCase().includes(search.toLowerCase()))
-    && (planBusinessFilter === 'all' || String(p.business_id ?? '') === planBusinessFilter)
-    && (planStatusFilter === 'all' || p.status === planStatusFilter)
-    && (planPriorityFilter === 'all' || p.priority === planPriorityFilter || p.effective_priority === planPriorityFilter)
-    && (!planFrom || Boolean(p.updated_at && p.updated_at.slice(0, 10) >= planFrom))
-    && (!planTo || Boolean(p.updated_at && p.updated_at.slice(0, 10) <= planTo)));
-
   function openNewGoal(businessId: number | null = null) { closeGoal(); setGoalEditId(null); setGoalForm({ ...blankGoal(), business_id: businessId }); setGoalOpen(true); setError(''); }
   function openEditGoal(g: PmOperationGoal) {
     closeGoal();
@@ -205,57 +217,55 @@ export default function BossOperationsWorkspace() {
   return <div className="flex flex-col gap-4">
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}<button className="ml-2 underline" onClick={() => setNotice('')}>Dismiss</button></div>}
-    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200"><nav className="flex gap-1 overflow-x-auto">{tabs.map((t) => <button key={t.id} type="button" onClick={() => { setTab(t.id); setNotice(''); }} className={buttonTab(t.id)}>{t.label}{t.id === 'plans' && awaiting.length > 0 ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px]">{awaiting.length}</span> : null}</button>)}</nav><div className="mb-1.5 flex gap-2"><button type="button" onClick={() => void load()} className={secondary}>Refresh</button><button type="button" onClick={() => openNewGoal()} className={primary}>+ Record goal</button></div></div>
+    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200"><nav className="flex gap-1 overflow-x-auto">{tabs.map((t) => <button key={t.id} type="button" onClick={() => { setTab(t.id); setNotice(''); }} className={buttonTab(t.id)}>{t.label}{t.id === 'plans' && awaiting.length > 0 ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px]">{awaiting.length}</span> : null}</button>)}</nav><div className="mb-1.5 flex gap-2"><button type="button" onClick={() => void load()} className={secondary}>Refresh</button>{tab !== 'plans' && <button type="button" onClick={() => openNewGoal()} className={primary}>+ Record goal</button>}</div></div>
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading operations workspace…</p> : <>
     {tab === 'overview' && <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {[
           ['Awaiting approval', awaiting.length, 'awaiting'], ['Changes requested', changes.length, 'changes'], ['Urgent goals', urgent.length, 'urgent'],
           ['Upcoming deadlines', upcoming.length, 'goals'], ['Goals without a date', noDate.length, 'nodate'],
-        ].map(([name, count, key]) => <button key={String(key)} onClick={() => { setTab(key === 'awaiting' || key === 'changes' ? 'plans' : 'goals'); if (key === 'urgent') setPriorityFilter('urgent'); if (key === 'high') setPriorityFilter('high'); if (key === 'nodate') { setStatusFilter('active'); setUnscheduledOnly(true); } }} className="rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm hover:border-indigo-300"><div className="text-xs text-slate-500">{name}</div><div className="mt-1 text-2xl font-semibold text-slate-900">{count}</div></button>)}
+        ].map(([name, count, key]) => <button key={String(key)} onClick={() => { showTree(); if (key === 'awaiting') setPlanStatusFilter('submitted_for_approval'); if (key === 'changes') setPlanStatusFilter('changes_requested'); if (key === 'urgent') setPriorityFilter('urgent'); if (key === 'high') setPriorityFilter('high'); if (key === 'nodate') { setStatusFilter('active'); setUnscheduledOnly(true); } }} className="rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm hover:border-indigo-300"><div className="text-xs text-slate-500">{name}</div><div className="mt-1 text-2xl font-semibold text-slate-900">{count}</div></button>)}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-slate-200 bg-white p-4">{sectionTitle('Upcoming commitments', 'Closest target dates first')}
-          <div className="mt-3 divide-y divide-slate-100">{upcoming.length ? upcoming.map((g) => <button key={g.id} onClick={() => { setTab('goals'); openEditGoal(g); }} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{g.title}</span><span className="text-xs text-slate-500">{g.business?.name ?? 'No business'} · {goalTypeLabel(g.goal_type)}</span></span><span className="shrink-0 text-xs font-semibold text-slate-600">{g.target_date}</span></button>) : <p className="py-5 text-sm text-slate-500">No upcoming dated commitments.</p>}</div>
+          <div className="mt-3 divide-y divide-slate-100">{upcoming.length ? upcoming.map((g) => <button key={g.id} onClick={() => { showTree(); openEditGoal(g); }} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{g.title}</span><span className="text-xs text-slate-500">{g.business?.name ?? 'No business'} · {goalTypeLabel(g.goal_type)}</span></span><span className="shrink-0 text-xs font-semibold text-slate-600">{g.target_date}</span></button>) : <p className="py-5 text-sm text-slate-500">No upcoming dated commitments.</p>}</div>
         </section>
         <section className="rounded-xl border border-slate-200 bg-white p-4">{sectionTitle('Plans needing attention', 'Boss review and requested revisions')}
-          <div className="mt-3 divide-y divide-slate-100">{[...awaiting, ...changes].length ? [...awaiting, ...changes].map((p) => <button key={p.id} onClick={() => { setTab('plans'); setSelectedPlan(p.id); }} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{p.title}</span><span className="text-xs text-slate-500">{p.business?.name ?? 'No business'}</span></span><Pill value={p.status}/></button>) : <p className="py-5 text-sm text-slate-500">No plans waiting for review.</p>}</div>
+          <div className="mt-3 divide-y divide-slate-100">{[...awaiting, ...changes].length ? [...awaiting, ...changes].map((p) => <button key={p.id} onClick={() => showTree(p.id)} className="flex w-full items-center justify-between gap-3 py-3 text-left"><span className="min-w-0"><span className="block truncate text-sm font-medium text-slate-800">{p.title}</span><span className="text-xs text-slate-500">{p.business?.name ?? 'No business'}</span></span><Pill value={p.status}/></button>) : <p className="py-5 text-sm text-slate-500">No plans waiting for review.</p>}</div>
         </section>
       </div>
       <section className="rounded-xl border border-slate-200 bg-white p-4">{sectionTitle('Recently recorded decisions', 'Boss decisions captured as records')}
-        <div className="mt-3 divide-y divide-slate-100">{decisions.length ? decisions.map((g) => <button key={g.id} onClick={() => { setTab('goals'); openEditGoal(g); }} className="flex w-full items-center justify-between gap-3 py-2 text-left"><span className="truncate text-sm font-medium text-slate-800">{g.title}</span><span className="shrink-0 text-xs text-slate-500">{g.updated_at?.slice(0, 10)}</span></button>) : <p className="py-4 text-sm text-slate-500">No decisions recorded yet.</p>}</div>
+        <div className="mt-3 divide-y divide-slate-100">{decisions.length ? decisions.map((g) => <button key={g.id} onClick={() => { showTree(); openEditGoal(g); }} className="flex w-full items-center justify-between gap-3 py-2 text-left"><span className="truncate text-sm font-medium text-slate-800">{g.title}</span><span className="shrink-0 text-xs text-slate-500">{g.updated_at?.slice(0, 10)}</span></button>) : <p className="py-4 text-sm text-slate-500">No decisions recorded yet.</p>}</div>
       </section>
       <section className="rounded-xl border border-slate-200 bg-white p-4">{sectionTitle('Recently updated plans')}
-        <div className="mt-3 divide-y divide-slate-100">{recentPlans.length ? recentPlans.map((p) => <button key={p.id} onClick={() => { setTab('plans'); setSelectedPlan(p.id); }} className="flex w-full items-center justify-between gap-3 py-2.5 text-left"><span className="truncate text-sm font-medium text-slate-800">{p.title}</span><Pill value={p.status}/></button>) : <p className="py-4 text-sm text-slate-500">No plans created yet.</p>}</div>
+        <div className="mt-3 divide-y divide-slate-100">{recentPlans.length ? recentPlans.map((p) => <button key={p.id} onClick={() => showTree(p.id)} className="flex w-full items-center justify-between gap-3 py-2.5 text-left"><span className="truncate text-sm font-medium text-slate-800">{p.title}</span><Pill value={p.status}/></button>) : <p className="py-4 text-sm text-slate-500">No plans created yet.</p>}</div>
       </section>
     </div>}
-    {tab === 'goals' && <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Dates', 'Business goals, events, launches, decisions and commitments')}<button onClick={() => openNewGoal()} className={primary}>+ New goal / date</button></div>
-      <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-5">
-        <input className={field} placeholder="Search goals…" value={search} onChange={(e) => setSearch(e.target.value)}/>
-        <select className={field} value={businessFilter} onChange={(e) => setBusinessFilter(e.target.value)}><option value="all">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <select className={field} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}><option value="all">All types</option>{goalTypes.map((v) => <option key={v} value={v}>{goalTypeLabel(v)}</option>)}</select>
-        <select className={field} value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}><option value="all">All priorities</option>{['urgent','high','medium','normal','low','unscheduled'].map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-        <select className={field} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">All statuses</option>{goalStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-        <select className={field} value={goalSort} onChange={(e) => setGoalSort(e.target.value)}><option value="deadline">Sort: closest deadline</option><option value="priority">Sort: priority</option><option value="created">Sort: recently created</option></select>
-        <input type="date" aria-label="Target date from" className={field} value={goalFrom} onChange={(e) => setGoalFrom(e.target.value)} />
-        <input type="date" aria-label="Target date to" className={field} value={goalTo} onChange={(e) => setGoalTo(e.target.value)} />
-        <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={unscheduledOnly} onChange={(e) => setUnscheduledOnly(e.target.checked)} /> No target date</label>
-      </div>
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">{orderedGoals.length ? orderedGoals.map((g) => <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-3 last:border-0"><button className="min-w-0 flex-1 text-left" onClick={() => openEditGoal(g)}><span className="block truncate text-sm font-semibold text-slate-900">{g.title}</span><span className="mt-1 block text-xs text-slate-500">{g.business?.name ?? 'No business'} · {goalTypeLabel(g.goal_type)} · {g.target_date || 'No target date'}</span><span className="mt-1 flex flex-wrap gap-1.5"><Pill value={g.status}/><Pill value={g.effective_priority}/></span></button><div className="flex gap-2"><button className={secondary} onClick={() => openNewPlan(g)}>Create plan</button><button className={secondary} onClick={() => openEditGoal(g)}>Edit</button><button className="px-2 text-sm text-rose-600" onClick={() => void deleteGoal(g)}>Delete</button></div></div>) : <p className="p-8 text-center text-sm text-slate-500">No goals match these filters. Record a boss discussion, goal or commitment to get started.</p>}</div>
-    </div>}
     {tab === 'plans' && <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Plans', 'Business → Goals → Plans. Open a row to see and change what is inside.')}<button onClick={() => openNewPlan()} className={primary}>+ Create plan</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Plans', 'Business → Goals → Plans. Open a row to see and change what is inside.')}<div className="flex gap-2"><button onClick={() => openNewGoal()} className={secondary}>+ New goal / date</button><button onClick={() => openNewPlan()} className={primary}>+ Create plan</button></div></div>
       {!planOpen && <div className="flex flex-col gap-3">
-        <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-3 lg:grid-cols-6">
-          <input className={field} placeholder="Search plans…" value={search} onChange={(e) => setSearch(e.target.value)}/>
-          <select className={field} value={planBusinessFilter} onChange={(e) => setPlanBusinessFilter(e.target.value)}><option value="all">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-          <select className={field} value={planStatusFilter} onChange={(e) => setPlanStatusFilter(e.target.value)}><option value="all">All statuses</option>{planStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-          <select className={field} value={planPriorityFilter} onChange={(e) => setPlanPriorityFilter(e.target.value)}><option value="all">All priorities</option>{['urgent', 'high', 'medium', 'normal', 'low', 'unscheduled'].map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-          <div className="grid grid-cols-2 gap-1 md:col-span-2"><input type="date" aria-label="Updated from" className={field} value={planFrom} onChange={(e) => setPlanFrom(e.target.value)} /><input type="date" aria-label="Updated to" className={field} value={planTo} onChange={(e) => setPlanTo(e.target.value)} /></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_auto]">
+            <input className={field} placeholder="Search goals and plans…" value={search} onChange={(e) => setSearch(e.target.value)}/>
+            <select aria-label="Business" className={field} value={businessFilter} onChange={(e) => setBusinessFilter(e.target.value)}><option value="all">All businesses</option>{businesses.filter((b) => goals.some((g) => g.business_id === b.id) || plans.some((p) => p.business_id === b.id)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+            <select aria-label="Priority" className={field} value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}><option value="all">All priorities</option>{['urgent', 'high', 'medium', 'normal', 'low', 'unscheduled'].map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
+            <button type="button" aria-expanded={moreFilters} className={secondary} onClick={() => setMoreFilters((v) => !v)}>More filters{hiddenFilters ? ` (${hiddenFilters})` : ''}</button>
+          </div>
+          {moreFilters && <div className="mt-2 grid gap-2 md:grid-cols-4">
+            <select aria-label="Goal type" className={field} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}><option value="all">All goal types</option>{goalTypes.map((v) => <option key={v} value={v}>{goalTypeLabel(v)}</option>)}</select>
+            <select aria-label="Goal status" className={field} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">All goal statuses</option>{goalStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
+            <select aria-label="Plan status" className={field} value={planStatusFilter} onChange={(e) => setPlanStatusFilter(e.target.value)}><option value="all">All plan statuses</option>{planStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
+            <select aria-label="Sort goals" className={field} value={goalSort} onChange={(e) => setGoalSort(e.target.value)}><option value="deadline">Sort: closest deadline</option><option value="priority">Sort: priority</option><option value="created">Sort: recently created</option></select>
+            <label className="text-xs text-slate-500">Target date from<input type="date" className={field} value={goalFrom} onChange={(e) => setGoalFrom(e.target.value)}/></label>
+            <label className="text-xs text-slate-500">Target date to<input type="date" className={field} value={goalTo} onChange={(e) => setGoalTo(e.target.value)}/></label>
+            <label className="text-xs text-slate-500">Plan updated from<input type="date" className={field} value={planFrom} onChange={(e) => setPlanFrom(e.target.value)}/></label>
+            <label className="text-xs text-slate-500">Plan updated to<input type="date" className={field} value={planTo} onChange={(e) => setPlanTo(e.target.value)}/></label>
+            <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={unscheduledOnly} onChange={(e) => setUnscheduledOnly(e.target.checked)}/> No target date</label>
+          </div>}
+          {(tree.filtering || businessFilter !== 'all') && <button type="button" className="mt-2 text-xs font-medium text-indigo-700 underline" onClick={clearFilters}>Clear filters</button>}
         </div>
-        <PlanTree businesses={businesses} goals={goals} plans={filteredPlans} businessFilter={planBusinessFilter}
-          filtering={Boolean(search.trim() || planFrom || planTo) || planStatusFilter !== 'all' || planPriorityFilter !== 'all'}
+        <PlanTree businesses={businesses} goals={tree.goals} plans={tree.plans} allPlans={plans} businessFilter={businessFilter}
+          filtering={tree.filtering}
           focusPlanId={selectedPlan} onFocused={() => setSelectedPlan(null)}
           onNewGoal={openNewGoal} onEditGoal={openEditGoal} onDeleteGoal={(g) => void deleteGoal(g)}
           onNewPlan={openNewPlan} onEditPlan={openEditPlan} onDuplicatePlan={(p) => void duplicatePlan(p)} onDeletePlan={(p) => void deletePlan(p)}
@@ -285,7 +295,7 @@ export default function BossOperationsWorkspace() {
       <section className="rounded-xl border border-slate-200 bg-white p-4">{sectionTitle('Historical records', 'Completed commitments, decisions and past planning documents')}
         <input className={field + ' mt-3'} placeholder="Search historical records…" value={recordsSearch} onChange={(e) => setRecordsSearch(e.target.value)} />
         <div className="mt-3 divide-y divide-slate-100">{historicalGoals.map((g)=><div key={g.id} className="flex items-center justify-between gap-3 py-2"><span className="text-sm">{g.title}<span className="ml-2 text-xs text-slate-500">{g.business?.name??'No business'}</span></span><Pill value={g.status}/></div>)}
-          {historicalPlans.map((p)=><button key={p.id} onClick={()=>{setTab('plans');setSelectedPlan(p.id);}} className="flex w-full items-center justify-between gap-3 py-2 text-left"><span className="text-sm">{p.title}<span className="ml-2 text-xs text-slate-500">{p.business?.name??'No business'}</span></span><Pill value={p.status}/></button>)}
+          {historicalPlans.map((p)=><button key={p.id} onClick={()=>showTree(p.id)} className="flex w-full items-center justify-between gap-3 py-2 text-left"><span className="text-sm">{p.title}<span className="ml-2 text-xs text-slate-500">{p.business?.name??'No business'}</span></span><Pill value={p.status}/></button>)}
           {historicalGoals.length === 0 && historicalPlans.length === 0 && <p className="py-4 text-sm text-slate-500">Historical records will appear here as goals and plans are completed, cancelled, rejected or archived.</p>}
         </div>
       </section>

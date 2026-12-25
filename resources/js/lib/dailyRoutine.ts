@@ -97,7 +97,7 @@ const WEEKLY: Record<number, { title: string; items: RoutineItem[] }> = {
 
 const STAGES: NonNullable<RoutineStep['stages']> = [
   { key: 'a', title: 'A. Goal', items: [
-    { id: 'plan_a_new', text: 'Operations & Requests → Goals & Dates → + New goal / date', go: 'operations' },
+    { id: 'plan_a_new', text: 'Operations & Requests → Goals & Plans → + New goal / date', go: 'operations' },
     { id: 'plan_a_define', text: 'Goal, business, deadline, how you’ll measure it' },
   ] },
   { key: 'b', title: 'B. Research', items: [
