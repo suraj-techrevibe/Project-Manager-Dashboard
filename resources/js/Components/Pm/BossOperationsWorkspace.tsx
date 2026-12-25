@@ -5,6 +5,8 @@ import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } fr
 import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import RequestsIdeasPanel from './RequestsIdeasPanel';
+import PlanTree from './Operations/PlanTree';
+import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './Operations/shared';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask } from '../../types/pm';
 
 type Tab = 'overview' | 'goals' | 'plans' | 'requests' | 'records';
@@ -18,27 +20,13 @@ const goalTypes = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 
 const goalTypeLabel = (v: string) => ({ business_goal: 'Business goal', event: 'Event', launch: 'Launch', marketing: 'Marketing', deadline: 'Deadline', decision: 'Decision', opportunity: 'Opportunity', other: 'Other' }[v] || v);
 const goalStatuses = ['active', 'completed', 'cancelled'];
 const planStatuses = ['draft', 'submitted_for_approval', 'changes_requested', 'approved', 'rejected', 'in_progress', 'completed', 'archived'];
-const statusLabel = (v: string) => v.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-const priorityLabel = (v: string) => v === 'auto' ? 'Auto' : statusLabel(v);
-const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100';
-const label = 'mb-1 block text-xs font-semibold text-slate-600';
-const primary = 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50';
-const secondary = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 const blankGoal = (): GoalForm => ({ title: '', description: '', business_id: null, goal_type: 'business_goal', target_date: null, start_date: null, priority: 'auto', status: 'active', source_notes: '' });
-const blankPlan = (goal?: PmOperationGoal | null): PlanForm => ({
-  title: goal?.title ? `Plan: ${goal.title}` : '', business_id: goal?.business_id ?? null, goal_id: goal?.id ?? null, priority: 'auto',
+const blankPlan = (goal?: PmOperationGoal | null, businessId: number | null = null): PlanForm => ({
+  title: goal?.title ? `Plan: ${goal.title}` : '', business_id: goal?.business_id ?? businessId, goal_id: goal?.id ?? null, priority: 'auto',
   objective: '', background: '', proposed_approach: '', proposed_tasks: [], timeline: [],
   resource_requirements: '', expected_outcomes: '', risks: '', boss_comments: '', approval_notes: '', additional_notes: '',
 });
 const emptyTask = (): PmOperationTask => ({ title: '', description: '', responsible: '', due_date: null, dependencies: '', priority: 'auto', notes: '' });
-
-function Pill({ value }: { value: string }) {
-  const tone = ['urgent', 'rejected', 'cancelled'].includes(value) ? 'bg-rose-50 text-rose-700'
-    : ['high', 'changes_requested', 'submitted_for_approval'].includes(value) ? 'bg-amber-50 text-amber-800'
-    : ['approved', 'completed', 'in_progress'].includes(value) ? 'bg-emerald-50 text-emerald-700'
-    : 'bg-slate-100 text-slate-600';
-  return <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{statusLabel(value)}</span>;
-}
 
 export default function BossOperationsWorkspace() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -72,8 +60,10 @@ export default function BossOperationsWorkspace() {
   const [planFrom, setPlanFrom] = useState('');
   const [planTo, setPlanTo] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
+  /** `quiet` refreshes behind the screen, so the tree stays where it is. */
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    setError('');
     try {
       const [b, g, p] = await Promise.all([pmApi.businesses(), pmApi.operationGoals(), pmApi.operationPlans()]);
       setBusinesses(b.data.businesses); setGoals(g.data.goals); setPlans(p.data.plans);
@@ -102,7 +92,6 @@ export default function BossOperationsWorkspace() {
   }, [incoming?.key, loading]);
   function closeGoal() { if (fromNote) cancelPrefill(fromNote); setFromNote(null); setGoalOpen(false); }
 
-  const selected = plans.find((p) => p.id === selectedPlan) ?? null;
   const filteredGoals = useMemo(() => goals.filter((g) => {
     const q = search.trim().toLowerCase();
     return (!q || [g.title, g.description, g.source_notes, g.business?.name].join(' ').toLowerCase().includes(q))
@@ -140,7 +129,7 @@ export default function BossOperationsWorkspace() {
     && (!planFrom || Boolean(p.updated_at && p.updated_at.slice(0, 10) >= planFrom))
     && (!planTo || Boolean(p.updated_at && p.updated_at.slice(0, 10) <= planTo)));
 
-  function openNewGoal() { closeGoal(); setGoalEditId(null); setGoalForm(blankGoal()); setGoalOpen(true); setError(''); }
+  function openNewGoal(businessId: number | null = null) { closeGoal(); setGoalEditId(null); setGoalForm({ ...blankGoal(), business_id: businessId }); setGoalOpen(true); setError(''); }
   function openEditGoal(g: PmOperationGoal) {
     closeGoal();
     setGoalEditId(g.id); setGoalForm({ title: g.title, description: g.description ?? '', business_id: g.business_id, goal_type: g.goal_type, target_date: g.target_date, start_date: g.start_date, priority: g.priority, status: g.status, source_notes: g.source_notes ?? '' }); setGoalOpen(true);
@@ -162,11 +151,11 @@ export default function BossOperationsWorkspace() {
     catch (e) { setError((e as any)?.response?.data?.message || 'Could not delete this goal.'); }
   }
 
-  function openNewPlan(goal?: PmOperationGoal | null) {
-    setPlanEditId(null); setSelectedPlan(null); setPlanForm(blankPlan(goal)); setPlanOpen(true); setTab('plans'); setError('');
+  function openNewPlan(goal?: PmOperationGoal | null, businessId: number | null = null) {
+    setPlanEditId(null); setSelectedPlan(null); setPlanForm(blankPlan(goal, businessId)); setPlanOpen(true); setTab('plans'); setError('');
   }
   function openEditPlan(p: PmOperationPlan) {
-    setPlanEditId(p.id); setSelectedPlan(p.id);
+    setPlanEditId(p.id); setSelectedPlan(p.id); setTab('plans');
     setPlanForm({ title: p.title, business_id: p.business_id, goal_id: p.goal_id, priority: p.priority, objective: p.objective ?? '', background: p.background ?? '', proposed_approach: p.proposed_approach ?? '', proposed_tasks: p.proposed_tasks ?? [], timeline: p.timeline ?? [], resource_requirements: p.resource_requirements ?? '', expected_outcomes: p.expected_outcomes ?? '', risks: p.risks ?? '', boss_comments: p.boss_comments ?? '', approval_notes: p.approval_notes ?? '', additional_notes: p.additional_notes ?? '' });
     setPlanOpen(true); setError('');
   }
@@ -202,6 +191,11 @@ export default function BossOperationsWorkspace() {
     try { await pmApi.deleteOperationPlan(p.id); setPlans((items) => items.filter((x) => x.id !== p.id)); if (selectedPlan === p.id) setSelectedPlan(null); setNotice('Plan deleted.'); }
     catch (e) { setError((e as any)?.response?.data?.message || 'Could not delete the plan.'); }
   }
+  async function copyTasks(p: PmOperationPlan) {
+    const text = p.proposed_tasks.map((t) => 'Task: ' + t.title + '\nDescription: ' + (t.description || '') + '\nResponsible: ' + (t.responsible || '') + '\nDue: ' + (t.due_date || '') + '\nPriority: ' + (t.priority || 'auto') + '\nDependencies: ' + (t.dependencies || '')).join('\n\n');
+    try { await navigator.clipboard.writeText(text); visitPm('brief'); setNotice('Approved task proposals copied. Paste them into Brief to tickets to prepare the existing Taskmandu workflow.'); }
+    catch { setError('Could not copy the task proposals.'); }
+  }
   const setPlanField = <K extends keyof PlanForm>(key: K, value: PlanForm[K]) => setPlanForm((current) => ({ ...current, [key]: value }));
   const updateTask = (index: number, patch: Partial<PmOperationTask>) => setPlanForm((f) => ({ ...f, proposed_tasks: (f.proposed_tasks ?? []).map((t, i) => i === index ? { ...t, ...patch } : t) }));
 
@@ -211,7 +205,7 @@ export default function BossOperationsWorkspace() {
   return <div className="flex flex-col gap-4">
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
     {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}<button className="ml-2 underline" onClick={() => setNotice('')}>Dismiss</button></div>}
-    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200"><nav className="flex gap-1 overflow-x-auto">{tabs.map((t) => <button key={t.id} type="button" onClick={() => { setTab(t.id); setNotice(''); }} className={buttonTab(t.id)}>{t.label}{t.id === 'plans' && awaiting.length > 0 ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px]">{awaiting.length}</span> : null}</button>)}</nav><div className="mb-1.5 flex gap-2"><button type="button" onClick={() => void load()} className={secondary}>Refresh</button><button type="button" onClick={openNewGoal} className={primary}>+ Record goal</button></div></div>
+    <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200"><nav className="flex gap-1 overflow-x-auto">{tabs.map((t) => <button key={t.id} type="button" onClick={() => { setTab(t.id); setNotice(''); }} className={buttonTab(t.id)}>{t.label}{t.id === 'plans' && awaiting.length > 0 ? <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px]">{awaiting.length}</span> : null}</button>)}</nav><div className="mb-1.5 flex gap-2"><button type="button" onClick={() => void load()} className={secondary}>Refresh</button><button type="button" onClick={() => openNewGoal()} className={primary}>+ Record goal</button></div></div>
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading operations workspace…</p> : <>
     {tab === 'overview' && <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
@@ -236,7 +230,7 @@ export default function BossOperationsWorkspace() {
       </section>
     </div>}
     {tab === 'goals' && <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Dates', 'Business goals, events, launches, decisions and commitments')}<button onClick={openNewGoal} className={primary}>+ New goal / date</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Dates', 'Business goals, events, launches, decisions and commitments')}<button onClick={() => openNewGoal()} className={primary}>+ New goal / date</button></div>
       <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-5">
         <input className={field} placeholder="Search goals…" value={search} onChange={(e) => setSearch(e.target.value)}/>
         <select className={field} value={businessFilter} onChange={(e) => setBusinessFilter(e.target.value)}><option value="all">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -251,37 +245,22 @@ export default function BossOperationsWorkspace() {
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">{orderedGoals.length ? orderedGoals.map((g) => <div key={g.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-3 last:border-0"><button className="min-w-0 flex-1 text-left" onClick={() => openEditGoal(g)}><span className="block truncate text-sm font-semibold text-slate-900">{g.title}</span><span className="mt-1 block text-xs text-slate-500">{g.business?.name ?? 'No business'} · {goalTypeLabel(g.goal_type)} · {g.target_date || 'No target date'}</span><span className="mt-1 flex flex-wrap gap-1.5"><Pill value={g.status}/><Pill value={g.effective_priority}/></span></button><div className="flex gap-2"><button className={secondary} onClick={() => openNewPlan(g)}>Create plan</button><button className={secondary} onClick={() => openEditGoal(g)}>Edit</button><button className="px-2 text-sm text-rose-600" onClick={() => void deleteGoal(g)}>Delete</button></div></div>) : <p className="p-8 text-center text-sm text-slate-500">No goals match these filters. Record a boss discussion, goal or commitment to get started.</p>}</div>
     </div>}
     {tab === 'plans' && <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Planning documents', 'Prepare a proposal, submit it for review, and record the decision')}<button onClick={() => openNewPlan()} className={primary}>+ Create plan</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Plans', 'Business → Goals → Plans. Open a row to see and change what is inside.')}<button onClick={() => openNewPlan()} className={primary}>+ Create plan</button></div>
       {!planOpen && <div className="flex flex-col gap-3">
-        <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-5">
+        <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-3 lg:grid-cols-6">
           <input className={field} placeholder="Search plans…" value={search} onChange={(e) => setSearch(e.target.value)}/>
           <select className={field} value={planBusinessFilter} onChange={(e) => setPlanBusinessFilter(e.target.value)}><option value="all">All businesses</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <select className={field} value={planStatusFilter} onChange={(e) => setPlanStatusFilter(e.target.value)}><option value="all">All statuses</option>{planStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
           <select className={field} value={planPriorityFilter} onChange={(e) => setPlanPriorityFilter(e.target.value)}><option value="all">All priorities</option>{['urgent', 'high', 'medium', 'normal', 'low', 'unscheduled'].map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-          <div className="flex gap-1"><input type="date" aria-label="Updated from" className={field} value={planFrom} onChange={(e) => setPlanFrom(e.target.value)} /><input type="date" aria-label="Updated to" className={field} value={planTo} onChange={(e) => setPlanTo(e.target.value)} /></div>
+          <div className="grid grid-cols-2 gap-1 md:col-span-2"><input type="date" aria-label="Updated from" className={field} value={planFrom} onChange={(e) => setPlanFrom(e.target.value)} /><input type="date" aria-label="Updated to" className={field} value={planTo} onChange={(e) => setPlanTo(e.target.value)} /></div>
         </div>
-        <div className="grid gap-3 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.5fr)]">
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="max-h-[720px] overflow-y-auto">{filteredPlans.map((p) => <button key={p.id} onClick={() => setSelectedPlan(p.id)} className={`block w-full border-b border-slate-100 p-3 text-left hover:bg-slate-50 ${selectedPlan === p.id ? 'bg-indigo-50' : ''}`}><span className="block text-sm font-semibold text-slate-800">{p.title}</span><span className="mt-1 block text-xs text-slate-500">{p.business?.name ?? 'No business'} · {p.updated_at?.slice(0,10)}</span><span className="mt-1 inline-flex"><Pill value={p.status}/></span></button>)}{plans.length === 0 && <p className="p-6 text-sm text-slate-500">No plans yet. Create a draft or start from a goal.</p>}</div>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          {selected ? <><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-lg font-semibold text-slate-900">{selected.title}</h3><p className="mt-1 text-sm text-slate-500">{selected.business?.name ?? 'No business'}{selected.goal ? ` · ${selected.goal.title}` : ''}</p><div className="mt-2 flex gap-2"><Pill value={selected.status}/><Pill value={selected.effective_priority}/></div></div><div className="flex flex-wrap gap-2"><button className={secondary} onClick={() => openEditPlan(selected)}>Edit document</button><button className={secondary} onClick={() => void duplicatePlan(selected)}>Duplicate</button></div></div>
-            <div className="mt-2 text-xs text-slate-500">Submitted: {selected.submitted_at?.slice(0, 16).replace('T', ' ') || 'Not submitted'} · Last reviewed: {selected.reviewed_at?.slice(0, 16).replace('T', ' ') || 'Not reviewed'}</div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">{[['Objective',selected.objective],['Background',selected.background],['Proposed approach',selected.proposed_approach],['Resources',selected.resource_requirements],['Expected outcomes',selected.expected_outcomes],['Risks',selected.risks],['Boss feedback',selected.boss_comments],['Approval notes',selected.approval_notes]].map(([k,v]) => <div key={k}><div className="text-xs font-semibold text-slate-500">{k}</div><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800"><Linkify>{v || '—'}</Linkify></p></div>)}</div>
-            <div className="mt-4 border-t border-slate-100 pt-3"><h4 className="text-sm font-semibold">Proposed tasks ({selected.proposed_tasks.length})</h4>{selected.proposed_tasks.map((t,i) => <div key={i} className="mt-2 rounded-lg bg-slate-50 p-3"><div className="text-sm font-medium">{t.title}</div><div className="text-xs text-slate-500">{t.responsible || 'Unassigned role'} · {t.due_date || 'No proposed date'} · {priorityLabel(t.priority || 'auto')}</div></div>)}</div>
-            <div className="mt-4 border-t border-slate-100 pt-3"><h4 className="text-sm font-semibold">Review history ({selected.revisions.length})</h4>{selected.revisions.map((r) => <div key={r.id} className="mt-2 text-xs text-slate-600">Revision {r.revision_number} · {statusLabel(r.event)} · {r.created_at?.slice(0,16).replace('T',' ')}{r.change_reason ? ` — ${r.change_reason}` : ''}</div>)}</div>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-              {selected.status === 'draft' || selected.status === 'changes_requested' ? <button className={primary} onClick={() => void transition(selected,'submitted_for_approval')}>Submit for boss review</button> : null}
-              {selected.status === 'submitted_for_approval' ? <><button className={primary} onClick={() => void transition(selected,'approved')}>Record approval</button><button className={secondary} onClick={() => void transition(selected,'changes_requested')}>Request changes</button><button className={secondary} onClick={() => void transition(selected,'rejected')}>Record rejection</button></> : null}
-              {['approved', 'in_progress'].includes(selected.status) && selected.proposed_tasks.length > 0 ? <button className={secondary} onClick={async () => { const text = selected.proposed_tasks.map((t) => 'Task: ' + t.title + '\nDescription: ' + (t.description || '') + '\nResponsible: ' + (t.responsible || '') + '\nDue: ' + (t.due_date || '') + '\nPriority: ' + (t.priority || 'auto') + '\nDependencies: ' + (t.dependencies || '')).join('\n\n'); try { await navigator.clipboard.writeText(text); visitPm('brief'); setNotice('Approved task proposals copied. Paste them into Brief to tickets to prepare the existing Taskmandu workflow.'); } catch { setError('Could not copy the task proposals.'); } }}>Copy tasks to Brief workflow</button> : null}
-              {selected.status === 'approved' ? <button className={primary} onClick={() => void transition(selected,'in_progress')}>Start execution</button> : null}
-              {selected.status === 'in_progress' ? <button className={primary} onClick={() => void transition(selected,'completed')}>Mark completed</button> : null}
-              {selected.status !== 'archived' && <button className={secondary} onClick={() => void transition(selected,'archived')}>Archive</button>}
-              <button className="px-2 text-sm text-rose-600" onClick={() => void deletePlan(selected)}>Delete</button>
-            </div>
-          </> : <p className="py-12 text-center text-sm text-slate-500">Select a plan to view the document and approval history.</p>}
-        </div>
-        </div>
+        <PlanTree businesses={businesses} goals={goals} plans={filteredPlans} businessFilter={planBusinessFilter}
+          filtering={Boolean(search.trim() || planFrom || planTo) || planStatusFilter !== 'all' || planPriorityFilter !== 'all'}
+          focusPlanId={selectedPlan} onFocused={() => setSelectedPlan(null)}
+          onNewGoal={openNewGoal} onEditGoal={openEditGoal} onDeleteGoal={(g) => void deleteGoal(g)}
+          onNewPlan={openNewPlan} onEditPlan={openEditPlan} onDuplicatePlan={(p) => void duplicatePlan(p)} onDeletePlan={(p) => void deletePlan(p)}
+          onTransition={(p, status) => void transition(p, status)} onCopyTasks={(p) => void copyTasks(p)}
+          onBusinessesChanged={(next, message) => { setBusinesses(next); setNotice(message); void load(true); }} onError={setError}/>
       </div>}
       {planOpen && <form onSubmit={savePlan} className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{planEditId ? 'Edit planning document' : 'New planning document'}</h3><button type="button" onClick={() => setPlanOpen(false)} className="text-sm text-slate-500">Close</button></div>

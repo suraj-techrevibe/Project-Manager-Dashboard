@@ -171,6 +171,9 @@ export const pmApi = {
 
   // Boss & business operations workspace records are local to this PM app.
   businesses: () => api.get<{ businesses: PmBusiness[] }>('/businesses'),
+  createBusiness: (data: { name: string; description?: string | null; status?: 'active' | 'paused' }) => api.post<{ business: PmBusiness }>('/businesses', data),
+  updateBusiness: (id: number, data: { name?: string; description?: string | null; status?: 'active' | 'paused' }) => api.patch<{ business: PmBusiness }>(`/businesses/${id}`, data),
+  deleteBusiness: (id: number) => api.delete<{ deleted: true }>(`/businesses/${id}`),
   operationGoals: (params: Record<string, string> = {}) => api.get<{ goals: PmOperationGoal[] }>('/operation/goals', { params }),
   createOperationGoal: (data: PmOperationGoalInput) => api.post<{ goal: PmOperationGoal }>('/operation/goals', data),
   updateOperationGoal: (id: number, data: Partial<PmOperationGoalInput>) => api.patch<{ goal: PmOperationGoal }>(`/operation/goals/${id}`, data),

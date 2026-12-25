@@ -61,7 +61,7 @@ class PmOperationWorkspaceController extends Controller
         $data = $this->validateGoal($request);
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
-        $goal = PmOperationGoal::create($data)->load('business:id,name,slug');
+        $goal = PmOperationGoal::create($data)->fresh()->load('business:id,name,slug');
 
         return response()->json(['goal' => $this->presentGoal($goal)], 201);
     }
@@ -113,7 +113,8 @@ class PmOperationWorkspaceController extends Controller
         $data = $this->validatePlan($request);
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
-        $plan = PmOperationPlan::create($data)->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']);
+        // fresh(): status and priority are database defaults, which create() alone does not return.
+        $plan = PmOperationPlan::create($data)->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']);
 
         return response()->json(['plan' => $this->presentPlan($plan)], 201);
     }

@@ -102,4 +102,41 @@ class PmOperationWorkspaceTest extends TestCase
 
         $this->assertDatabaseHas('pm_operation_plans', ['id' => $planId, 'status' => 'draft']);
     }
+
+    public function test_hand_added_businesses_are_listed_and_only_empty_ones_can_be_deleted(): void
+    {
+        $this->mock(\App\Services\Pm\TaskmanduSync::class, fn ($mock) => $mock->shouldReceive('listProjects')->andReturn([]));
+        $this->actingAs(User::factory()->create());
+
+        $id = $this->postJson('/pm/api/businesses', ['name' => 'AdConsult'])->assertCreated()->json('business.id');
+        // A business the app made for itself (no creator, no project) stays out of the list.
+        PmBusiness::create(['name' => 'Leftover', 'slug' => 'leftover', 'status' => 'active']);
+        $this->getJson('/pm/api/businesses')->assertOk()->assertJsonCount(1, 'businesses')->assertJsonPath('businesses.0.name', 'AdConsult');
+
+        $goal = $this->postJson('/pm/api/operation/goals', ['business_id' => $id, 'title' => 'Grow'])->assertCreated()->json('goal.id');
+        $this->deleteJson('/pm/api/businesses/'.$id)->assertStatus(422);
+        $this->deleteJson('/pm/api/operation/goals/'.$goal)->assertOk();
+        $this->deleteJson('/pm/api/businesses/'.$id)->assertOk();
+        $this->assertDatabaseMissing('pm_businesses', ['id' => $id]);
+    }
+
+    public function test_a_taskmandu_business_cannot_be_deleted(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $business = PmBusiness::create(['name' => 'AdTax', 'slug' => 'adtax', 'status' => 'active']);
+        $business->projectLinks()->create(['taskmandu_project_id' => str_repeat('a', 24), 'taskmandu_project_name' => 'AdTax', 'is_primary' => true]);
+
+        $this->deleteJson('/pm/api/businesses/'.$business->id)->assertStatus(422);
+        $this->assertDatabaseHas('pm_businesses', ['id' => $business->id]);
+    }
+
+    public function test_a_new_plan_and_goal_come_back_with_their_default_status_and_priority(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->postJson('/pm/api/operation/plans', ['title' => 'Bare plan'])->assertCreated()
+            ->assertJsonPath('plan.status', 'draft')->assertJsonPath('plan.priority', 'auto');
+        $this->postJson('/pm/api/operation/goals', ['title' => 'Bare goal'])->assertCreated()
+            ->assertJsonPath('goal.status', 'active')->assertJsonPath('goal.goal_type', 'other');
+    }
 }

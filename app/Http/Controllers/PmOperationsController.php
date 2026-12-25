@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\PmBusiness;
+use App\Models\PmOperationGoal;
+use App\Models\PmOperationPlan;
 use App\Models\PmBusinessProjectLink;
 use App\Models\PmIntake;
 use App\Models\PmIntakeTaskLink;
@@ -96,7 +98,10 @@ class PmOperationsController extends Controller
 
         $projectIds = array_values(array_unique($projectIds));
         $businesses = PmBusiness::query()
-            ->whereHas('projectLinks', fn ($query) => $query->whereIn('taskmandu_project_id', $projectIds ?: ['__none__']))
+            // Taskmandu projects, plus businesses added by hand here (they have no project).
+            ->where(fn ($query) => $query
+                ->whereHas('projectLinks', fn ($links) => $links->whereIn('taskmandu_project_id', $projectIds ?: ['__none__']))
+                ->orWhere(fn ($own) => $own->whereNotNull('created_by')->whereDoesntHave('projectLinks')))
             ->with('projectLinks')
             ->orderBy('name')
             ->get()
@@ -143,6 +148,18 @@ class PmOperationsController extends Controller
         $business->fill($data)->save();
 
         return response()->json(['business' => $this->presentBusiness($business->fresh()->load('projectLinks'))]);
+    }
+
+    public function destroyBusiness(PmBusiness $business): JsonResponse
+    {
+        abort_if($business->projectLinks()->exists(), 422, 'This business comes from a Taskmandu project and would come back on the next refresh. Pause it instead.');
+        $used = PmOperationGoal::query()->where('business_id', $business->id)->exists()
+            || PmOperationPlan::query()->where('business_id', $business->id)->exists()
+            || $business->intakes()->exists();
+        abort_if($used, 422, 'This business still has goals, plans or requests. Move or delete those first.');
+        $business->delete();
+
+        return response()->json(['deleted' => true]);
     }
 
     public function attachProject(Request $request, PmBusiness $business): JsonResponse
