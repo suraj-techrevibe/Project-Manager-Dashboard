@@ -60,7 +60,7 @@ class PmOperationDiscoveryTest extends TestCase
         ])->assertOk()->assertJsonPath('saved', true);
 
         $this->assertNotNull($discovery->fresh()->submitted_at);
-        $this->assertSame('Expanded owner report', $discovery->fresh()->pasted_report);
+        $this->assertSame('Expanded owner report.', $discovery->fresh()->pasted_report);
         $this->getJson('/pm/api/public/discovery/not-a-valid-token')->assertNotFound();
     }
 
