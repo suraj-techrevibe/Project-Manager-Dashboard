@@ -238,6 +238,7 @@ class PmOperationDiscoveryController extends Controller
             'owner_name' => $discovery->owner_name,
             'owner_email' => $discovery->owner_email,
             'answers' => $discovery->answers ?? [],
+            'follow_up_questions' => (array) data_get($discovery->ai_draft, 'owner_follow_up_questions', []),
             'research_notes' => $discovery->research_notes,
             'pasted_report' => $discovery->pasted_report,
             'documents' => collect($discovery->documents ?? [])->map(fn ($doc) => collect($doc)->except('extracted_text')->all())->values()->all(),
@@ -249,7 +250,7 @@ class PmOperationDiscoveryController extends Controller
     {
         $discovery = $this->findByToken($token);
         $data = $request->validate([
-            'owner_name' => 'required|string|max:160',
+            'owner_name' => 'nullable|string|max:160',
             'owner_email' => 'nullable|email|max:255',
             'answers' => 'required|array|max:30',
             'answers.*' => 'nullable|string|max:12000',
@@ -258,7 +259,11 @@ class PmOperationDiscoveryController extends Controller
             'submit' => 'nullable|boolean',
         ]);
 
-        $discovery->owner_name = $data['owner_name'];
+        if (! empty($data['submit']) && trim((string) ($data['owner_name'] ?? '')) === '') {
+            return response()->json(['message' => 'Please enter your name before submitting the discovery responses.'], 422);
+        }
+
+        $discovery->owner_name = $data['owner_name'] ?? $discovery->owner_name;
         $discovery->owner_email = $data['owner_email'] ?? null;
         $discovery->answers = $data['answers'];
         $discovery->research_notes = $data['research_notes'] ?? null;
