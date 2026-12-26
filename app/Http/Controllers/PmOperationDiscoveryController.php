@@ -86,10 +86,6 @@ class PmOperationDiscoveryController extends Controller
         $maxKb = max(1, (int) config('services.r2.max_mb', 10)) * 1024;
         $request->validate(['file' => ['required', 'file', 'max:'.$maxKb, 'mimes:pdf,docx,txt,md,csv']]);
 
-        if (! $this->r2->configured()) {
-            return response()->json(['message' => 'Document storage is not configured. Set Cloudflare R2 Object Read & Write credentials in Render. You can still paste the complete report into the form.'], 503);
-        }
-
         $file = $request->file('file');
         try {
             $extracted = $this->extractText($file->getRealPath(), strtolower($file->getClientOriginalExtension()));
