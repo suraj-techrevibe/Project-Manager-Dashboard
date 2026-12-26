@@ -238,9 +238,15 @@ export interface PmOperationGoalInput {
 }
 export interface PmOperationCheck { text:string; done:boolean; }
 export interface PmOperationTick { kind:'task'|'milestone'; index:number; item?:number; text:string; done:boolean; }
+export interface PmOperationTaskLink {
+  task_id:string; card_id:number; title:string; url:string|null; project_name:string|null;
+  status:string|null; assignee:string|null; due_at:string|null;
+}
 export interface PmOperationTask {
   title:string; description?:string|null; responsible?:string|null; due_date?:string|null; dependencies?:string|null;
   priority?:PmOperationPriority; notes?:string|null; checklist?:PmOperationCheck[]|null;
+  /** Real Taskmandu work linked to this strategy phase. Never changes checklist ticks. */
+  task_links?:PmOperationTaskLink[]|null;
 }
 export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
