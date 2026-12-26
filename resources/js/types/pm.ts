@@ -242,6 +242,27 @@ export interface PmOperationTaskLink {
   task_id:string; card_id:number; title:string; url:string|null; project_name:string|null;
   status:string|null; assignee:string|null; due_at:string|null;
 }
+export interface PmOperationWorkSuggestion {
+  title: string; description?: string | null; priority?: PmOperationPriority;
+  acceptance_criteria?: string[]; dependencies?: string | null;
+}
+export interface PmOperationDiscoveryDocument {
+  name: string; size: string; url: string; mime: string; uploaded_at: string;
+}
+export interface PmOperationDiscoveryDraft {
+  executive_summary: string; research_summary: string; objective: string; proposed_approach: string;
+  resource_requirements: string; expected_outcomes: string; risks: string; success_metrics: string[];
+  assumptions: string[]; missing_information: string[]; owner_follow_up_questions: string[];
+  phases: PmOperationTask[]; timeline: PmOperationMilestone[];
+}
+export interface PmOperationDiscovery {
+  id: number; plan_id: number; owner_name: string | null; owner_email: string | null;
+  answers: Record<string, string>; research_notes: string | null; pasted_report: string | null;
+  documents: PmOperationDiscoveryDocument[]; ai_draft: PmOperationDiscoveryDraft | null;
+  ai_provider: string | null; ai_model: string | null; ai_generated_at: string | null;
+  ai_applied_at: string | null; submitted_at: string | null;
+}
+
 export interface PmOperationTask {
   title:string; description?:string|null; responsible?:string|null; due_date?:string|null; dependencies?:string|null;
   priority?:PmOperationPriority; notes?:string|null; checklist?:PmOperationCheck[]|null;
