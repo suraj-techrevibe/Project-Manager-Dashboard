@@ -202,8 +202,12 @@ export const pmApi = {
   restoreOperationPlanRevision: (planId: number, revisionId: number) =>
     api.post<{ restored: boolean }>(`/operation/plans/${planId}/revisions/${revisionId}/restore`),
   publicOperationDiscovery: (token: string) =>
-    api.get<{ plan_title: string; business_name: string|null; owner_name: string|null; owner_email: string|null; answers: Record<string,string>; research_notes: string|null; submitted_at: string|null }>(`/public/discovery/${token}`),
-  savePublicOperationDiscovery: (token: string, data: { owner_name: string; owner_email?: string|null; answers: Record<string,string>; research_notes?: string|null; submit?: boolean }) =>
+    api.get<{ plan_title: string; business_name: string|null; owner_name: string|null; owner_email: string|null; answers: Record<string,string>; research_notes: string|null; pasted_report: string|null; documents: PmOperationDiscoveryDocument[]; submitted_at: string|null }>(`/public/discovery/${token}`),
+  uploadPublicOperationDiscoveryDocument: (token: string, file: File) => {
+    const body = new FormData(); body.append('file', file);
+    return api.post<{ document: PmOperationDiscoveryDocument }>(`/public/discovery/${token}/documents`, body);
+  },
+  savePublicOperationDiscovery: (token: string, data: { owner_name: string; owner_email?: string|null; answers: Record<string,string>; research_notes?: string|null; pasted_report?: string|null; submit?: boolean }) =>
     api.put<{ saved: boolean; submitted_at: string|null }>(`/public/discovery/${token}`, data),
 
   operationPlans: (params: Record<string, string> = {}) => api.get<{ plans: PmOperationPlan[] }>('/operation/plans', { params }),
