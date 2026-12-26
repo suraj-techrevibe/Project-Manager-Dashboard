@@ -93,7 +93,7 @@ export default function OwnerDiscovery({ token }: Props) {
       <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Business discovery questionnaire</p>
         <h1 className="mt-2 text-2xl font-semibold text-slate-950">{planTitle}</h1>
-        <p className="mt-2 text-sm text-slate-600">{businessName ? businessName+' · ' : ''}Please answer the questions below with as much practical detail as possible. You can include examples, links and existing process notes.</p>
+        <p className="mt-2 text-sm text-slate-600">{businessName ? businessName+' · ' : ''}Four short questions will help us understand what you need. Brief answers are fine; this should take about 5–10 minutes.</p>
         {submitted && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Your responses have been submitted. You can still make corrections using this link.</p>}
       </header>
 
@@ -115,7 +115,7 @@ export default function OwnerDiscovery({ token }: Props) {
           {DISCOVERY_QUESTIONS.map((q,i)=><label key={q.key} className="block">
             <span className={label}>{i+1}. {q.title}</span>
             <span className="mb-2 block text-xs text-slate-500">{q.help}</span>
-            <textarea className={input} rows={4} value={form.answers[q.key] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,[q.key]:e.target.value}}))} placeholder="Describe the current process, who is involved, tools used and any issues…"/>
+            <textarea className={input} rows={4} value={form.answers[q.key] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,[q.key]:e.target.value}}))} placeholder="A short answer is fine…"/>
           </label>)}
           {followUpQuestions.length > 0 && <div className="border-t border-slate-100 pt-4">
             <h3 className="mb-1 text-sm font-semibold text-slate-900">Follow-up questions from the project team</h3>
@@ -128,8 +128,9 @@ export default function OwnerDiscovery({ token }: Props) {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-        <h2 className="text-lg font-semibold">Additional research and documents</h2>
+      <details className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-800">Optional: add documents or extra research</summary>
+        <p className="mt-2 text-xs text-slate-500">You can skip this. The four answers above are enough to get started.</p>
         <label className="mt-4 block"><span className={label}>Research notes and useful URLs</span><textarea className={input} rows={5} value={form.research_notes} onChange={(e)=>setForm(v=>({...v,research_notes:e.target.value}))} placeholder="Add links to websites, software, competitors, procedures, existing forms or relevant research."/></label>
         <label className="mt-4 block"><span className={label}>Paste an existing report or AI-assisted research document</span><textarea className={input} rows={8} value={form.pasted_report} onChange={(e)=>setForm(v=>({...v,pasted_report:e.target.value}))} placeholder="Paste the complete report here. Keep source links and findings where possible."/></label>
         <div className="mt-4">
@@ -139,7 +140,7 @@ export default function OwnerDiscovery({ token }: Props) {
           {uploading && <p className="mt-2 text-xs text-slate-500">Uploading and extracting text…</p>}
           {documents.length>0 && <ul className="mt-2 space-y-1">{documents.map((d,i)=><li key={i} className="text-xs">{d.url ? <a className="text-indigo-700 underline" href={d.url} target="_blank" rel="noreferrer">{d.name}</a> : <span className="font-medium text-slate-700">{d.name}</span>}<span className="ml-2 text-slate-500">{d.size}</span>{d.storage_note && <p className="mt-1 text-amber-700">{d.storage_note}</p>}</li>)}</ul>}
         </div>
-      </section>
+      </details>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <span className="text-xs text-slate-500">{saving ? 'Saving…' : submitted ? 'Submitted' : 'Autosave enabled'}</span>
