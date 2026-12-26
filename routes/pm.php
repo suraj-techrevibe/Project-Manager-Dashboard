@@ -8,6 +8,7 @@ use App\Http\Controllers\PmPageController;
 use App\Http\Controllers\PmInvestigationController;
 use App\Http\Controllers\PmOperationsController;
 use App\Http\Controllers\PmOperationWorkspaceController;
+use App\Http\Controllers\PmOperationDiscoveryController;
 use App\Http\Controllers\PmAssistantController;
 use App\Http\Controllers\PmAutomationController;
 use App\Http\Controllers\PmDraftController;
@@ -52,6 +53,13 @@ Route::middleware('auth')->prefix('pm')->name('pm.')->group(function () {
 });
 
 // JSON API used by those pages.
+// Owner discovery links are protected by a random, expiring token.
+Route::get('/owner-discovery/{token}', [PmOperationDiscoveryController::class, 'page'])->where('token', '[A-Za-z0-9]{40,80}')->name('owner-discovery.page');
+Route::middleware('throttle:30,1')->prefix('pm/api/public')->group(function () {
+    Route::get('discovery/{token}', [PmOperationDiscoveryController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{40,80}');
+    Route::put('discovery/{token}', [PmOperationDiscoveryController::class, 'publicUpdate'])->where('token', '[A-Za-z0-9]{40,80}');
+});
+
 Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->group(function () {
     Route::get('budgets', [PmBudgetController::class, 'index'])->name('budgets.index');
     Route::put('budgets/rates', [PmBudgetController::class, 'saveRates'])->name('budgets.rates');
@@ -147,6 +155,13 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::post('goals', [PmOperationWorkspaceController::class, 'storeGoal'])->name('goals.store');
         Route::patch('goals/{goal}', [PmOperationWorkspaceController::class, 'updateGoal'])->name('goals.update');
         Route::delete('goals/{goal}', [PmOperationWorkspaceController::class, 'deleteGoal'])->name('goals.destroy');
+        Route::get('plans/{plan}/discovery', [PmOperationDiscoveryController::class, 'show'])->name('plans.discovery.show');
+        Route::patch('plans/{plan}/discovery', [PmOperationDiscoveryController::class, 'update'])->name('plans.discovery.update');
+        Route::post('plans/{plan}/discovery/share-link', [PmOperationDiscoveryController::class, 'shareLink'])->name('plans.discovery.share');
+        Route::post('plans/{plan}/discovery/documents', [PmOperationDiscoveryController::class, 'uploadDocument'])->middleware('throttle:10,1')->name('plans.discovery.documents');
+        Route::post('plans/{plan}/generate-ai-draft', [PmOperationDiscoveryController::class, 'generate'])->middleware('throttle:8,1')->name('plans.ai.generate');
+        Route::post('plans/{plan}/apply-ai-draft', [PmOperationDiscoveryController::class, 'applyDraft'])->name('plans.ai.apply');
+        Route::post('plans/{plan}/revisions/{revision}/restore', [PmOperationDiscoveryController::class, 'restoreRevision'])->name('plans.revisions.restore');
         Route::get('plans', [PmOperationWorkspaceController::class, 'plans'])->name('plans.index');
         Route::post('plans', [PmOperationWorkspaceController::class, 'storePlan'])->name('plans.store');
         Route::patch('plans/{plan}', [PmOperationWorkspaceController::class, 'updatePlan'])->name('plans.update');
