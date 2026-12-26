@@ -187,6 +187,8 @@ export const pmApi = {
   operationPlans: (params: Record<string, string> = {}) => api.get<{ plans: PmOperationPlan[] }>('/operation/plans', { params }),
   createOperationPlan: (data: PmOperationPlanInput) => api.post<{ plan: PmOperationPlan }>('/operation/plans', data),
   updateOperationPlan: (id: number, data: Partial<PmOperationPlanInput>) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}`, data),
+  linkOperationPlanPhaseTask: (planId: number, phaseIndex: number, data: { task_id: string; card_id: number }) =>
+    api.post<{ plan: PmOperationPlan }>(`/operation/plans/${planId}/phases/${phaseIndex}/tasks`, data),
   transitionOperationPlan: (id: number, data: { status: string; boss_feedback?: string; approval_notes?: string }) => api.post<{ plan: PmOperationPlan }>(`/operation/plans/${id}/transition`, data),
   tickOperationPlan: (id: number, data: PmOperationTick) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}/tick`, data),
   duplicateOperationPlan: (id: number) => api.post<{ plan: PmOperationPlan }>(`/operation/plans/${id}/duplicate`),
