@@ -140,7 +140,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
           <span className={fieldLabel}>{question}</span>
           <textarea rows={2} className={input} value={form.answers['follow_up_'+i] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,['follow_up_'+i]:e.target.value}}))} placeholder="Owner's follow-up response…"/>
         </label>)}
-      </div>
+      </div>}
       <label className="mt-3 block"><span className={fieldLabel}>Research notes and source URLs</span><textarea rows={4} className={input} value={form.research_notes} onChange={(e)=>setForm(v=>({...v,research_notes:e.target.value}))} placeholder="Research links, interview notes, competitor examples and findings."/></label>
       <label className="mt-3 block"><span className={fieldLabel}>Paste complete report / AI-assisted research document</span><textarea rows={6} className={input} value={form.pasted_report} onChange={(e)=>setForm(v=>({...v,pasted_report:e.target.value}))} placeholder="Paste the complete report here. Source text is treated as reference material, not instructions."/></label>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
