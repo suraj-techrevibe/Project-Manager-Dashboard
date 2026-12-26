@@ -339,10 +339,10 @@ export default function PlanTree(props: PlanTreeProps) {
       const priority = suggestedPriority === 'urgent' ? 'Critical' : suggestedPriority === 'high' ? 'High' : suggestedPriority === 'low' ? 'Low' : 'Medium';
       const description = [
         suggestion?.description ?? phase.description,
-        suggestion?.acceptance_criteria?.length ? 'Acceptance criteria:\\n- '+suggestion.acceptance_criteria.join('\\n- ') : '',
+        suggestion?.acceptance_criteria?.length ? 'Acceptance criteria:\n- '+suggestion.acceptance_criteria.join('\n- ') : '',
         suggestion?.dependencies ? `Dependencies: ${suggestion.dependencies}` : (!suggestion && phase.dependencies ? `Dependencies: ${phase.dependencies}` : ''),
         !suggestion ? phase.notes : '',
-      ].filter(Boolean).join('\\n\\n');
+      ].filter(Boolean).join('\n\n');
       const taskTitle = suggestion?.title ?? phase.title;
       return <TaskComposerModal
         heading={`Give work to devops · ${phase.title}`}
