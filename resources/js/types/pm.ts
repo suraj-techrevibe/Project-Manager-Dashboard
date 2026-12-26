@@ -247,7 +247,7 @@ export interface PmOperationWorkSuggestion {
   acceptance_criteria?: string[]; dependencies?: string | null;
 }
 export interface PmOperationDiscoveryDocument {
-  name: string; size: string; url: string; mime: string; uploaded_at: string;
+  name: string; size: string; url: string | null; storage_note?: string | null; mime: string; uploaded_at: string;
 }
 export interface PmOperationDiscoveryDraft {
   executive_summary: string; research_summary: string; objective: string; proposed_approach: string;
