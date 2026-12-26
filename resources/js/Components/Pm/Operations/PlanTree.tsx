@@ -208,7 +208,7 @@ export default function PlanTree(props: PlanTreeProps) {
                   <span className="text-xs text-slate-500">Synced status; does not tick the strategy checklist</span>
                 </div>
                 {linked.length > 0 ? <ul className="space-y-2">{linked.map((item) => <li key={item.task_id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs">
-                  <span className="min-w-0 flex-1 font-medium text-slate-800">{item.url && /^https?:\\/\\//i.test(item.url) ? <a href={item.url} target="_blank" rel="noreferrer" className="underline decoration-slate-300 underline-offset-2">{item.title}</a> : item.title}</span>
+                  <span className="min-w-0 flex-1 font-medium text-slate-800">{item.url && /^https?:\/\//i.test(item.url) ? <a href={item.url} target="_blank" rel="noreferrer" className="underline decoration-slate-300 underline-offset-2">{item.title}</a> : item.title}</span>
                   <Pill value={item.status || 'Status unknown'}/>
                   <span className="text-slate-500">{item.assignee || 'Unassigned'} · {item.due_at || 'No due date'}{item.project_name ? ` · ${item.project_name}` : ''}</span>
                 </li>)}</ul> : <p className="text-xs text-slate-500">No Taskmandu work linked yet. Use “Give work to devops” to create the first task with the standard global task form.</p>}
