@@ -102,21 +102,24 @@ class PmOperationDiscoveryController extends Controller
         $key = 'pm/discovery/'.date('Y/m').'/'.Str::lower(Str::random(12)).'-'.Str::limit($base, 60, '').'.'.$ext;
         $mime = $file->getMimeType() ?: 'application/octet-stream';
 
+        $storageNote = null;
         try {
             $this->r2->put($key, (string) file_get_contents($file->getRealPath()), $mime);
         } catch (Throwable $e) {
+            // Keep the extracted content usable even when the bucket permission is not configured.
             report($e);
-            return response()->json(['message' => "Couldn't upload the document to Cloudflare R2. ".$e->getMessage()], 502);
+            $storageNote = 'Text was extracted and saved in the discovery record, but the original file could not be stored in Cloudflare R2.';
         }
 
         $documents = $discovery->documents ?? [];
         $document = [
             'name' => mb_substr($file->getClientOriginalName(), 0, 200),
             'size' => $this->human((int) $file->getSize()),
-            'url' => $this->r2->publicUrl($key),
+            'url' => $storageNote ? null : $this->r2->publicUrl($key),
+            'storage_note' => $storageNote,
             'mime' => $mime,
             'uploaded_at' => now()->toIso8601String(),
-            'extracted_text' => Str::limit(trim($extracted), 30000, ''),
+            'extracted_text' => Str::limit(trim($extracted), 60000, ''),
         ];
         $documents[] = $document;
         $discovery->documents = array_slice($documents, -20);
