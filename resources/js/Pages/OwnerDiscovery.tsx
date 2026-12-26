@@ -14,6 +14,7 @@ export default function OwnerDiscovery({ token }: Props) {
   const [documents, setDocuments] = useState<PmOperationDiscoveryDocument[]>([]);
   const [planTitle, setPlanTitle] = useState('Business discovery');
   const [businessName, setBusinessName] = useState<string|null>(null);
+  const [followUpQuestions, setFollowUpQuestions] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -28,6 +29,7 @@ export default function OwnerDiscovery({ token }: Props) {
       if (!live) return;
       setPlanTitle(data.plan_title);
       setBusinessName(data.business_name);
+      setFollowUpQuestions(data.follow_up_questions || []);
       setForm({
         owner_name: data.owner_name || '',
         owner_email: data.owner_email || '',
@@ -45,7 +47,7 @@ export default function OwnerDiscovery({ token }: Props) {
   }, [token]);
 
   useEffect(() => {
-    if (!ready || !form.owner_name.trim()) return;
+    if (!ready) return;
     const timer = window.setTimeout(async () => {
       setSaving(true);
       try {
@@ -115,6 +117,14 @@ export default function OwnerDiscovery({ token }: Props) {
             <span className="mb-2 block text-xs text-slate-500">{q.help}</span>
             <textarea className={input} rows={4} value={form.answers[q.key] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,[q.key]:e.target.value}}))} placeholder="Describe the current process, who is involved, tools used and any issues…"/>
           </label>)}
+          {followUpQuestions.length > 0 && <div className="border-t border-slate-100 pt-4">
+            <h3 className="mb-1 text-sm font-semibold text-slate-900">Follow-up questions from the project team</h3>
+            <p className="mb-3 text-xs text-slate-500">The project team reviewed your first answers and needs a little more detail.</p>
+            {followUpQuestions.map((question,i)=><label key={i} className="mb-4 block">
+              <span className={label}>{question}</span>
+              <textarea className={input} rows={3} value={form.answers['follow_up_'+i] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,['follow_up_'+i]:e.target.value}}))} placeholder="Your answer…"/>
+            </label>)}
+          </div>}
         </div>
       </section>
 
