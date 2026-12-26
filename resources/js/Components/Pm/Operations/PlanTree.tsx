@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import Linkify from '../Linkify';
 import { pmApi } from '../../../lib/pmApi';
 import { visitPm } from '../../../lib/pmNav';
-import type { PmBusiness, PmOperationGoal, PmOperationPlan } from '../../../types/pm';
+import type { PmBusiness, PmOperationGoal, PmOperationPlan, PmOperationTick } from '../../../types/pm';
 import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './shared';
+import { HealthPill, ProgressBar, checklistOf, goalSummary, planSummary, type Summary } from './progress';
 
 /** Business → Goals → Plans. Every level folds, and what is open is remembered in this browser. */
 
@@ -39,18 +40,22 @@ export type PlanTreeProps = {
   onDuplicatePlan: (plan: PmOperationPlan) => void;
   onDeletePlan: (plan: PmOperationPlan) => void;
   onTransition: (plan: PmOperationPlan, status: string) => void;
+  /** A tick is being saved. */
+  ticking: boolean;
+  onTick: (plan: PmOperationPlan, change: PmOperationTick) => void;
   onCopyTasks: (plan: PmOperationPlan) => void;
   onBusinessesChanged: (next: PmBusiness[], notice: string) => void;
   onError: (message: string) => void;
 };
 
-function Row({ open, onToggle, title, meta, actions, className = '' }: { open: boolean; onToggle: () => void; title: ReactNode; meta?: ReactNode; actions?: ReactNode; className?: string }) {
+function Row({ open, onToggle, title, meta, actions, summary, className = '' }: { open: boolean; onToggle: () => void; title: ReactNode; meta?: ReactNode; actions?: ReactNode; summary?: Summary; className?: string }) {
   return <div className={`flex flex-wrap items-center justify-between gap-2 p-3 ${className}`}>
     <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-[12rem] flex-1 items-start gap-2 text-left">
       <span aria-hidden className={`mt-0.5 inline-block w-3 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`}>▸</span>
       <span className="min-w-0"><span className="block break-words text-sm font-semibold text-slate-900">{title}</span>{meta && <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">{meta}</span>}</span>
     </button>
     {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
+    {summary && <div className="w-full pl-5"><ProgressBar summary={summary}/></div>}
   </div>;
 }
 
@@ -165,19 +170,45 @@ export default function PlanTree(props: PlanTreeProps) {
       ['Boss feedback', p.boss_comments], ['Approval notes', p.approval_notes], ['Additional notes', p.additional_notes],
     ];
     const filled = details.filter(([, v]) => v);
+    const goal = goals.find((g) => g.id === p.goal_id) ?? null;
+    const summary = planSummary(p, goal);
+    const locked = !editable || props.ticking;
+    const docKey = `d${p.id}`;
     return <div key={p.id} id={`plan-${p.id}`} className="scroll-mt-24 rounded-lg border border-slate-200 bg-white">
-      <Row open={shown} onToggle={() => toggle(key)} title={p.title}
-        meta={<><Pill value={p.status}/><Pill value={p.effective_priority}/><span>{p.proposed_tasks.length} task(s) · updated {p.updated_at?.slice(0, 10)}</span></>}
+      <Row open={shown} onToggle={() => toggle(key)} title={p.title} summary={summary}
+        meta={<><HealthPill summary={summary}/><Pill value={p.status}/><Pill value={p.effective_priority}/><span>{p.proposed_tasks.length} task(s){p.timeline.length ? ` · ${p.timeline.filter((m) => m.done).length}/${p.timeline.length} milestones` : ''} · updated {p.updated_at?.slice(0, 10)}</span></>}
         actions={<>
           {editable && <button type="button" className={small} onClick={() => props.onEditPlan(p)}>Edit</button>}
           <button type="button" className={small} onClick={() => props.onDuplicatePlan(p)}>Duplicate</button>
           <button type="button" className={danger} onClick={() => props.onDeletePlan(p)}>Delete</button>
         </>}/>
       {shown && <div className="border-t border-slate-100 p-3">
-        <div className="text-xs text-slate-500">Submitted: {p.submitted_at?.slice(0, 16).replace('T', ' ') || 'Not submitted'} · Last reviewed: {p.reviewed_at?.slice(0, 16).replace('T', ' ') || 'Not reviewed'}</div>
-        {filled.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{filled.map(([k, v]) => <div key={k}><div className="text-xs font-semibold text-slate-500">{k}</div><p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800"><Linkify>{v as string}</Linkify></p></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nothing written yet. Press Edit to fill the plan in.</p>}
-        {p.proposed_tasks.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Proposed tasks ({p.proposed_tasks.length})</h5>{p.proposed_tasks.map((t, i) => <div key={i} className="mt-2 rounded-lg bg-slate-50 p-2"><div className="text-sm font-medium">{t.title}</div><div className="text-xs text-slate-500">{t.responsible || 'Unassigned role'} · {t.due_date || 'No proposed date'} · {priorityLabel(t.priority || 'auto')}</div></div>)}</div>}
-        {p.timeline.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Milestones ({p.timeline.length})</h5>{p.timeline.map((m, i) => <div key={i} className="mt-1 text-sm text-slate-700">{m.date || 'No date'} · {m.milestone}{m.notes ? ` — ${m.notes}` : ''}</div>)}</div>}
+        {p.proposed_tasks.length === 0 && p.timeline.length === 0 && <p className="text-sm text-slate-500">No tasks yet. Press Edit and add proposed tasks to get a checklist.</p>}
+        {p.proposed_tasks.length > 0 && <div className="flex flex-col gap-2">{p.proposed_tasks.map((t, i) => {
+          const list = checklistOf(t);
+          const done = list.filter((c) => c.done).length;
+          const taskKey = `p${p.id}t${i}`;
+          const taskOpen = open[taskKey] ?? false;
+          return <div key={i} className="rounded-lg border border-slate-200">
+            <Row open={taskOpen} onToggle={() => toggle(taskKey)} title={t.title} summary={{ done, total: list.length, percent: Math.round((done / list.length) * 100), health: null, reason: '' }}
+              meta={<span>{t.responsible || 'Unassigned'} · {t.due_date || 'No due date'} · {priorityLabel(t.priority || 'auto')}</span>}/>
+            {taskOpen && <ul className="border-t border-slate-100 p-2">{list.map((c, n) => <li key={n}><label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-slate-50">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300" checked={c.done} disabled={locked} onChange={(e) => props.onTick(p, { kind: 'task', index: i, item: n, text: c.text, done: e.target.checked })}/>
+              <span className={`break-words text-sm ${c.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{c.text}</span>
+            </label></li>)}</ul>}
+          </div>;
+        })}</div>}
+        {p.timeline.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Milestones</h5>{p.timeline.map((m, i) => <label key={i} className="mt-1 flex cursor-pointer items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300" checked={Boolean(m.done)} disabled={locked} onChange={(e) => props.onTick(p, { kind: 'milestone', index: i, text: m.milestone, done: e.target.checked })}/>
+          <span className={m.done ? 'text-slate-400 line-through' : 'text-slate-700'}>{m.date || 'No date'} · {m.milestone}{m.notes ? ` — ${m.notes}` : ''}</span>
+        </label>)}</div>}
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          <button type="button" aria-expanded={open[docKey] ?? false} className={small} onClick={() => toggle(docKey)}>{open[docKey] ? 'Hide' : 'Show'} plan document</button>
+          {open[docKey] && <>
+            <div className="mt-2 text-xs text-slate-500">Submitted: {p.submitted_at?.slice(0, 16).replace('T', ' ') || 'Not submitted'} · Last reviewed: {p.reviewed_at?.slice(0, 16).replace('T', ' ') || 'Not reviewed'}</div>
+            {filled.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{filled.map(([k, v]) => <div key={k}><div className="text-xs font-semibold text-slate-500">{k}</div><p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800"><Linkify>{v as string}</Linkify></p></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nothing written yet. Press Edit to fill the plan in.</p>}
+          </>}
+        </div>
         {p.revisions.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Review history ({p.revisions.length})</h5>{p.revisions.map((r) => <div key={r.id} className="mt-1 text-xs text-slate-600">Revision {r.revision_number} · {statusLabel(r.event)} · {r.created_at?.slice(0, 16).replace('T', ' ')}{r.change_reason ? ` — ${r.change_reason}` : ''}</div>)}</div>}
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {p.status === 'draft' || p.status === 'changes_requested' ? <button type="button" className={primary} onClick={() => props.onTransition(p, 'submitted_for_approval')}>Submit for boss review</button> : null}
@@ -192,7 +223,12 @@ export default function PlanTree(props: PlanTreeProps) {
     </div>;
   }
 
+  const healthCounts = goals.filter((g) => g.status === 'active').map((g) => goalSummary(g, props.allPlans).health);
+
   return <div className="flex flex-col gap-2">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {([['On track', 'on_track', 'text-emerald-700'], ['At risk', 'at_risk', 'text-amber-700'], ['Off track', 'off_track', 'text-rose-700'], ['No date or checklist', null, 'text-slate-600']] as const).map(([name, key, tone]) => <div key={name} className="rounded-xl border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">{name}</div><div className={`text-2xl font-semibold ${tone}`}>{healthCounts.filter((h) => h === key).length}</div></div>)}
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex gap-1.5"><button type="button" className={small} onClick={() => setAll(true)}>Expand all</button><button type="button" className={small} onClick={() => setAll(false)}>Collapse all</button></div>
       <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={showEmpty} disabled={filtering} onChange={(e) => setShowEmpty(e.target.checked)}/> Show empty businesses</label><button type="button" className={small} onClick={() => editBusiness(null)}>+ New business</button></div>
@@ -221,9 +257,11 @@ export default function PlanTree(props: PlanTreeProps) {
           {b.goals.map((node) => {
             const g = node.goal;
             const goalShown = isOpen(`g${g.id}`);
+            // All of the goal's plans count, including any the filters are hiding.
+            const summary = goalSummary(g, props.allPlans);
             return <div key={g.id} className="rounded-lg border border-indigo-100">
-              <Row className="bg-indigo-50/40" open={goalShown} onToggle={() => toggle(`g${g.id}`)} title={g.title}
-                meta={<><Pill value={g.status}/><Pill value={g.effective_priority}/><span>{statusLabel(g.goal_type)} · {g.target_date || 'No target date'} · {node.plans.length} plan(s)</span></>}
+              <Row className="bg-indigo-50/40" open={goalShown} onToggle={() => toggle(`g${g.id}`)} title={g.title} summary={summary}
+                meta={<><HealthPill summary={summary}/><Pill value={g.status}/><Pill value={g.effective_priority}/><span>{statusLabel(g.goal_type)} · {g.target_date || 'No target date'} · {node.plans.length} plan(s)</span></>}
                 actions={<>
                   <button type="button" className={small} onClick={() => props.onNewPlan(g, g.business_id)}>+ Plan</button>
                   <button type="button" className={small} onClick={() => props.onEditGoal(g)}>Edit</button>

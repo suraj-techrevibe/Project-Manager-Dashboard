@@ -6,8 +6,9 @@ import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import RequestsIdeasPanel from './RequestsIdeasPanel';
 import PlanTree from './Operations/PlanTree';
+import { checklistOf, editChecklist } from './Operations/progress';
 import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './Operations/shared';
-import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask } from '../../types/pm';
+import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask, PmOperationTick } from '../../types/pm';
 
 type Tab = 'overview' | 'plans' | 'requests' | 'records';
 type GoalForm = PmOperationGoalInput;
@@ -168,13 +169,15 @@ export default function BossOperationsWorkspace() {
   }
   function openEditPlan(p: PmOperationPlan) {
     setPlanEditId(p.id); setSelectedPlan(p.id); setTab('plans');
-    setPlanForm({ title: p.title, business_id: p.business_id, goal_id: p.goal_id, priority: p.priority, objective: p.objective ?? '', background: p.background ?? '', proposed_approach: p.proposed_approach ?? '', proposed_tasks: p.proposed_tasks ?? [], timeline: p.timeline ?? [], resource_requirements: p.resource_requirements ?? '', expected_outcomes: p.expected_outcomes ?? '', risks: p.risks ?? '', boss_comments: p.boss_comments ?? '', approval_notes: p.approval_notes ?? '', additional_notes: p.additional_notes ?? '' });
+    setPlanForm({ title: p.title, business_id: p.business_id, goal_id: p.goal_id, priority: p.priority, objective: p.objective ?? '', background: p.background ?? '', proposed_approach: p.proposed_approach ?? '', proposed_tasks: (p.proposed_tasks ?? []).map((t) => ({ ...t, checklist: checklistOf(t) })), timeline: p.timeline ?? [], resource_requirements: p.resource_requirements ?? '', expected_outcomes: p.expected_outcomes ?? '', risks: p.risks ?? '', boss_comments: p.boss_comments ?? '', approval_notes: p.approval_notes ?? '', additional_notes: p.additional_notes ?? '' });
     setPlanOpen(true); setError('');
   }
   async function savePlan(e: FormEvent) {
     e.preventDefault(); setSaving(true); setError('');
     try {
-      const { data } = planEditId ? await pmApi.updateOperationPlan(planEditId, planForm) : await pmApi.createOperationPlan(planForm);
+      // Blank lines left in a checklist box are not items.
+      const payload = { ...planForm, proposed_tasks: (planForm.proposed_tasks ?? []).map((t) => ({ ...t, checklist: (t.checklist ?? []).map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text) })) };
+      const { data } = planEditId ? await pmApi.updateOperationPlan(planEditId, payload) : await pmApi.createOperationPlan(payload);
       setPlans((items) => planEditId ? items.map((x) => x.id === planEditId ? data.plan : x) : [data.plan, ...items]);
       setSelectedPlan(data.plan.id); setPlanEditId(data.plan.id); setPlanOpen(false); setNotice('Plan saved as a draft.');
     } catch (e) { setError((e as any)?.response?.data?.message || 'Could not save this plan.'); }
@@ -193,6 +196,16 @@ export default function BossOperationsWorkspace() {
       setPlans((items) => items.map((x) => x.id === p.id ? data.plan : x));
       setNotice(`Plan marked ${statusLabel(status).toLowerCase()}.`);
     } catch (e) { setError((e as any)?.response?.data?.message || 'Could not update the plan workflow.'); }
+  }
+  // One tick at a time, so two quick clicks cannot answer out of order.
+  const [ticking, setTicking] = useState(false);
+  async function tick(p: PmOperationPlan, change: PmOperationTick) {
+    setTicking(true); setError('');
+    try {
+      const { data } = await pmApi.tickOperationPlan(p.id, change);
+      setPlans((items) => items.map((x) => x.id === p.id ? data.plan : x));
+    } catch (e) { setError((e as any)?.response?.data?.message || 'Could not save that tick.'); }
+    finally { setTicking(false); }
   }
   async function duplicatePlan(p: PmOperationPlan) {
     try { const { data } = await pmApi.duplicateOperationPlan(p.id); setPlans((items) => [data.plan, ...items]); openEditPlan(data.plan); setNotice('Plan duplicated as a new draft.'); }
@@ -242,7 +255,7 @@ export default function BossOperationsWorkspace() {
       </section>
     </div>}
     {tab === 'plans' && <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Plans', 'Business → Goals → Plans. Open a row to see and change what is inside.')}<div className="flex gap-2"><button onClick={() => openNewGoal()} className={secondary}>+ New goal / date</button><button onClick={() => openNewPlan()} className={primary}>+ Create plan</button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Plans', 'Tick checklist items to move the progress bars. Health compares progress with time used.')}<div className="flex gap-2"><button onClick={() => openNewGoal()} className={secondary}>+ New goal / date</button><button onClick={() => openNewPlan()} className={primary}>+ Create plan</button></div></div>
       {!planOpen && <div className="flex flex-col gap-3">
         <div className="rounded-xl border border-slate-200 bg-white p-3">
           <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_auto]">
@@ -269,6 +282,7 @@ export default function BossOperationsWorkspace() {
           focusPlanId={selectedPlan} onFocused={() => setSelectedPlan(null)}
           onNewGoal={openNewGoal} onEditGoal={openEditGoal} onDeleteGoal={(g) => void deleteGoal(g)}
           onNewPlan={openNewPlan} onEditPlan={openEditPlan} onDuplicatePlan={(p) => void duplicatePlan(p)} onDeletePlan={(p) => void deletePlan(p)}
+          ticking={ticking} onTick={(p, change) => void tick(p, change)}
           onTransition={(p, status) => void transition(p, status)} onCopyTasks={(p) => void copyTasks(p)}
           onBusinessesChanged={(next, message) => { setBusinesses(next); setNotice(message); void load(true); }} onError={setError}/>
       </div>}
@@ -282,7 +296,7 @@ export default function BossOperationsWorkspace() {
         </div>
         {([['objective','Objective — what we want to achieve'],['background','Background — why this plan is necessary'],['proposed_approach','Proposed approach — strategy and actions'],['resource_requirements','Resource requirements — people, budget, technology'],['expected_outcomes','Expected outcomes — measurable results'],['risks','Risks and considerations'],['boss_comments','Boss comments and feedback'],['approval_notes','Approval decision / notes'],['additional_notes','Additional notes']] as [keyof PlanForm,string][]).map(([key,title])=><div key={key} className="mt-4"><label className={label}>{title}</label><textarea rows={key==='proposed_approach'||key==='background'?4:2} className={field} value={String(planForm[key] ?? '')} onChange={(e)=>setPlanField(key,e.target.value as never)}/></div>)}
         <div className="mt-5 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><h4 className="font-semibold text-slate-900">Proposed tasks</h4><button type="button" className={secondary} onClick={()=>setPlanField('proposed_tasks',[...(planForm.proposed_tasks??[]),emptyTask()])}>+ Add proposed task</button></div>
-          {(planForm.proposed_tasks??[]).map((t,i)=><div key={i} className="mt-3 rounded-xl border border-slate-200 p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-500">Task proposal {i+1}</span><button type="button" className="text-xs text-rose-600" onClick={()=>setPlanField('proposed_tasks',(planForm.proposed_tasks??[]).filter((_,j)=>j!==i))}>Remove</button></div><div className="mt-2 grid gap-2 md:grid-cols-2"><input required className={field} placeholder="Task title" value={t.title} onChange={(e)=>updateTask(i,{title:e.target.value})}/><input className={field} placeholder="Responsible team / role" value={t.responsible??''} onChange={(e)=>updateTask(i,{responsible:e.target.value})}/><textarea className={field} placeholder="Description" value={t.description??''} onChange={(e)=>updateTask(i,{description:e.target.value})}/><textarea className={field} placeholder="Dependencies" value={t.dependencies??''} onChange={(e)=>updateTask(i,{dependencies:e.target.value})}/><input type="date" className={field} value={t.due_date??''} onChange={(e)=>updateTask(i,{due_date:e.target.value||null})}/><select className={field} value={t.priority??'auto'} onChange={(e)=>updateTask(i,{priority:e.target.value as PmOperationTask['priority']})}>{['auto','urgent','high','medium','low'].map((v)=><option key={v} value={v}>{priorityLabel(v)}</option>)}</select><input className={field+' md:col-span-2'} placeholder="Notes" value={t.notes??''} onChange={(e)=>updateTask(i,{notes:e.target.value})}/></div></div>)}
+          {(planForm.proposed_tasks??[]).map((t,i)=><div key={i} className="mt-3 rounded-xl border border-slate-200 p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-500">Task proposal {i+1}</span><button type="button" className="text-xs text-rose-600" onClick={()=>setPlanField('proposed_tasks',(planForm.proposed_tasks??[]).filter((_,j)=>j!==i))}>Remove</button></div><div className="mt-2 grid gap-2 md:grid-cols-2"><input required className={field} placeholder="Task title" value={t.title} onChange={(e)=>updateTask(i,{title:e.target.value})}/><input className={field} placeholder="Responsible team / role" value={t.responsible??''} onChange={(e)=>updateTask(i,{responsible:e.target.value})}/><textarea className={field} placeholder="Description" value={t.description??''} onChange={(e)=>updateTask(i,{description:e.target.value})}/><textarea className={field} placeholder="Dependencies" value={t.dependencies??''} onChange={(e)=>updateTask(i,{dependencies:e.target.value})}/><input type="date" className={field} value={t.due_date??''} onChange={(e)=>updateTask(i,{due_date:e.target.value||null})}/><select className={field} value={t.priority??'auto'} onChange={(e)=>updateTask(i,{priority:e.target.value as PmOperationTask['priority']})}>{['auto','urgent','high','medium','low'].map((v)=><option key={v} value={v}>{priorityLabel(v)}</option>)}</select><label className="md:col-span-2"><span className={label}>Checklist, one item per line (progress comes from these ticks)</span><textarea rows={5} className={field} value={(t.checklist??[]).map((c)=>c.text).join('\n')} onChange={(e)=>updateTask(i,{checklist:editChecklist(t.checklist??[],e.target.value)})}/></label><input className={field+' md:col-span-2'} placeholder="Notes" value={t.notes??''} onChange={(e)=>updateTask(i,{notes:e.target.value})}/></div></div>)}
           {(planForm.proposed_tasks??[]).length===0 && <p className="mt-2 text-sm text-slate-500">No proposed tasks yet. Add task breakdowns here; nothing is sent to Taskmandu until you explicitly use the existing task workflow after approval.</p>}
         </div>
         <div className="mt-5 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><h4 className="font-semibold text-slate-900">Timeline milestones</h4><button type="button" className={secondary} onClick={()=>setPlanField('timeline',[...(planForm.timeline??[]),{milestone:'',date:null,notes:''}])}>+ Add milestone</button></div>

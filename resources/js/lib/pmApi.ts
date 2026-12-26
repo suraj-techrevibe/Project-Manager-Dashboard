@@ -45,6 +45,7 @@ import type {
   PmOperationGoalInput,
   PmOperationPlan,
   PmOperationPlanInput,
+  PmOperationTick,
   AssistantReply,
   AssistantStatus,
   AssistantActionResult,
@@ -187,6 +188,7 @@ export const pmApi = {
   createOperationPlan: (data: PmOperationPlanInput) => api.post<{ plan: PmOperationPlan }>('/operation/plans', data),
   updateOperationPlan: (id: number, data: Partial<PmOperationPlanInput>) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}`, data),
   transitionOperationPlan: (id: number, data: { status: string; boss_feedback?: string; approval_notes?: string }) => api.post<{ plan: PmOperationPlan }>(`/operation/plans/${id}/transition`, data),
+  tickOperationPlan: (id: number, data: PmOperationTick) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}/tick`, data),
   duplicateOperationPlan: (id: number) => api.post<{ plan: PmOperationPlan }>(`/operation/plans/${id}/duplicate`),
   deleteOperationPlan: (id: number) => api.delete<{ deleted: true }>(`/operation/plans/${id}`),
 

@@ -150,6 +150,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::get('plans', [PmOperationWorkspaceController::class, 'plans'])->name('plans.index');
         Route::post('plans', [PmOperationWorkspaceController::class, 'storePlan'])->name('plans.store');
         Route::patch('plans/{plan}', [PmOperationWorkspaceController::class, 'updatePlan'])->name('plans.update');
+        Route::patch('plans/{plan}/tick', [PmOperationWorkspaceController::class, 'tickPlan'])->name('plans.tick');
         Route::post('plans/{plan}/transition', [PmOperationWorkspaceController::class, 'transitionPlan'])->name('plans.transition');
         Route::post('plans/{plan}/duplicate', [PmOperationWorkspaceController::class, 'duplicatePlan'])->name('plans.duplicate');
         Route::delete('plans/{plan}', [PmOperationWorkspaceController::class, 'deletePlan'])->name('plans.destroy');

@@ -177,11 +177,69 @@ class PmOperationWorkspaceController extends Controller
         return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
     }
 
+    /**
+     * Ticks one checklist item or milestone. Kept apart from updatePlan so that
+     * reporting progress on a submitted plan does not add a review revision.
+     */
+    public function tickPlan(Request $request, PmOperationPlan $plan): JsonResponse
+    {
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be ticked.');
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['task', 'milestone'])],
+            'index' => 'required|integer|min:0',
+            'item' => 'required_if:kind,task|integer|min:0',
+            'text' => 'required|string|max:5000',
+            'done' => 'required|boolean',
+        ]);
+        $stale = 'This plan was changed somewhere else. Refresh and try again.';
+
+        DB::transaction(function () use ($request, $plan, $data, $stale) {
+            $row = PmOperationPlan::query()->lockForUpdate()->findOrFail($plan->id);
+            if ($data['kind'] === 'milestone') {
+                $timeline = $row->timeline ?? [];
+                $i = $data['index'];
+                abort_unless(trim($timeline[$i]['milestone'] ?? '') === trim($data['text']), 409, $stale);
+                $timeline[$i]['done'] = (bool) $data['done'];
+                $row->timeline = $timeline;
+            } else {
+                $tasks = $row->proposed_tasks ?? [];
+                $i = $data['index'];
+                abort_unless(isset($tasks[$i]), 409, $stale);
+                $list = $this->checklistOf($tasks[$i]);
+                $n = $data['item'];
+                abort_unless(trim($list[$n]['text'] ?? '') === trim($data['text']), 409, $stale);
+                $list[$n]['done'] = (bool) $data['done'];
+                $tasks[$i]['checklist'] = $list;
+                $row->proposed_tasks = $tasks;
+            }
+            $row->updated_by = $request->user()?->id;
+            $row->save();
+        });
+
+        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
+    }
+
+    /** A task with no saved checklist uses its description lines, or its title. Must match checklistOf() in progress.ts. */
+    private function checklistOf(array $task): array
+    {
+        if (!empty($task['checklist'])) return array_values($task['checklist']);
+        $lines = array_map(fn ($line) => trim(preg_replace('/^[-*•]\s*/u', '', trim($line))), preg_split('/\R/u', (string) ($task['description'] ?? '')));
+        $lines = array_values(array_filter($lines, fn ($line) => $line !== ''));
+
+        return array_map(fn ($text) => ['text' => $text, 'done' => false], $lines ?: [trim((string) ($task['title'] ?? ''))]);
+    }
+
     public function duplicatePlan(Request $request, PmOperationPlan $plan): JsonResponse
     {
         $copy = $plan->replicate(['status', 'submitted_at', 'reviewed_at', 'archived_at']);
         $copy->title = $plan->title.' (Copy)';
         $copy->status = 'draft';
+        // A copy starts with nothing ticked.
+        $copy->proposed_tasks = array_map(function (array $task) {
+            if (!empty($task['checklist'])) $task['checklist'] = array_map(fn ($item) => array_merge($item, ['done' => false]), $task['checklist']);
+            return $task;
+        }, $plan->proposed_tasks ?? []);
+        $copy->timeline = array_map(fn (array $milestone) => array_merge($milestone, ['done' => false]), $plan->timeline ?? []);
         $copy->submitted_at = null;
         $copy->reviewed_at = null;
         $copy->archived_at = null;
@@ -237,7 +295,11 @@ class PmOperationWorkspaceController extends Controller
             'proposed_tasks.*.dependencies' => 'nullable|string|max:2000',
             'proposed_tasks.*.priority' => ['nullable', Rule::in(self::PRIORITIES)],
             'proposed_tasks.*.notes' => 'nullable|string|max:3000',
+            'proposed_tasks.*.checklist' => 'sometimes|nullable|array|max:100',
+            'proposed_tasks.*.checklist.*.text' => 'required|string|max:500',
+            'proposed_tasks.*.checklist.*.done' => 'boolean',
             'timeline' => 'sometimes|array|max:100',
+            'timeline.*.done' => 'sometimes|boolean',
             'timeline.*.milestone' => 'required_with:timeline|string|max:200',
             'timeline.*.date' => 'nullable|date_format:Y-m-d',
             'timeline.*.notes' => 'nullable|string|max:3000',

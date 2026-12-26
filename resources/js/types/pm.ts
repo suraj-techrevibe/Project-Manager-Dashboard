@@ -236,11 +236,13 @@ export interface PmOperationGoalInput {
   title:string; business_id:number|null; description?:string|null; goal_type:PmOperationGoalType; target_date:string|null;
   start_date:string|null; priority:PmOperationPriority; status:'active'|'completed'|'cancelled'; source_notes?:string|null;
 }
+export interface PmOperationCheck { text:string; done:boolean; }
+export interface PmOperationTick { kind:'task'|'milestone'; index:number; item?:number; text:string; done:boolean; }
 export interface PmOperationTask {
   title:string; description?:string|null; responsible?:string|null; due_date?:string|null; dependencies?:string|null;
-  priority?:PmOperationPriority; notes?:string|null;
+  priority?:PmOperationPriority; notes?:string|null; checklist?:PmOperationCheck[]|null;
 }
-export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; }
+export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
 export interface PmOperationPlan {
   id:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; goal_id:number|null;
