@@ -194,7 +194,7 @@ class PmOperationDiscoveryController extends Controller
                 'risks' => $draft['risks'] ?? $plan->risks,
                 'proposed_tasks' => $draft['phases'],
                 'timeline' => $draft['timeline'] ?? [],
-                'additional_notes' => trim(implode("\n\n", $notes)),
+                'additional_notes' => trim(collect([(string) $plan->additional_notes, implode("\n\n", $notes)])->filter()->implode("\n\n")),
                 'updated_by' => $request->user()?->id,
             ])->save();
 
