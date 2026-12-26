@@ -3,12 +3,19 @@ name: Plan Manager build
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened]
     paths:
       - 'resources/js/**'
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
       - 'vite.config.js'
+      - 'app/**'
+      - 'database/migrations/**'
+      - 'routes/**'
+      - 'tests/**'
+      - 'Dockerfile'
+      - '.github/workflows/**'
       - 'composer.json'
       - 'composer.lock'
   workflow_dispatch:
@@ -66,4 +73,4 @@ jobs:
       - name: Run Operations feature tests
         env:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-        run: php artisan test --filter=PmOperationPhaseDispatchTest
+        run: php artisan test --filter='PmOperation(PhaseDispatch|Discovery)Test'

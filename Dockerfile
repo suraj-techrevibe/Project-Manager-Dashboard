@@ -35,6 +35,7 @@ RUN apk add --no-cache \
         icu-libs \
         libzip \
         oniguruma \
+        poppler-utils \
     && apk add --no-cache --virtual .build-deps \
         icu-dev \
         libzip-dev \

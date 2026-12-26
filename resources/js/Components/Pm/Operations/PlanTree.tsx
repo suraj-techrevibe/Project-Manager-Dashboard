@@ -3,7 +3,8 @@ import Linkify from '../Linkify';
 import { TaskComposerModal } from '../TaskComposer';
 import { pmApi } from '../../../lib/pmApi';
 import { visitPm } from '../../../lib/pmNav';
-import type { PmBusiness, PmOperationGoal, PmOperationPlan, PmOperationTick } from '../../../types/pm';
+import type { PmBusiness, PmOperationGoal, PmOperationPlan, PmOperationTick, PmOperationWorkSuggestion } from '../../../types/pm';
+import PlanDiscoveryPanel from './PlanDiscoveryPanel';
 import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './shared';
 import { HealthPill, ProgressBar, checklistOf, goalSummary, planSummary, type Summary } from './progress';
 
@@ -66,7 +67,7 @@ export default function PlanTree(props: PlanTreeProps) {
   const [form, setForm] = useState<{ id: number | null; name: string; description: string; status: 'active' | 'paused' } | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
-  const [dispatch, setDispatch] = useState<{ plan: PmOperationPlan; phaseIndex: number } | null>(null);
+  const [dispatch, setDispatch] = useState<{ plan: PmOperationPlan; phaseIndex: number; suggestion?: PmOperationWorkSuggestion } | null>(null);
   // Businesses with nothing in them stay out of the list unless asked for.
   const [showEmpty, setShowEmpty] = useState(false);
 
@@ -162,6 +163,18 @@ export default function PlanTree(props: PlanTreeProps) {
     props.onDeleteGoal(node.goal);
   }
 
+  async function restoreRevision(plan: PmOperationPlan, revisionId: number) {
+    if (!window.confirm('Restore this saved plan version? The current version will also be saved to the revision history first.')) return;
+    try {
+      await pmApi.restoreOperationPlanRevision(plan.id, revisionId);
+      const { data } = await pmApi.operationPlans();
+      const updated = data.plans.find((item) => item.id === plan.id);
+      if (updated) props.onPlanUpdated(updated);
+    } catch (e:any) {
+      props.onError(e?.response?.data?.message || 'Could not restore that plan version.');
+    }
+  }
+
   function planRow(p: PmOperationPlan) {
     const key = `p${p.id}`;
     const shown = isOpen(key);
@@ -185,6 +198,7 @@ export default function PlanTree(props: PlanTreeProps) {
           <button type="button" className={danger} onClick={() => props.onDeletePlan(p)}>Delete</button>
         </>}/>
       {shown && <div className="border-t border-slate-100 p-3">
+        <PlanDiscoveryPanel plan={p} onPlanUpdated={props.onPlanUpdated} onError={props.onError}/>
         {p.proposed_tasks.length === 0 && p.timeline.length === 0 && <p className="text-sm text-slate-500">No strategy phases yet. Press Edit and add phases to define the work at a strategic level.</p>}
         {p.proposed_tasks.length > 0 && <div className="flex flex-col gap-2">{p.proposed_tasks.map((t, i) => {
           const list = checklistOf(t);
@@ -192,6 +206,7 @@ export default function PlanTree(props: PlanTreeProps) {
           const taskKey = `p${p.id}t${i}`;
           const taskOpen = open[taskKey] ?? false;
           const linked = t.task_links ?? [];
+          const suggestions = t.work_suggestions ?? [];
           return <div key={i} className="rounded-lg border border-slate-200">
             <Row open={taskOpen} onToggle={() => toggle(taskKey)} title={t.title} summary={{ done, total: list.length, percent: Math.round((done / list.length) * 100), health: null, reason: '' }}
               meta={<span>{t.responsible || 'Unassigned role'} · {t.due_date || 'No target date'} · {priorityLabel(t.priority || 'auto')} · {linked.length} linked task(s)</span>}
@@ -202,6 +217,18 @@ export default function PlanTree(props: PlanTreeProps) {
                 <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300" checked={c.done} disabled={locked} onChange={(e) => props.onTick(p, { kind: 'task', index: i, item: n, text: c.text, done: e.target.checked })}/>
                 <span className={`break-words text-sm ${c.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{c.text}</span>
               </label></li>)}</ul>
+              {suggestions.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3">
+                <h5 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">AI work suggestions · {suggestions.length} (not yet assigned)</h5>
+                <div className="space-y-2">{suggestions.map((work, wi) => <div key={wi} className="rounded-lg bg-indigo-50/50 p-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">{work.title}</p><p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{work.description}</p></div>
+                    <span className="text-[11px] text-slate-500">{priorityLabel(work.priority || 'medium')}</span>
+                  </div>
+                  {work.acceptance_criteria?.length ? <ul className="mt-2 list-disc pl-4 text-xs text-slate-600">{work.acceptance_criteria.map((criterion, ci) => <li key={ci}>{criterion}</li>)}</ul> : null}
+                  {work.dependencies && <p className="mt-1 text-[11px] text-slate-500">Dependency: {work.dependencies}</p>}
+                  {['approved','in_progress'].includes(p.status) && <button type="button" className={small+' mt-2'} onClick={() => setDispatch({ plan: p, phaseIndex: i, suggestion: work })}>Create this task in Taskmandu ↗</button>}
+                </div>)}</div>
+              </div>}
               <div className="mt-3 border-t border-slate-100 pt-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Taskmandu delivery · {linked.length} task(s)</h5>
@@ -227,7 +254,7 @@ export default function PlanTree(props: PlanTreeProps) {
             {filled.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">{filled.map(([k, v]) => <div key={k}><div className="text-xs font-semibold text-slate-500">{k}</div><p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800"><Linkify>{v as string}</Linkify></p></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Nothing written yet. Press Edit to fill the plan in.</p>}
           </>}
         </div>
-        {p.revisions.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Review history ({p.revisions.length})</h5>{p.revisions.map((r) => <div key={r.id} className="mt-1 text-xs text-slate-600">Revision {r.revision_number} · {statusLabel(r.event)} · {r.created_at?.slice(0, 16).replace('T', ' ')}{r.change_reason ? ` — ${r.change_reason}` : ''}</div>)}</div>}
+        {p.revisions.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Progress & decisions · review history ({p.revisions.length})</h5>{p.revisions.map((r) => <div key={r.id} className="mt-1 text-xs text-slate-600">Revision {r.revision_number} · {statusLabel(r.event)} · {r.created_at?.slice(0, 16).replace('T', ' ')}{r.change_reason ? ` — ${r.change_reason}` : ''}{['draft','changes_requested'].includes(p.status) && <button type="button" className="ml-2 text-indigo-700 underline" onClick={() => void restoreRevision(p, r.id)}>Restore this version</button>}</div>)}</div>}
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {p.status === 'draft' || p.status === 'changes_requested' ? <button type="button" className={primary} onClick={() => props.onTransition(p, 'submitted_for_approval')}>Submit for boss review</button> : null}
           {p.status === 'submitted_for_approval' ? <><button type="button" className={primary} onClick={() => props.onTransition(p, 'approved')}>Record approval</button><button type="button" className={secondary} onClick={() => props.onTransition(p, 'changes_requested')}>Request changes</button><button type="button" className={secondary} onClick={() => props.onTransition(p, 'rejected')}>Record rejection</button></> : null}
@@ -307,17 +334,21 @@ export default function PlanTree(props: PlanTreeProps) {
       const business = businesses.find((item) => item.id === dispatch.plan.business_id);
       const linkedProjects = business?.project_links ?? [];
       const preferredProject = linkedProjects.find((item) => item.is_primary) ?? (linkedProjects.length === 1 ? linkedProjects[0] : undefined);
-      const priority = phase.priority === 'urgent' ? 'Critical' : phase.priority === 'high' ? 'High' : phase.priority === 'low' ? 'Low' : 'Medium';
+      const suggestion = dispatch.suggestion;
+      const suggestedPriority = suggestion?.priority ?? phase.priority ?? 'medium';
+      const priority = suggestedPriority === 'urgent' ? 'Critical' : suggestedPriority === 'high' ? 'High' : suggestedPriority === 'low' ? 'Low' : 'Medium';
       const description = [
-        phase.description,
-        phase.dependencies ? `Dependencies: ${phase.dependencies}` : '',
-        phase.notes,
+        suggestion?.description ?? phase.description,
+        suggestion?.acceptance_criteria?.length ? 'Acceptance criteria:\n- '+suggestion.acceptance_criteria.join('\n- ') : '',
+        suggestion?.dependencies ? `Dependencies: ${suggestion.dependencies}` : (!suggestion && phase.dependencies ? `Dependencies: ${phase.dependencies}` : ''),
+        !suggestion ? phase.notes : '',
       ].filter(Boolean).join('\n\n');
+      const taskTitle = suggestion?.title ?? phase.title;
       return <TaskComposerModal
         heading={`Give work to devops · ${phase.title}`}
         maxTasks={1}
         initial={[{
-          title: phase.title,
+          title: taskTitle,
           description,
           priority,
           ...(phase.due_date ? { dueDate: phase.due_date } : {}),

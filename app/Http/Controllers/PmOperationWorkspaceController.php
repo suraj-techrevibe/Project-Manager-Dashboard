@@ -94,7 +94,7 @@ class PmOperationWorkspaceController extends Controller
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
         ]);
-        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,target_date']);
+        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date']);
         if (!empty($filters['q'])) {
             $term = trim($filters['q']);
             $query->where(fn ($q) => $q->where('title', 'like', "%{$term}%")->orWhere('objective', 'like', "%{$term}%")->orWhere('background', 'like', "%{$term}%"));
@@ -115,7 +115,7 @@ class PmOperationWorkspaceController extends Controller
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
         // fresh(): status and priority are database defaults, which create() alone does not return.
-        $plan = PmOperationPlan::create($data)->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']);
+        $plan = PmOperationPlan::create($data)->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']);
 
         return response()->json(['plan' => $this->presentPlan($plan)], 201);
     }
@@ -133,7 +133,7 @@ class PmOperationWorkspaceController extends Controller
             $plan->fill($data)->save();
         });
 
-        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
+        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
     }
 
     public function transitionPlan(Request $request, PmOperationPlan $plan): JsonResponse
@@ -175,7 +175,7 @@ class PmOperationWorkspaceController extends Controller
             $plan->save();
         });
 
-        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
+        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
     }
 
     /**
@@ -217,7 +217,7 @@ class PmOperationWorkspaceController extends Controller
             $row->save();
         });
 
-        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
+        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
     }
 
     /**
@@ -252,7 +252,7 @@ class PmOperationWorkspaceController extends Controller
             $row->save();
         });
 
-        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
+        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
     }
 
     /** A task with no saved checklist uses its description lines, or its title. Must match checklistOf() in progress.ts. */
@@ -285,7 +285,7 @@ class PmOperationWorkspaceController extends Controller
         $copy->updated_by = $request->user()?->id;
         $copy->save();
 
-        return response()->json(['plan' => $this->presentPlan($copy->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))], 201);
+        return response()->json(['plan' => $this->presentPlan($copy->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))], 201);
     }
 
     public function deletePlan(PmOperationPlan $plan): JsonResponse
@@ -336,6 +336,13 @@ class PmOperationWorkspaceController extends Controller
             'proposed_tasks.*.checklist' => 'sometimes|nullable|array|max:100',
             'proposed_tasks.*.checklist.*.text' => 'required|string|max:500',
             'proposed_tasks.*.checklist.*.done' => 'boolean',
+            'proposed_tasks.*.work_suggestions' => 'sometimes|nullable|array|max:12',
+            'proposed_tasks.*.work_suggestions.*.title' => 'required|string|max:200',
+            'proposed_tasks.*.work_suggestions.*.description' => 'nullable|string|max:5000',
+            'proposed_tasks.*.work_suggestions.*.priority' => ['nullable', Rule::in(self::PRIORITIES)],
+            'proposed_tasks.*.work_suggestions.*.acceptance_criteria' => 'sometimes|nullable|array|max:20',
+            'proposed_tasks.*.work_suggestions.*.acceptance_criteria.*' => 'string|max:500',
+            'proposed_tasks.*.work_suggestions.*.dependencies' => 'nullable|string|max:2000',
             'proposed_tasks.*.task_links' => 'sometimes|nullable|array|max:50',
             'proposed_tasks.*.task_links.*.task_id' => 'required|string|max:100',
             'proposed_tasks.*.task_links.*.card_id' => 'required|integer|min:1',
@@ -428,7 +435,7 @@ class PmOperationWorkspaceController extends Controller
         return [
             'id' => $plan->id, 'business_id' => $plan->business_id,
             'business' => $plan->business ? ['id' => $plan->business->id, 'name' => $plan->business->name, 'slug' => $plan->business->slug] : null,
-            'goal_id' => $plan->goal_id, 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'target_date' => $target] : null,
+            'goal_id' => $plan->goal_id, 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
             'title' => $plan->title, 'priority' => $plan->priority, 'effective_priority' => $effective,
             'status' => $plan->status, 'objective' => $plan->objective, 'background' => $plan->background,
             'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $this->presentProposedTasks($plan->proposed_tasks ?? []),
