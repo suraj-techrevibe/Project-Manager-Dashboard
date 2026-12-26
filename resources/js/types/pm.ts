@@ -268,6 +268,7 @@ export interface PmOperationTask {
   priority?:PmOperationPriority; notes?:string|null; checklist?:PmOperationCheck[]|null;
   /** Real Taskmandu work linked to this strategy phase. Never changes checklist ticks. */
   task_links?:PmOperationTaskLink[]|null;
+  work_suggestions?:PmOperationWorkSuggestion[]|null;
 }
 export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
