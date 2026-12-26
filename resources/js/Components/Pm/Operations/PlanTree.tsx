@@ -320,7 +320,7 @@ export default function PlanTree(props: PlanTreeProps) {
           title: phase.title,
           description,
           priority,
-          dueDate: phase.due_date ?? '',
+          ...(phase.due_date ? { dueDate: phase.due_date } : {}),
           ...(preferredProject ? { projectId: preferredProject.project_id, projectName: preferredProject.project_name, projectConfirmed: true } : {}),
         }]}
         onClose={() => setDispatch(null)}
