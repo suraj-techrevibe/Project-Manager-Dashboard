@@ -340,7 +340,7 @@ class PmOperationWorkspaceController extends Controller
             'proposed_tasks.*.task_links.*.task_id' => 'required|string|max:100',
             'proposed_tasks.*.task_links.*.card_id' => 'required|integer|min:1',
             'proposed_tasks.*.task_links.*.title' => 'sometimes|nullable|string|max:200',
-            'proposed_tasks.*.task_links.*.url' => 'sometimes|nullable|url|max:1000',
+            'proposed_tasks.*.task_links.*.url' => 'sometimes|nullable|string|max:1000',
             'proposed_tasks.*.task_links.*.project_name' => 'sometimes|nullable|string|max:200',
             'proposed_tasks.*.task_links.*.status' => 'sometimes|nullable|string|max:100',
             'proposed_tasks.*.task_links.*.assignee' => 'sometimes|nullable|string|max:160',
