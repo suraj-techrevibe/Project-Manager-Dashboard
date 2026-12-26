@@ -70,6 +70,7 @@ class PmOperationDiscoveryTest extends TestCase
         $planId = $this->postJson('/pm/api/operation/plans', [
             'title' => 'Cleaning business strategy',
             'objective' => 'Initial objective',
+            'additional_notes' => 'Preserve this owner-provided note during AI apply.',
             'proposed_tasks' => [[
                 'title' => 'Original phase',
                 'checklist' => [['text' => 'Original strategy check', 'done' => false]],
@@ -114,6 +115,7 @@ class PmOperationDiscoveryTest extends TestCase
 
         $plan = PmOperationPlan::findOrFail($planId);
         $this->assertSame('Create a consistent digital operating workflow.', $plan->objective);
+        $this->assertSame('Preserve this owner-provided note during AI apply.\n\nSuccess measures:\n- Reduce enquiry response time\n\nAssumptions to verify:\n- Current spreadsheet data can be exported\n\nInformation still needed:\n- Existing accounting software\n\nOwner follow-up questions:\n- Which accounting tool is used?', $plan->additional_notes);
         $this->assertSame('Business research and discovery', $plan->proposed_tasks[0]['title']);
         $this->assertSame('Map customer enquiry workflow', $plan->proposed_tasks[0]['work_suggestions'][0]['title']);
         $this->assertDatabaseHas('pm_operation_plan_revisions', [
