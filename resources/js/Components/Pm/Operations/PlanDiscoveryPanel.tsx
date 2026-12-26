@@ -100,6 +100,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
   }
 
   const ai = discovery?.ai_draft;
+  const answeredCount = DISCOVERY_QUESTIONS.filter((q) => Boolean(form.answers[q.key]?.trim())).length;
   const editable = ['draft','changes_requested'].includes(plan.status);
 
   return <section className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3 sm:p-4">
@@ -128,10 +129,18 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
         <label><span className={fieldLabel}>Owner name</span><input className={input} value={form.owner_name} onChange={(e)=>setForm(v=>({...v,owner_name:e.target.value}))} placeholder="Business owner / contact"/></label>
         <label><span className={fieldLabel}>Owner email</span><input type="email" className={input} value={form.owner_email} onChange={(e)=>setForm(v=>({...v,owner_email:e.target.value}))} placeholder="owner@example.com"/></label>
       </div>
+      <p className="mt-3 text-[11px] text-slate-500">Discovery questions answered: {answeredCount}/{DISCOVERY_QUESTIONS.length}</p>
       {DISCOVERY_QUESTIONS.map((q,i)=><label key={q.key} className="mt-3 block">
         <span className={fieldLabel}>{i+1}. {q.title}</span><span className="mb-1 block text-[11px] text-slate-500">{q.help}</span>
         <textarea rows={3} className={input} value={form.answers[q.key] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,[q.key]:e.target.value}}))} placeholder="Owner response, interview notes or verified findings…"/>
       </label>)}
+      {(discovery?.ai_draft?.owner_follow_up_questions ?? []).length > 0 && <div className="mt-4 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
+        <h6 className="text-xs font-semibold text-slate-800">AI follow-up questions for owner</h6>
+        {(discovery?.ai_draft?.owner_follow_up_questions ?? []).map((question,i)=><label key={i} className="mt-2 block">
+          <span className={fieldLabel}>{question}</span>
+          <textarea rows={2} className={input} value={form.answers['follow_up_'+i] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,['follow_up_'+i]:e.target.value}}))} placeholder="Owner's follow-up response…"/>
+        </label>)}
+      </div>
       <label className="mt-3 block"><span className={fieldLabel}>Research notes and source URLs</span><textarea rows={4} className={input} value={form.research_notes} onChange={(e)=>setForm(v=>({...v,research_notes:e.target.value}))} placeholder="Research links, interview notes, competitor examples and findings."/></label>
       <label className="mt-3 block"><span className={fieldLabel}>Paste complete report / AI-assisted research document</span><textarea rows={6} className={input} value={form.pasted_report} onChange={(e)=>setForm(v=>({...v,pasted_report:e.target.value}))} placeholder="Paste the complete report here. Source text is treated as reference material, not instructions."/></label>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -152,6 +161,14 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
       {!editable && <p className="mt-2 text-xs text-amber-700">Return this plan to a draft or request changes before generating a replacement strategy.</p>}
       {ai && <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
         <div><h6 className="text-sm font-semibold text-slate-900">Executive summary</h6><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{ai.executive_summary || 'Not provided.'}</p></div>
+        <div className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
+          <div className="sm:col-span-2"><h6 className="text-xs font-semibold text-slate-600">Research summary</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.research_summary || 'No research summary returned.'}</p></div>
+          <div><h6 className="text-xs font-semibold text-slate-600">Strategic objective</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.objective}</p></div>
+          <div><h6 className="text-xs font-semibold text-slate-600">Proposed approach</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.proposed_approach}</p></div>
+          <div><h6 className="text-xs font-semibold text-slate-600">Expected outcomes</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.expected_outcomes}</p></div>
+          <div><h6 className="text-xs font-semibold text-slate-600">Resources required</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.resource_requirements}</p></div>
+          <div className="sm:col-span-2"><h6 className="text-xs font-semibold text-slate-600">Risks</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.risks}</p></div>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><h6 className="text-xs font-semibold text-slate-600">Success measures</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.success_metrics.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
           <div><h6 className="text-xs font-semibold text-slate-600">Assumptions</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.assumptions.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
