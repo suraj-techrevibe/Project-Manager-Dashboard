@@ -113,7 +113,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <div><span className={fieldLabel}>Business</span><p className="text-sm text-slate-800">{plan.business?.name || 'Not linked to a business'}</p></div>
         <div><span className={fieldLabel}>Linked goal</span><p className="text-sm text-slate-800">{plan.goal?.title || 'Independent plan'}</p></div>
-        <div className="sm:col-span-2"><span className={fieldLabel}>Plan objective / expected outcome</span><p className="whitespace-pre-wrap text-sm text-slate-700">{plan.objective || plan.goal?.title || 'Add the objective in Edit plan.'}</p></div>
+        <div className="sm:col-span-2"><span className={fieldLabel}>Plan objective / expected outcome</span><p className="whitespace-pre-wrap text-sm text-slate-700">{plan.objective || plan.goal?.description || plan.goal?.title || 'Add the objective in Edit plan.'}</p></div>
       </div>
       <p className="mt-2 text-xs text-slate-500">Use Edit on the plan to maintain the business problem, objective, priority and target date.</p>
     </div>
@@ -123,7 +123,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
         <div><h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Owner discovery</h5><p className="mt-1 text-xs text-slate-500">You can enter the answers yourself or send the owner a secure form link.</p></div>
         <button type="button" className={button} onClick={()=>void share()}>Create owner form link ↗</button>
       </div>
-      {shareUrl && <div className="mt-2 rounded-lg bg-slate-50 p-2"><p className="break-all text-xs text-indigo-700">{shareUrl}</p><button type="button" className="mt-1 text-xs font-semibold text-indigo-700 underline" onClick={()=>void navigator.clipboard.writeText(shareUrl)}>Copy link</button></div>}
+      {shareUrl && <div className="mt-2 rounded-lg bg-slate-50 p-2"><p className="break-all text-xs text-indigo-700">{shareUrl}</p><button type="button" className="mt-1 text-xs font-semibold text-indigo-700 underline" onClick={()=>void navigator.clipboard.writeText(shareUrl).catch(()=>setNotice('Select and copy the link above.'))}>Copy link</button></div>}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label><span className={fieldLabel}>Owner name</span><input className={input} value={form.owner_name} onChange={(e)=>setForm(v=>({...v,owner_name:e.target.value}))} placeholder="Business owner / contact"/></label>
         <label><span className={fieldLabel}>Owner email</span><input type="email" className={input} value={form.owner_email} onChange={(e)=>setForm(v=>({...v,owner_email:e.target.value}))} placeholder="owner@example.com"/></label>
@@ -140,7 +140,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
         </label>
         {uploading && <span className="text-xs text-slate-500">Uploading…</span>}
       </div>
-      {discovery?.documents?.length ? <ul className="mt-2 space-y-1">{discovery.documents.map((doc,i)=><li key={i} className="text-xs"><a className="text-indigo-700 underline" href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a><span className="ml-2 text-slate-500">{doc.size}</span></li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No documents uploaded yet. Pasting the report is always available if storage is not configured.</p>}
+      {discovery?.documents?.length ? <ul className="mt-2 space-y-1">{discovery.documents.map((doc,i)=><li key={i} className="text-xs">{doc.url ? <a className="text-indigo-700 underline" href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a> : <span className="font-medium text-slate-700">{doc.name}</span>}<span className="ml-2 text-slate-500">{doc.size}</span>{doc.storage_note && <p className="mt-1 text-amber-700">{doc.storage_note}</p>}</li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No documents uploaded yet. Pasting the report is always available if storage is not configured.</p>}
       {discovery?.submitted_at && <p className="mt-2 text-xs text-emerald-700">Owner submitted responses · {discovery.submitted_at.slice(0,16).replace('T',' ')}</p>}
     </div>}
 
