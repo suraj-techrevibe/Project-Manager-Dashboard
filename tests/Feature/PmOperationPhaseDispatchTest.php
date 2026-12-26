@@ -93,6 +93,7 @@ class PmOperationPhaseDispatchTest extends TestCase
             'card_id' => $card->id,
         ])->assertUnprocessable();
 
-        $this->assertSame([], $planId ? \App\Models\PmOperationPlan::findOrFail($planId)->proposed_tasks[0]['task_links'] ?? [] : []);
+        $phase = \App\Models\PmOperationPlan::findOrFail($planId)->proposed_tasks[0];
+        $this->assertArrayNotHasKey('task_links', $phase);
     }
 }
