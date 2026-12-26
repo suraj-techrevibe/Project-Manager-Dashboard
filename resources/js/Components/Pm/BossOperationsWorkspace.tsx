@@ -310,7 +310,7 @@ export default function BossOperationsWorkspace() {
                 <input className={field+' md:col-span-2'} placeholder="Internal notes" value={t.notes??''} onChange={(e)=>updateTask(i,{notes:e.target.value})}/>
               </div>
             </details>
-          </div></div></div>)}
+          </div></div>)}
           {(planForm.proposed_tasks??[]).length===0 && <p className="mt-2 text-sm text-slate-500">No phases yet. Add the major outcomes the team needs to deliver. No tasks are created until you choose work from an approved phase.</p>}
         </div>
         <details className="mt-5 border-t border-slate-100 pt-4"><summary className="cursor-pointer text-sm font-semibold text-slate-700">Optional: detailed timeline</summary><div className="mt-5 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><h4 className="font-semibold text-slate-900">Timeline milestones</h4><button type="button" className={secondary} onClick={()=>setPlanField('timeline',[...(planForm.timeline??[]),{milestone:'',date:null,notes:''}])}>+ Add milestone</button></div>
