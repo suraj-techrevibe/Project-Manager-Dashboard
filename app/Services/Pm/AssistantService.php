@@ -215,7 +215,7 @@ TXT;
         }
         try {
             $draft = json_decode(substr($raw, $start, $end - $start + 1), true, 512, JSON_THROW_ON_ERROR);
-        } catch (\\JsonException) {
+        } catch (\JsonException) {
             throw new RuntimeException('AI returned unreadable JSON. Try generating the strategy again.');
         }
         if (! is_array($draft)) {
