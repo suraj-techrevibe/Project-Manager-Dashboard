@@ -273,7 +273,7 @@ export interface PmOperationMilestone { milestone:string; date?:string|null; not
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
 export interface PmOperationPlan {
   id:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; goal_id:number|null;
-  goal:{id:number;title:string;target_date:string|null}|null; title:string; priority:PmOperationPriority; effective_priority:string;
+  goal:{id:number;title:string;description?:string|null;target_date:string|null}|null; title:string; priority:PmOperationPriority; effective_priority:string;
   status:'draft'|'submitted_for_approval'|'changes_requested'|'approved'|'rejected'|'in_progress'|'completed'|'archived';
   objective:string|null; background:string|null; proposed_approach:string|null; proposed_tasks:PmOperationTask[];
   timeline:PmOperationMilestone[]; resource_requirements:string|null; expected_outcomes:string|null; risks:string|null;
