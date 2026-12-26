@@ -73,13 +73,21 @@ class PmOperationDiscoveryController extends Controller
 
     public function uploadDocument(Request $request, PmOperationPlan $plan): JsonResponse
     {
+        return $this->storeDocument($request, $this->record($plan, $request), false);
+    }
+
+    public function publicUploadDocument(Request $request, string $token): JsonResponse
+    {
+        return $this->storeDocument($request, $this->findByToken($token), true);
+    }
+
+    private function storeDocument(Request $request, PmOperationDiscovery $discovery, bool $public): JsonResponse
+    {
         $maxKb = max(1, (int) config('services.r2.max_mb', 10)) * 1024;
-        $request->validate([
-            'file' => ['required', 'file', 'max:'.$maxKb, 'mimes:pdf,docx,txt,md,csv'],
-        ]);
+        $request->validate(['file' => ['required', 'file', 'max:'.$maxKb, 'mimes:pdf,docx,txt,md,csv']]);
 
         if (! $this->r2->configured()) {
-            return response()->json(['message' => 'Document storage is not configured. Set the Cloudflare R2 Object Read & Write credentials in Render. You can still paste the complete report below.'], 503);
+            return response()->json(['message' => 'Document storage is not configured. Set Cloudflare R2 Object Read & Write credentials in Render. You can still paste the complete report into the form.'], 503);
         }
 
         $file = $request->file('file');
@@ -101,9 +109,8 @@ class PmOperationDiscoveryController extends Controller
             return response()->json(['message' => "Couldn't upload the document to Cloudflare R2. ".$e->getMessage()], 502);
         }
 
-        $discovery = $this->record($plan, $request);
         $documents = $discovery->documents ?? [];
-        $documents[] = [
+        $document = [
             'name' => mb_substr($file->getClientOriginalName(), 0, 200),
             'size' => $this->human((int) $file->getSize()),
             'url' => $this->r2->publicUrl($key),
@@ -111,11 +118,15 @@ class PmOperationDiscoveryController extends Controller
             'uploaded_at' => now()->toIso8601String(),
             'extracted_text' => Str::limit(trim($extracted), 30000, ''),
         ];
+        $documents[] = $document;
         $discovery->documents = array_slice($documents, -20);
         $discovery->updated_by = $request->user()?->id;
         $discovery->save();
 
-        return response()->json(['discovery' => $this->present($discovery->fresh())], 201);
+        $publicDocument = collect($document)->except('extracted_text')->all();
+        return response()->json($public
+            ? ['document' => $publicDocument]
+            : ['discovery' => $this->present($discovery->fresh())], 201);
     }
 
     public function generate(Request $request, PmOperationPlan $plan): JsonResponse
@@ -229,6 +240,8 @@ class PmOperationDiscoveryController extends Controller
             'owner_email' => $discovery->owner_email,
             'answers' => $discovery->answers ?? [],
             'research_notes' => $discovery->research_notes,
+            'pasted_report' => $discovery->pasted_report,
+            'documents' => collect($discovery->documents ?? [])->map(fn ($doc) => collect($doc)->except('extracted_text')->all())->values()->all(),
             'submitted_at' => $discovery->submitted_at?->toIso8601String(),
         ]);
     }
@@ -242,6 +255,7 @@ class PmOperationDiscoveryController extends Controller
             'answers' => 'required|array|max:30',
             'answers.*' => 'nullable|string|max:12000',
             'research_notes' => 'nullable|string|max:30000',
+            'pasted_report' => 'nullable|string|max:100000',
             'submit' => 'nullable|boolean',
         ]);
 
@@ -249,6 +263,7 @@ class PmOperationDiscoveryController extends Controller
         $discovery->owner_email = $data['owner_email'] ?? null;
         $discovery->answers = $data['answers'];
         $discovery->research_notes = $data['research_notes'] ?? null;
+        $discovery->pasted_report = $data['pasted_report'] ?? null;
         if (! empty($data['submit'])) $discovery->submitted_at = now();
         $discovery->save();
 
