@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { pmApi } from '../lib/pmApi';
 import { DISCOVERY_QUESTIONS } from '../Components/Pm/Operations/discoveryQuestions';
+import type { PmOperationDiscoveryDocument } from '../types/pm';
 
 type Props = { token: string };
 type FormData = { owner_name: string; owner_email: string; answers: Record<string, string>; research_notes: string; pasted_report: string };
@@ -10,7 +11,7 @@ const label = 'mb-1 block text-sm font-medium text-slate-800';
 
 export default function OwnerDiscovery({ token }: Props) {
   const [form, setForm] = useState<FormData>(empty);
-  const [documents, setDocuments] = useState<{name:string;size:string;url:string;uploaded_at:string}[]>([]);
+  const [documents, setDocuments] = useState<PmOperationDiscoveryDocument[]>([]);
   const [planTitle, setPlanTitle] = useState('Business discovery');
   const [businessName, setBusinessName] = useState<string|null>(null);
   const [loading, setLoading] = useState(true);
