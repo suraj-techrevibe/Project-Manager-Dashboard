@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PmCard;
 use App\Models\PmOperationGoal;
 use App\Models\PmOperationPlan;
 use App\Models\PmOperationPlanRevision;
@@ -219,6 +220,41 @@ class PmOperationWorkspaceController extends Controller
         return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
     }
 
+    /**
+     * Link a Taskmandu task created from the standard global task composer to one strategy phase.
+     * The phase checklist is intentionally untouched: strategy progress and delivery progress are separate.
+     */
+    public function linkPhaseTask(Request $request, PmOperationPlan $plan, int $phase): JsonResponse
+    {
+        abort_unless(in_array($plan->status, ['approved', 'in_progress'], true), 422, 'Approve the plan before dispatching development work.');
+        $data = $request->validate([
+            'task_id' => 'required|string|max:100',
+            'card_id' => 'required|integer|exists:pm_cards,id',
+        ]);
+        $card = PmCard::query()->whereKey($data['card_id'])->where('task_id', $data['task_id'])->first();
+        abort_unless($card, 422, 'The Taskmandu task record could not be matched. Refresh the task sync before linking.');
+
+        DB::transaction(function () use ($request, $plan, $phase, $card) {
+            $row = PmOperationPlan::query()->lockForUpdate()->findOrFail($plan->id);
+            abort_unless(in_array($row->status, ['approved', 'in_progress'], true), 422, 'Approve the plan before dispatching development work.');
+            $phases = $row->proposed_tasks ?? [];
+            abort_unless(array_key_exists($phase, $phases), 404, 'That strategy phase no longer exists. Refresh the plan and try again.');
+
+            $links = $phases[$phase]['task_links'] ?? [];
+            $entry = ['task_id' => (string) $card->task_id, 'card_id' => (int) $card->id, 'title' => $card->title];
+            $existing = collect($links)->search(fn ($link) => (string) ($link['task_id'] ?? '') === (string) $card->task_id);
+            if ($existing === false) $links[] = $entry;
+            else $links[$existing] = $entry;
+
+            $phases[$phase]['task_links'] = array_values($links);
+            $row->proposed_tasks = $phases;
+            $row->updated_by = $request->user()?->id;
+            $row->save();
+        });
+
+        return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,target_date', 'revisions']))]);
+    }
+
     /** A task with no saved checklist uses its description lines, or its title. Must match checklistOf() in progress.ts. */
     private function checklistOf(array $task): array
     {
@@ -237,6 +273,8 @@ class PmOperationWorkspaceController extends Controller
         // A copy starts with nothing ticked.
         $copy->proposed_tasks = array_map(function (array $task) {
             if (!empty($task['checklist'])) $task['checklist'] = array_map(fn ($item) => array_merge($item, ['done' => false]), $task['checklist']);
+            // Duplicated strategies start with no links to existing live Taskmandu work.
+            $task['task_links'] = [];
             return $task;
         }, $plan->proposed_tasks ?? []);
         $copy->timeline = array_map(fn (array $milestone) => array_merge($milestone, ['done' => false]), $plan->timeline ?? []);
@@ -298,6 +336,10 @@ class PmOperationWorkspaceController extends Controller
             'proposed_tasks.*.checklist' => 'sometimes|nullable|array|max:100',
             'proposed_tasks.*.checklist.*.text' => 'required|string|max:500',
             'proposed_tasks.*.checklist.*.done' => 'boolean',
+            'proposed_tasks.*.task_links' => 'sometimes|nullable|array|max:50',
+            'proposed_tasks.*.task_links.*.task_id' => 'required|string|max:100',
+            'proposed_tasks.*.task_links.*.card_id' => 'required|integer|min:1',
+            'proposed_tasks.*.task_links.*.title' => 'sometimes|nullable|string|max:200',
             'timeline' => 'sometimes|array|max:100',
             'timeline.*.done' => 'sometimes|boolean',
             'timeline.*.milestone' => 'required_with:timeline|string|max:200',
@@ -349,6 +391,31 @@ class PmOperationWorkspaceController extends Controller
         ];
     }
 
+    /** Decorate saved Taskmandu IDs with the latest locally synced task state. */
+    private function presentProposedTasks(array $phases): array
+    {
+        $ids = collect($phases)->flatMap(fn ($phase) => (array) ($phase['task_links'] ?? []))
+            ->pluck('card_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
+        $cards = $ids->isEmpty()
+            ? collect()
+            : PmCard::query()->whereIn('id', $ids)->get()->keyBy('id');
+
+        return array_map(function (array $phase) use ($cards) {
+            $phase['task_links'] = collect($phase['task_links'] ?? [])->map(function ($link) use ($cards) {
+                $card = $cards->get((int) ($link['card_id'] ?? 0));
+                return array_merge($link, [
+                    'title' => $card?->title ?? ($link['title'] ?? 'Taskmandu task'),
+                    'url' => $card?->url,
+                    'project_name' => $card?->project_name,
+                    'status' => $card?->status,
+                    'assignee' => $card?->assignee,
+                    'due_at' => $card?->due_at?->toDateString(),
+                ]);
+            })->values()->all();
+            return $phase;
+        }, $phases);
+    }
+
     private function presentPlan(PmOperationPlan $plan): array
     {
         $target = $plan->goal?->target_date?->toDateString();
@@ -359,7 +426,7 @@ class PmOperationWorkspaceController extends Controller
             'goal_id' => $plan->goal_id, 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'target_date' => $target] : null,
             'title' => $plan->title, 'priority' => $plan->priority, 'effective_priority' => $effective,
             'status' => $plan->status, 'objective' => $plan->objective, 'background' => $plan->background,
-            'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $plan->proposed_tasks ?? [],
+            'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $this->presentProposedTasks($plan->proposed_tasks ?? []),
             'timeline' => $plan->timeline ?? [], 'resource_requirements' => $plan->resource_requirements,
             'expected_outcomes' => $plan->expected_outcomes, 'risks' => $plan->risks,
             'boss_comments' => $plan->boss_comments, 'approval_notes' => $plan->approval_notes,
