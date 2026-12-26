@@ -58,6 +58,7 @@ Route::get('/owner-discovery/{token}', [PmOperationDiscoveryController::class, '
 Route::middleware('throttle:30,1')->prefix('pm/api/public')->group(function () {
     Route::get('discovery/{token}', [PmOperationDiscoveryController::class, 'publicShow'])->where('token', '[A-Za-z0-9]{40,80}');
     Route::put('discovery/{token}', [PmOperationDiscoveryController::class, 'publicUpdate'])->where('token', '[A-Za-z0-9]{40,80}');
+    Route::post('discovery/{token}/documents', [PmOperationDiscoveryController::class, 'publicUploadDocument'])->where('token', '[A-Za-z0-9]{40,80}')->middleware('throttle:10,1');
 });
 
 Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->group(function () {
