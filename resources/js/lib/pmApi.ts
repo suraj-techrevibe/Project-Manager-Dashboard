@@ -46,6 +46,8 @@ import type {
   PmOperationPlan,
   PmOperationPlanInput,
   PmOperationTick,
+  PmOperationDiscovery,
+  PmOperationDiscoveryDraft,
   AssistantReply,
   AssistantStatus,
   AssistantActionResult,
@@ -184,6 +186,26 @@ export const pmApi = {
     api.patch<{ key: string; tick: CheckinTick | null }>('/checkin/ticks', body),
   checkinSeen: (body: { view: 'team' | 'project'; name: string; weight: number; items: CheckinSeen['items'] }) => api.post<{ key: string; seen: CheckinSeen }>('/checkin/seen', body),
   checkinReset: (keys: string[]) => api.post<{ cleared: number }>('/checkin/reset', { keys }),
+  operationDiscovery: (id: number) => api.get<{ discovery: PmOperationDiscovery }>(`/operation/plans/${id}/discovery`),
+  updateOperationDiscovery: (id: number, data: Partial<Pick<PmOperationDiscovery, 'owner_name'|'owner_email'|'answers'|'research_notes'|'pasted_report'>>) =>
+    api.patch<{ discovery: PmOperationDiscovery }>(`/operation/plans/${id}/discovery`, data),
+  createOperationDiscoveryLink: (id: number) =>
+    api.post<{ url: string; expires_at: string }>(`/operation/plans/${id}/discovery/share-link`),
+  uploadOperationDiscoveryDocument: (id: number, file: File) => {
+    const body = new FormData(); body.append('file', file);
+    return api.post<{ discovery: PmOperationDiscovery }>(`/operation/plans/${id}/discovery/documents`, body);
+  },
+  generateOperationAiDraft: (id: number) =>
+    api.post<{ draft: PmOperationDiscoveryDraft; generated_at: string; provider: string|null; model: string|null }>(`/operation/plans/${id}/generate-ai-draft`),
+  applyOperationAiDraft: (id: number) =>
+    api.post<{ applied: boolean }>(`/operation/plans/${id}/apply-ai-draft`),
+  restoreOperationPlanRevision: (planId: number, revisionId: number) =>
+    api.post<{ restored: boolean }>(`/operation/plans/${planId}/revisions/${revisionId}/restore`),
+  publicOperationDiscovery: (token: string) =>
+    api.get<{ plan_title: string; business_name: string|null; owner_name: string|null; owner_email: string|null; answers: Record<string,string>; research_notes: string|null; submitted_at: string|null }>(`/public/discovery/${token}`),
+  savePublicOperationDiscovery: (token: string, data: { owner_name: string; owner_email?: string|null; answers: Record<string,string>; research_notes?: string|null; submit?: boolean }) =>
+    api.put<{ saved: boolean; submitted_at: string|null }>(`/public/discovery/${token}`, data),
+
   operationPlans: (params: Record<string, string> = {}) => api.get<{ plans: PmOperationPlan[] }>('/operation/plans', { params }),
   createOperationPlan: (data: PmOperationPlanInput) => api.post<{ plan: PmOperationPlan }>('/operation/plans', data),
   updateOperationPlan: (id: number, data: Partial<PmOperationPlanInput>) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}`, data),
