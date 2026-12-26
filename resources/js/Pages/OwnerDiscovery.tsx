@@ -44,7 +44,7 @@ export default function OwnerDiscovery({ token }: Props) {
   }, [token]);
 
   useEffect(() => {
-    if (!ready || submitted || !form.owner_name.trim()) return;
+    if (!ready || !form.owner_name.trim()) return;
     const timer = window.setTimeout(async () => {
       setSaving(true);
       try {
@@ -123,16 +123,16 @@ export default function OwnerDiscovery({ token }: Props) {
         <label className="mt-4 block"><span className={label}>Paste an existing report or AI-assisted research document</span><textarea className={input} rows={8} value={form.pasted_report} onChange={(e)=>setForm(v=>({...v,pasted_report:e.target.value}))} placeholder="Paste the complete report here. Keep source links and findings where possible."/></label>
         <div className="mt-4">
           <span className={label}>Upload supporting files</span>
-          <input type="file" accept=".docx,.pdf,.txt,.md,.csv" disabled={uploading || submitted} onChange={(e)=>{void upload(e.target.files?.[0]);e.currentTarget.value='';}} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm"/>
+          <input type="file" accept=".docx,.pdf,.txt,.md,.csv" disabled={uploading} onChange={(e)=>{void upload(e.target.files?.[0]);e.currentTarget.value='';}} className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm"/>
           <p className="mt-1 text-xs text-slate-500">Accepted: Word (.docx), PDF, TXT, Markdown and CSV. If upload is unavailable, paste the report above.</p>
           {uploading && <p className="mt-2 text-xs text-slate-500">Uploading and extracting text…</p>}
-          {documents.length>0 && <ul className="mt-2 space-y-1">{documents.map((d,i)=><li key={i} className="text-xs"><a className="text-indigo-700 underline" href={d.url} target="_blank" rel="noreferrer">{d.name}</a><span className="ml-2 text-slate-500">{d.size}</span></li>)}</ul>}
+          {documents.length>0 && <ul className="mt-2 space-y-1">{documents.map((d,i)=><li key={i} className="text-xs">{d.url ? <a className="text-indigo-700 underline" href={d.url} target="_blank" rel="noreferrer">{d.name}</a> : <span className="font-medium text-slate-700">{d.name}</span>}<span className="ml-2 text-slate-500">{d.size}</span>{d.storage_note && <p className="mt-1 text-amber-700">{d.storage_note}</p>}</li>)}</ul>}
         </div>
       </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <span className="text-xs text-slate-500">{saving ? 'Saving…' : submitted ? 'Submitted' : 'Autosave enabled'}</span>
-        <button type="button" onClick={()=>void submit()} disabled={saving || uploading || submitted} className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{submitted ? 'Responses submitted' : 'Submit discovery responses'}</button>
+        <button type="button" onClick={()=>void submit()} disabled={saving || uploading} className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{submitted ? 'Save / submit updates' : 'Submit discovery responses'}</button>
       </footer>
     </div>
   </main>;
