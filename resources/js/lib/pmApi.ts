@@ -48,6 +48,7 @@ import type {
   PmOperationTick,
   PmOperationDiscovery,
   PmOperationDiscoveryDraft,
+  PmOperationDiscoveryDocument,
   AssistantReply,
   AssistantStatus,
   AssistantActionResult,
