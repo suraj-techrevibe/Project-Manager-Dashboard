@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Linkify from '../Linkify';
+import { TaskComposerModal } from '../TaskComposer';
 import { pmApi } from '../../../lib/pmApi';
 import { visitPm } from '../../../lib/pmNav';
 import type { PmBusiness, PmOperationGoal, PmOperationPlan, PmOperationTick } from '../../../types/pm';
@@ -40,10 +41,10 @@ export type PlanTreeProps = {
   onDuplicatePlan: (plan: PmOperationPlan) => void;
   onDeletePlan: (plan: PmOperationPlan) => void;
   onTransition: (plan: PmOperationPlan, status: string) => void;
+  onPlanUpdated: (plan: PmOperationPlan) => void;
   /** A tick is being saved. */
   ticking: boolean;
   onTick: (plan: PmOperationPlan, change: PmOperationTick) => void;
-  onCopyTasks: (plan: PmOperationPlan) => void;
   onBusinessesChanged: (next: PmBusiness[], notice: string) => void;
   onError: (message: string) => void;
 };
@@ -65,6 +66,7 @@ export default function PlanTree(props: PlanTreeProps) {
   const [form, setForm] = useState<{ id: number | null; name: string; description: string; status: 'active' | 'paused' } | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
+  const [dispatch, setDispatch] = useState<{ plan: PmOperationPlan; phaseIndex: number } | null>(null);
   // Businesses with nothing in them stay out of the list unless asked for.
   const [showEmpty, setShowEmpty] = useState(false);
 
@@ -183,19 +185,35 @@ export default function PlanTree(props: PlanTreeProps) {
           <button type="button" className={danger} onClick={() => props.onDeletePlan(p)}>Delete</button>
         </>}/>
       {shown && <div className="border-t border-slate-100 p-3">
-        {p.proposed_tasks.length === 0 && p.timeline.length === 0 && <p className="text-sm text-slate-500">No tasks yet. Press Edit and add proposed tasks to get a checklist.</p>}
+        {p.proposed_tasks.length === 0 && p.timeline.length === 0 && <p className="text-sm text-slate-500">No strategy phases yet. Press Edit and add phases to define the work at a strategic level.</p>}
         {p.proposed_tasks.length > 0 && <div className="flex flex-col gap-2">{p.proposed_tasks.map((t, i) => {
           const list = checklistOf(t);
           const done = list.filter((c) => c.done).length;
           const taskKey = `p${p.id}t${i}`;
           const taskOpen = open[taskKey] ?? false;
+          const linked = t.task_links ?? [];
           return <div key={i} className="rounded-lg border border-slate-200">
             <Row open={taskOpen} onToggle={() => toggle(taskKey)} title={t.title} summary={{ done, total: list.length, percent: Math.round((done / list.length) * 100), health: null, reason: '' }}
-              meta={<span>{t.responsible || 'Unassigned'} · {t.due_date || 'No due date'} · {priorityLabel(t.priority || 'auto')}</span>}/>
-            {taskOpen && <ul className="border-t border-slate-100 p-2">{list.map((c, n) => <li key={n}><label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-slate-50">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300" checked={c.done} disabled={locked} onChange={(e) => props.onTick(p, { kind: 'task', index: i, item: n, text: c.text, done: e.target.checked })}/>
-              <span className={`break-words text-sm ${c.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{c.text}</span>
-            </label></li>)}</ul>}
+              meta={<span>{t.responsible || 'Unassigned role'} · {t.due_date || 'No target date'} · {priorityLabel(t.priority || 'auto')} · {linked.length} linked task(s)</span>}
+              actions={['approved', 'in_progress'].includes(p.status) ? <button type="button" className={small} onClick={() => setDispatch({ plan: p, phaseIndex: i })}>＋ Give work to devops</button> : undefined}/>
+            {taskOpen && <div className="border-t border-slate-100 p-2">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Strategy checklist · independent from Taskmandu delivery</p>
+              <ul>{list.map((c, n) => <li key={n}><label className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-slate-50">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300" checked={c.done} disabled={locked} onChange={(e) => props.onTick(p, { kind: 'task', index: i, item: n, text: c.text, done: e.target.checked })}/>
+                <span className={`break-words text-sm ${c.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{c.text}</span>
+              </label></li>)}</ul>
+              <div className="mt-3 border-t border-slate-100 pt-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Taskmandu delivery · {linked.length} task(s)</h5>
+                  <span className="text-xs text-slate-500">Synced status; does not tick the strategy checklist</span>
+                </div>
+                {linked.length > 0 ? <ul className="space-y-2">{linked.map((item) => <li key={item.task_id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2 text-xs">
+                  <span className="min-w-0 flex-1 font-medium text-slate-800">{item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="underline decoration-slate-300 underline-offset-2">{item.title}</a> : item.title}</span>
+                  <Pill value={item.status || 'Status unknown'}/>
+                  <span className="text-slate-500">{item.assignee || 'Unassigned'} · {item.due_at || 'No due date'}{item.project_name ? ` · ${item.project_name}` : ''}</span>
+                </li>)}</ul> : <p className="text-xs text-slate-500">No Taskmandu work linked yet. Use “Give work to devops” to create the first task with the standard global task form.</p>}
+              </div>
+            </div>}
           </div>;
         })}</div>}
         {p.timeline.length > 0 && <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Milestones</h5>{p.timeline.map((m, i) => <label key={i} className="mt-1 flex cursor-pointer items-start gap-2 text-sm">
@@ -215,7 +233,7 @@ export default function PlanTree(props: PlanTreeProps) {
           {p.status === 'submitted_for_approval' ? <><button type="button" className={primary} onClick={() => props.onTransition(p, 'approved')}>Record approval</button><button type="button" className={secondary} onClick={() => props.onTransition(p, 'changes_requested')}>Request changes</button><button type="button" className={secondary} onClick={() => props.onTransition(p, 'rejected')}>Record rejection</button></> : null}
           {p.status === 'approved' ? <button type="button" className={primary} onClick={() => props.onTransition(p, 'in_progress')}>Start execution</button> : null}
           {p.status === 'in_progress' ? <button type="button" className={primary} onClick={() => props.onTransition(p, 'completed')}>Mark completed</button> : null}
-          {['approved', 'in_progress'].includes(p.status) && p.proposed_tasks.length > 0 ? <button type="button" className={secondary} onClick={() => props.onCopyTasks(p)}>Copy tasks & open Brief to tickets →</button> : null}
+          {/* Development tasks are dispatched individually from their strategy phase using the shared global task form. */}
           {/* submitted_for_approval and rejected plans follow the server's allowed moves. */}
           {!['archived', 'submitted_for_approval'].includes(p.status) && <button type="button" className={secondary} onClick={() => props.onTransition(p, 'archived')}>Archive</button>}
         </div>
@@ -283,6 +301,47 @@ export default function PlanTree(props: PlanTreeProps) {
       </section>;
     })}
 
+    {dispatch && (() => {
+      const phase = dispatch.plan.proposed_tasks[dispatch.phaseIndex];
+      if (!phase) return null;
+      const business = businesses.find((item) => item.id === dispatch.plan.business_id);
+      const linkedProjects = business?.project_links ?? [];
+      const preferredProject = linkedProjects.find((item) => item.is_primary) ?? (linkedProjects.length === 1 ? linkedProjects[0] : undefined);
+      const priority = phase.priority === 'urgent' ? 'Critical' : phase.priority === 'high' ? 'High' : phase.priority === 'low' ? 'Low' : 'Medium';
+      const description = [
+        phase.description,
+        phase.dependencies ? `Dependencies: ${phase.dependencies}` : '',
+        phase.notes,
+      ].filter(Boolean).join('\n\n');
+      return <TaskComposerModal
+        heading={`Give work to devops · ${phase.title}`}
+        maxTasks={1}
+        initial={[{
+          title: phase.title,
+          description,
+          priority,
+          dueDate: phase.due_date ?? '',
+          ...(preferredProject ? { projectId: preferredProject.project_id, projectName: preferredProject.project_name, projectConfirmed: true } : {}),
+        }]}
+        onClose={() => setDispatch(null)}
+        onCreated={({ results }) => {
+          const result = results.find((item) => item.index === 0) ?? results[0];
+          if (!result?.ok || !result.task_id || !result.card_id) {
+            props.onError('The Taskmandu task result did not include a linkable task ID. Check Taskmandu before trying again.');
+            return;
+          }
+          void pmApi.linkOperationPlanPhaseTask(dispatch.plan.id, dispatch.phaseIndex, {
+            task_id: result.task_id,
+            card_id: result.card_id,
+          }).then(({ data }) => {
+            props.onPlanUpdated(data.plan);
+            setDispatch(null);
+          }).catch(() => {
+            props.onError('Taskmandu created the task, but PM Dashboard could not link it to this phase. Do not create it again; refresh the plan and retry the link after checking the task in Taskmandu.');
+          });
+        }}
+      />;
+    })()}
     {form && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-3" role="dialog" aria-modal="true" aria-label="Business editor">
       <form onSubmit={saveBusiness} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
         <h3 className="text-lg font-semibold">{form.id ? 'Edit business' : 'New business'}</h3>
