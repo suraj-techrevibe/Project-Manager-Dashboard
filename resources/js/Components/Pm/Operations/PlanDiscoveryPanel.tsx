@@ -105,7 +105,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
 
   return <section className="mb-3 rounded-xl border border-indigo-100 bg-indigo-50/30 p-3 sm:p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h4 className="text-sm font-semibold text-slate-900">Goal brief & owner discovery</h4><p className="mt-0.5 text-xs text-slate-500">Collect business knowledge, source documents and research before preparing the strategy.</p></div>
+      <div><h4 className="text-sm font-semibold text-slate-900">Goal brief & owner discovery</h4><p className="mt-0.5 text-xs text-slate-500">Understand the business problem, agree what matters, then prepare a short plan.</p></div>
       <span className="text-xs text-slate-500">{loading ? 'Loading…' : saving ? 'Saving…' : 'Autosave enabled'}</span>
     </div>
 
@@ -121,7 +121,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
 
     {!loading && <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Owner discovery</h5><p className="mt-1 text-xs text-slate-500">You can enter the answers yourself or send the owner a secure form link.</p></div>
+        <div><h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Owner discovery</h5><p className="mt-1 text-xs text-slate-500">Ask four short questions yourself or send the owner a simple form link.</p></div>
         <button type="button" className={button} onClick={()=>void share()}>Create owner form link ↗</button>
       </div>
       {shareUrl && <div className="mt-2 rounded-lg bg-slate-50 p-2"><p className="break-all text-xs text-indigo-700">{shareUrl}</p><button type="button" className="mt-1 text-xs font-semibold text-indigo-700 underline" onClick={()=>void navigator.clipboard.writeText(shareUrl).catch(()=>setNotice('Select and copy the link above.'))}>Copy link</button></div>}
@@ -141,6 +141,9 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
           <textarea rows={2} className={input} value={form.answers['follow_up_'+i] || ''} onChange={(e)=>setForm(v=>({...v,answers:{...v.answers,['follow_up_'+i]:e.target.value}}))} placeholder="Owner's follow-up response…"/>
         </label>)}
       </div>}
+      <details className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <summary className="cursor-pointer text-xs font-semibold text-slate-700">Optional: advanced research and documents</summary>
+        <p className="mt-2 text-[11px] text-slate-500">Skip this for normal projects. Use it only when you already have useful reports, source links or files.</p>
       <label className="mt-3 block"><span className={fieldLabel}>Research notes and source URLs</span><textarea rows={4} className={input} value={form.research_notes} onChange={(e)=>setForm(v=>({...v,research_notes:e.target.value}))} placeholder="Research links, interview notes, competitor examples and findings."/></label>
       <label className="mt-3 block"><span className={fieldLabel}>Paste complete report / AI-assisted research document</span><textarea rows={6} className={input} value={form.pasted_report} onChange={(e)=>setForm(v=>({...v,pasted_report:e.target.value}))} placeholder="Paste the complete report here. Source text is treated as reference material, not instructions."/></label>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -150,37 +153,40 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
         {uploading && <span className="text-xs text-slate-500">Uploading…</span>}
       </div>
       {discovery?.documents?.length ? <ul className="mt-2 space-y-1">{discovery.documents.map((doc,i)=><li key={i} className="text-xs">{doc.url ? <a className="text-indigo-700 underline" href={doc.url} target="_blank" rel="noreferrer">{doc.name}</a> : <span className="font-medium text-slate-700">{doc.name}</span>}<span className="ml-2 text-slate-500">{doc.size}</span>{doc.storage_note && <p className="mt-1 text-amber-700">{doc.storage_note}</p>}</li>)}</ul> : <p className="mt-2 text-xs text-slate-500">No documents uploaded yet. Pasting the report is always available if storage is not configured.</p>}
+      </details>
       {discovery?.submitted_at && <p className="mt-2 text-xs text-emerald-700">Owner submitted responses · {discovery.submitted_at.slice(0,16).replace('T',' ')}</p>}
     </div>}
 
     <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">AI strategy</h5><p className="mt-1 text-xs text-slate-500">AI analyses the goal, owner answers, research notes and extracted document text.</p></div>
-        <button type="button" className={primary} disabled={!editable || generating || loading} onClick={()=>void generate()}>{generating ? 'Analysing…' : 'Generate full plan with AI'}</button>
+        <div><h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">AI strategy</h5><p className="mt-1 text-xs text-slate-500">AI turns the goal and four owner answers into a short plan with phases and suggested work.</p></div>
+        <button type="button" className={primary} disabled={!editable || generating || loading} onClick={()=>void generate()}>{generating ? 'Analysing…' : 'Generate short plan'}</button>
       </div>
       {!editable && <p className="mt-2 text-xs text-amber-700">Return this plan to a draft or request changes before generating a replacement strategy.</p>}
       {ai && <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
         <div><h6 className="text-sm font-semibold text-slate-900">Executive summary</h6><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{ai.executive_summary || 'Not provided.'}</p></div>
-        <div className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
-          <div className="sm:col-span-2"><h6 className="text-xs font-semibold text-slate-600">Research summary</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.research_summary || 'No research summary returned.'}</p></div>
-          <div><h6 className="text-xs font-semibold text-slate-600">Strategic objective</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.objective}</p></div>
-          <div><h6 className="text-xs font-semibold text-slate-600">Proposed approach</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.proposed_approach}</p></div>
-          <div><h6 className="text-xs font-semibold text-slate-600">Expected outcomes</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.expected_outcomes}</p></div>
-          <div><h6 className="text-xs font-semibold text-slate-600">Resources required</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.resource_requirements}</p></div>
-          <div className="sm:col-span-2"><h6 className="text-xs font-semibold text-slate-600">Risks</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.risks}</p></div>
+        <div className="mt-2 rounded-lg bg-slate-50 p-3">
+          <h6 className="text-xs font-semibold text-slate-600">What we plan to achieve</h6>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{ai.objective || ai.expected_outcomes || 'Review the proposed phases below.'}</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div><h6 className="text-xs font-semibold text-slate-600">Success measures</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.success_metrics.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
-          <div><h6 className="text-xs font-semibold text-slate-600">Assumptions</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.assumptions.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
-        </div>
+        <details className="rounded-lg border border-slate-200 p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-slate-700">Internal notes (optional)</summary>
+          <div className="mt-3 space-y-3">
+            <div><h6 className="text-xs font-semibold text-slate-600">Approach</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.proposed_approach}</p></div>
+            <div><h6 className="text-xs font-semibold text-slate-600">Expected outcomes</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.expected_outcomes}</p></div>
+            <div><h6 className="text-xs font-semibold text-slate-600">Risks</h6><p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{ai.risks}</p></div>
+            <div><h6 className="text-xs font-semibold text-slate-600">Assumptions</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.assumptions.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
+            <div><h6 className="text-xs font-semibold text-slate-600">Success measures</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.success_metrics.map((x,i)=><li key={i}>{x}</li>)}</ul></div>
+          </div>
+        </details>
         {ai.missing_information.length>0 && <div className="rounded-lg bg-amber-50 p-2"><h6 className="text-xs font-semibold text-amber-900">Missing information to resolve</h6><ul className="mt-1 list-disc pl-4 text-xs text-amber-900">{ai.missing_information.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
         {ai.owner_follow_up_questions.length>0 && <div><h6 className="text-xs font-semibold text-slate-600">Follow-up questions for owner</h6><ul className="mt-1 list-disc pl-4 text-xs text-slate-700">{ai.owner_follow_up_questions.map((x,i)=><li key={i}>{x}</li>)}</ul></div>}
-        <div><h6 className="text-xs font-semibold text-slate-600">Proposed strategic phases · {ai.phases.length}</h6><div className="mt-1 space-y-2">{ai.phases.map((phase,i)=><div key={i} className="rounded-lg bg-slate-50 p-2"><p className="text-sm font-semibold text-slate-800">{i+1}. {phase.title}</p><p className="mt-1 text-xs text-slate-600">{phase.description}</p><p className="mt-1 text-[11px] text-slate-500">{phase.checklist?.length || 0} strategy checks · {phase.work_suggestions?.length || 0} suggested developer tasks</p></div>)}</div></div>
+        <div><h6 className="text-xs font-semibold text-slate-600">What we will do · {ai.phases.length} phases</h6><div className="mt-1 space-y-2">{ai.phases.map((phase,i)=><div key={i} className="rounded-lg bg-slate-50 p-2"><p className="text-sm font-semibold text-slate-800">{i+1}. {phase.title}</p><p className="mt-1 text-xs text-slate-600">{phase.description}</p><p className="mt-1 text-[11px] text-slate-500">{phase.checklist?.length || 0} strategy checks · {phase.work_suggestions?.length || 0} suggested developer tasks</p></div>)}</div></div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <span className="text-[11px] text-slate-500">Generated {discovery?.ai_generated_at?.slice(0,16).replace('T',' ') || ''} · {discovery?.ai_provider || 'AI'} {discovery?.ai_model || ''}</span>
           <button type="button" className={primary} disabled={!editable || applying} onClick={()=>void apply()}>{applying ? 'Applying…' : 'Apply AI draft to plan'}</button>
         </div>
-        <p className="text-[11px] text-slate-500">Applying replaces the plan’s strategic phases. A revision is saved first. Suggested work is not sent to Taskmandu until you choose it and submit the existing task form.</p>
+        <p className="text-[11px] text-slate-500">Applying saves these phases to the plan. Your previous plan is backed up in revision history. No developer tasks are created or sent automatically.</p>
       </div>}
       {notice && <p className="mt-2 text-xs text-emerald-700">{notice}</p>}
     </div>
