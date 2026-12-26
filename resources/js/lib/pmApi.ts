@@ -203,7 +203,7 @@ export const pmApi = {
   restoreOperationPlanRevision: (planId: number, revisionId: number) =>
     api.post<{ restored: boolean }>(`/operation/plans/${planId}/revisions/${revisionId}/restore`),
   publicOperationDiscovery: (token: string) =>
-    api.get<{ plan_title: string; business_name: string|null; owner_name: string|null; owner_email: string|null; answers: Record<string,string>; research_notes: string|null; pasted_report: string|null; documents: PmOperationDiscoveryDocument[]; submitted_at: string|null }>(`/public/discovery/${token}`),
+    api.get<{ plan_title: string; business_name: string|null; owner_name: string|null; owner_email: string|null; answers: Record<string,string>; follow_up_questions: string[]; research_notes: string|null; pasted_report: string|null; documents: PmOperationDiscoveryDocument[]; submitted_at: string|null }>(`/public/discovery/${token}`),
   uploadPublicOperationDiscoveryDocument: (token: string, file: File) => {
     const body = new FormData(); body.append('file', file);
     return api.post<{ document: PmOperationDiscoveryDocument }>(`/public/discovery/${token}/documents`, body);
