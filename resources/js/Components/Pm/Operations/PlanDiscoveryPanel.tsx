@@ -89,15 +89,19 @@ ${rawBrief.trim()}`;
           const priority = priorities.includes(task.priority as PmOperationPriority)
             ? task.priority as PmOperationPriority
             : 'medium';
+          const description = [
+            textValue(task.description),
+            criteria.length ? ['Acceptance criteria:', ...criteria.map((item) => '- ' + item)].join('\n') : '',
+          ].filter(Boolean).join('\n\n');
           return {
             title,
-            description: textValue(task.description),
+            description,
             responsible: '',
             due_date: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
             dependencies: '',
             priority,
             notes: '',
-            checklist: criteria.map((text) => ({ text, done: false })),
+            checklist: [],
             task_links: [],
             work_suggestions: [],
           } satisfies PmOperationTask;
@@ -111,9 +115,9 @@ ${rawBrief.trim()}`;
         ? parsed.reference_urls.map(textValue).filter(Boolean)
         : [];
       const extraNotes = [
-        missing.length ? 'Clarifications to confirm:\\n- ' + missing.join('\\n- ') : '',
-        references.length ? 'Reference links:\\n- ' + references.join('\\n- ') : '',
-      ].filter(Boolean).join('\\n\\n');
+        missing.length ? 'Clarifications to confirm: ' + missing.join('; ') : '',
+        references.length ? 'Reference links: ' + references.join('; ') : '',
+      ].filter(Boolean).join('\n\n');
 
       const patch: Partial<Pick<PmOperationPlan, 'title' | 'objective' | 'background' | 'proposed_approach' | 'proposed_tasks' | 'additional_notes'>> = {
         title: textValue(parsed.title) || plan.title,
@@ -121,7 +125,7 @@ ${rawBrief.trim()}`;
         background: textValue(parsed.current_state) || plan.background || '',
         proposed_approach: textValue(parsed.requirements_summary) || plan.proposed_approach || '',
         proposed_tasks: proposedTasks.length ? proposedTasks : plan.proposed_tasks,
-        additional_notes: [plan.additional_notes, extraNotes].filter(Boolean).join('\\n\\n'),
+        additional_notes: [plan.additional_notes, extraNotes].filter(Boolean).join('\n\n'),
       };
       const { data: updated } = await pmApi.updateOperationPlan(plan.id, patch);
       onPlanUpdated(updated.plan);
@@ -174,8 +178,8 @@ ${rawBrief.trim()}`;
       {!editable && <p className="mt-2 text-xs text-amber-700">This plan is read-only. Return it to draft or request changes before replacing its brief.</p>}
 
       <div className="mt-3 border-t border-slate-100 pt-3">
-        <p className="text-xs font-semibold text-slate-700">How task creation works</p>
-        <p className="mt-1 text-xs text-slate-500">Parsed tasks appear in the plan below. Once the plan is approved, use “Give work to devops” on a task. The PM app opens its existing standard Taskmandu task composer with the title, description, priority, due date and project prefilled. You choose the owner, review the details and press Create.</p>
+        <p className="text-xs font-semibold text-slate-700">Task creation</p>
+        <p className="mt-1 text-xs text-slate-500">Parsed tasks appear below. After approval, “Give work to devops” opens the existing standard Taskmandu task form with the title, description, priority, due date and project prefilled. Select the owner, review the details and press Create.</p>
       </div>
     </section>
   );
