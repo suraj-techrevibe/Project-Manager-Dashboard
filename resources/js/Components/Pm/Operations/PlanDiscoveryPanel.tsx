@@ -37,6 +37,7 @@ export default function PlanDiscoveryPanel({ plan, onPlanUpdated, onError }: Pro
         owner_name: d.owner_name || '', owner_email: d.owner_email || '',
         answers: d.answers || {}, research_notes: d.research_notes || '', pasted_report: d.pasted_report || '',
       });
+      if (d.answers?.project_type === 'website' || d.answers?.project_type === 'dashboard') setProjectType(d.answers.project_type);
       setReady(true);
     }).catch((e:any) => onError(e?.response?.data?.message || 'Could not load owner discovery.'))
       .finally(() => live && setLoading(false));
@@ -92,7 +93,8 @@ PROJECT NOTES:
 \${rawBrief.trim()}\`;
       const { data } = await pmApi.assistantChat([{ role: 'user', content: prompt }]);
       const cleaned = data.reply.replace(/^\`\`\`(?:json)?\\s*/i, '').replace(/\\s*\`\`\`$/, '').trim();
-      const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+      const json = cleaned.match(/\\{[\\s\\S]*\\}/)?.[0] ?? cleaned;
+      const parsed = JSON.parse(json) as Record<string, unknown>;
       const val = (key: string) => typeof parsed[key] === 'string' ? String(parsed[key]).trim() : '';
       const missing = Array.isArray(parsed.missing_information) ? parsed.missing_information.filter((x): x is string => typeof x === 'string') : [];
       const nextAnswers = { ...form.answers,
