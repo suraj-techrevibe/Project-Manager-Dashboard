@@ -85,6 +85,7 @@ ${rawBrief.trim()}`;
           ? task.acceptance_criteria.map(textValue).filter(Boolean)
           : [];
         const due = textValue(task.due_date);
+        const validDueDate = due.length === 10 && due[4] === '-' && due[7] === '-' && !Number.isNaN(Date.parse(due));
         const priority = priorities.includes(task.priority as PmOperationPriority)
           ? task.priority as PmOperationPriority
           : 'medium';
