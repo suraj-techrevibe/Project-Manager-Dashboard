@@ -273,7 +273,7 @@ export default function AllTasksPanel({
     [rows]
   );
   const statuses = useMemo(() => {
-    const present = new Set(rows.flatMap((t) => [t.status, ...t.subs.map((s) => s.status)]).filter(Boolean));
+    const present = new Set(rows.map((t) => t.status).filter(Boolean));
     const known = (TASK_STATUSES as readonly string[]).filter((s) => present.has(s));
     return [...known, ...Array.from(present).filter((s) => !(TASK_STATUSES as readonly string[]).includes(s)).sort()];
   }, [rows]);
@@ -285,10 +285,11 @@ export default function AllTasksPanel({
   }, [rows]);
 
   const counts = useMemo(() => Object.fromEntries(QUICK.map((q) => [q.key, rows.filter((t) => q.test(t, today)).length])) as Record<QuickKey, number>, [rows, today]);
-  const filterActive = staff.length > 0 || status.length > 0;
-  const anyFilter = filterActive || project.length > 0 || priority.length > 0 || search.trim() !== '' || quick !== 'all';
+  // Only the staff filter looks inside sub-tasks, so only it opens and highlights them.
+  const filterActive = staff.length > 0;
+  const anyFilter = filterActive || status.length > 0 || project.length > 0 || priority.length > 0 || search.trim() !== '' || quick !== 'all';
 
-  const subMatches = (s: SubRow) => (!staff.length || s.assignees.some((a) => staff.includes(a))) && (!status.length || status.includes(s.status));
+  const subMatches = (s: SubRow) => s.assignees.some((a) => staff.includes(a));
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -297,9 +298,9 @@ export default function AllTasksPanel({
       if (!test(t, today)) return false;
       if (project.length && !project.includes(t.projectName ?? 'Standalone task')) return false;
       if (priority.length && !(t.priority && priority.includes(t.priority))) return false;
-      // Staff / status match the task itself or any of its sub-tasks.
+      // Staff matches the task or any sub-task. Status is the task's own, the one shown in its Status column.
       if (staff.length && !t.assignees.some((a) => staff.includes(a)) && !t.subs.some((s) => s.assignees.some((a) => staff.includes(a)))) return false;
-      if (status.length && !status.includes(t.status) && !t.subs.some((s) => status.includes(s.status))) return false;
+      if (status.length && !status.includes(t.status)) return false;
       if (!q) return true;
       return [t.title, t.description, t.projectName, t.status, t.priority, ...t.assignees, ...t.tags, ...t.subs.map((s) => s.title)]
         .filter(Boolean)
@@ -369,7 +370,7 @@ export default function AllTasksPanel({
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-slate-500">
         {anyFilter && <button type="button" className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button>}
         <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total
-        {filterActive && ' · sub-tasks that match your staff/status filter are highlighted'}</span>
+        {filterActive && ' · sub-tasks that match your staff filter are highlighted'}</span>
       </div>
 
       {loading && rows.length === 0 ? (
