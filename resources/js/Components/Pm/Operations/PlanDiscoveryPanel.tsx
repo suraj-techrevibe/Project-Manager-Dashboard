@@ -78,35 +78,34 @@ ${rawBrief.trim()}`;
       const json = cleaned.match(/\{[\s\S]*\}/)?.[0] ?? cleaned;
       const parsed = JSON.parse(json) as Record<string, unknown>;
       const parsedTasks = Array.isArray(parsed.tasks) ? parsed.tasks as ParsedTask[] : [];
-      const proposedTasks: PmOperationTask[] = parsedTasks
-        .map((task) => {
-          const title = textValue(task.title);
-          if (!title) return null;
-          const criteria = Array.isArray(task.acceptance_criteria)
-            ? task.acceptance_criteria.map(textValue).filter(Boolean)
-            : [];
-          const due = textValue(task.due_date);
-          const priority = priorities.includes(task.priority as PmOperationPriority)
-            ? task.priority as PmOperationPriority
-            : 'medium';
-          const description = [
-            textValue(task.description),
-            criteria.length ? ['Acceptance criteria:', ...criteria.map((item) => '- ' + item)].join('\n') : '',
-          ].filter(Boolean).join('\n\n');
-          return {
-            title,
-            description,
-            responsible: '',
-            due_date: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
-            dependencies: '',
-            priority,
-            notes: '',
-            checklist: [],
-            task_links: [],
-            work_suggestions: [],
-          } satisfies PmOperationTask;
-        })
-        .filter((task): task is PmOperationTask => Boolean(task));
+      const proposedTasks = parsedTasks.reduce<PmOperationTask[]>((tasks, task) => {
+        const title = textValue(task.title);
+        if (!title) return tasks;
+        const criteria = Array.isArray(task.acceptance_criteria)
+          ? task.acceptance_criteria.map(textValue).filter(Boolean)
+          : [];
+        const due = textValue(task.due_date);
+        const priority = priorities.includes(task.priority as PmOperationPriority)
+          ? task.priority as PmOperationPriority
+          : 'medium';
+        const description = [
+          textValue(task.description),
+          criteria.length ? ['Acceptance criteria:', ...criteria.map((item) => '- ' + item)].join(String.fromCharCode(10)) : '',
+        ].filter(Boolean).join(String.fromCharCode(10) + String.fromCharCode(10));
+        tasks.push({
+          title,
+          description,
+          responsible: '',
+          due_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(due) ? due : null,
+          dependencies: '',
+          priority,
+          notes: '',
+          checklist: [],
+          task_links: [],
+          work_suggestions: [],
+        });
+        return tasks;
+      }, []);
 
       const missing = Array.isArray(parsed.missing_information)
         ? parsed.missing_information.map(textValue).filter(Boolean)
