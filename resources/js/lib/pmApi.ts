@@ -85,6 +85,11 @@ api.interceptors.response.use((res) => {
 
 type P = { project: Project };
 
+export type SystemSpecificationItem = { title: string; description?: string; requirements?: string };
+export type SystemSpecificationReference = { title?: string; url: string; notes?: string };
+export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; updated_at: string };
+export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'business' | 'updated_at'>;
+
 export const pmApi = {
   assistantChat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
     api.post<AssistantReply>('/assistant/chat', { messages }, { timeout: 150_000 }),
@@ -172,6 +177,12 @@ export const pmApi = {
   projectHealth: () => api.get<{ health: any[] }>('/automation/health'),
 
   // Requests and ideas are local records; Taskmandu projects are their business identity.
+
+  // Independent system planning specifications (separate from legacy goals/plans).
+  systemSpecifications: () => api.get<{ specifications: SystemSpecification[] }>('/system-specifications'),
+  createSystemSpecification: (data: SystemSpecificationInput) => api.post<{ specification: SystemSpecification }>('/system-specifications', data),
+  updateSystemSpecification: (id: number, data: SystemSpecificationInput) => api.patch<{ specification: SystemSpecification }>(`/system-specifications/${id}`, data),
+  deleteSystemSpecification: (id: number) => api.delete<{ deleted: boolean }>(`/system-specifications/${id}`),
 
   // Boss & business operations workspace records are local to this PM app.
   businesses: () => api.get<{ businesses: PmBusiness[] }>('/businesses'),
