@@ -5,7 +5,7 @@ import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } fr
 import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import RequestsIdeasPanel from './RequestsIdeasPanel';
-import GoalsPlansStudio from './Operations/GoalsPlansStudio';
+import SystemPlanningWorkspace from './Operations/SystemPlanningWorkspace';
 import { checklistOf, editChecklist } from './Operations/progress';
 import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './Operations/shared';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask, PmOperationTick } from '../../types/pm';
@@ -249,77 +249,7 @@ export default function BossOperationsWorkspace() {
         <div className="mt-3 divide-y divide-slate-100">{recentPlans.length ? recentPlans.map((p) => <button key={p.id} onClick={() => showTree(p.id)} className="flex w-full items-center justify-between gap-3 py-2.5 text-left"><span className="truncate text-sm font-medium text-slate-800">{p.title}</span><Pill value={p.status}/></button>) : <p className="py-4 text-sm text-slate-500">No plans created yet.</p>}</div>
       </section>
     </div>}
-    {tab === 'plans' && <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">{sectionTitle('Goals & Plans', 'Record what the business needs, agree a short plan, then assign approved work.')}<div className="flex gap-2"><button onClick={() => openNewGoal()} className={secondary}>+ New goal</button><button onClick={() => openNewPlan()} className={primary}>+ New plan</button></div></div>
-      {!planOpen && <div className="flex flex-col gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_auto]">
-            <input className={field} placeholder="Search goals and plans…" value={search} onChange={(e) => setSearch(e.target.value)}/>
-            <select aria-label="Business" className={field} value={businessFilter} onChange={(e) => setBusinessFilter(e.target.value)}><option value="all">All businesses</option>{businesses.filter((b) => goals.some((g) => g.business_id === b.id) || plans.some((p) => p.business_id === b.id)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-            <select aria-label="Priority" className={field} value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}><option value="all">All priorities</option>{['urgent', 'high', 'medium', 'normal', 'low', 'unscheduled'].map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-            <button type="button" aria-expanded={moreFilters} className={secondary} onClick={() => setMoreFilters((v) => !v)}>More filters{hiddenFilters ? ` (${hiddenFilters})` : ''}</button>
-          </div>
-          {moreFilters && <div className="mt-2 grid gap-2 md:grid-cols-4">
-            <select aria-label="Goal type" className={field} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}><option value="all">All goal types</option>{goalTypes.map((v) => <option key={v} value={v}>{goalTypeLabel(v)}</option>)}</select>
-            <select aria-label="Goal status" className={field} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="all">All goal statuses</option>{goalStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-            <select aria-label="Plan status" className={field} value={planStatusFilter} onChange={(e) => setPlanStatusFilter(e.target.value)}><option value="all">All plan statuses</option>{planStatuses.map((v) => <option key={v} value={v}>{statusLabel(v)}</option>)}</select>
-            <select aria-label="Sort goals" className={field} value={goalSort} onChange={(e) => setGoalSort(e.target.value)}><option value="deadline">Sort: closest deadline</option><option value="priority">Sort: priority</option><option value="created">Sort: recently created</option></select>
-            <label className="text-xs text-slate-500">Target date from<input type="date" className={field} value={goalFrom} onChange={(e) => setGoalFrom(e.target.value)}/></label>
-            <label className="text-xs text-slate-500">Target date to<input type="date" className={field} value={goalTo} onChange={(e) => setGoalTo(e.target.value)}/></label>
-            <label className="text-xs text-slate-500">Plan updated from<input type="date" className={field} value={planFrom} onChange={(e) => setPlanFrom(e.target.value)}/></label>
-            <label className="text-xs text-slate-500">Plan updated to<input type="date" className={field} value={planTo} onChange={(e) => setPlanTo(e.target.value)}/></label>
-            <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={unscheduledOnly} onChange={(e) => setUnscheduledOnly(e.target.checked)}/> No target date</label>
-          </div>}
-          {(tree.filtering || businessFilter !== 'all') && <button type="button" className="mt-2 text-xs font-medium text-indigo-700 underline" onClick={clearFilters}>Clear filters</button>}
-        </div>
-        <GoalsPlansStudio businesses={businesses} goals={tree.goals} plans={tree.plans} allPlans={plans} businessFilter={businessFilter}
-          filtering={tree.filtering}
-          focusPlanId={selectedPlan} onFocused={() => setSelectedPlan(null)}
-          onNewGoal={openNewGoal} onEditGoal={openEditGoal} onDeleteGoal={(g) => void deleteGoal(g)}
-          onNewPlan={openNewPlan} onEditPlan={openEditPlan} onDuplicatePlan={(p) => void duplicatePlan(p)} onDeletePlan={(p) => void deletePlan(p)}
-          ticking={ticking} onTick={(p, change) => void tick(p, change)}
-          onTransition={(p, status) => void transition(p, status)}
-          onPlanUpdated={(updated) => setPlans((items) => items.map((item) => item.id === updated.id ? updated : item))}
-          onBusinessesChanged={(next, message) => { setBusinesses(next); setNotice(message); void load(true); }} onError={setError}/>
-      </div>}
-      {planOpen && <form onSubmit={savePlan} className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">{planEditId ? 'Edit planning document' : 'New plan'}</h3><button type="button" onClick={() => setPlanOpen(false)} className="text-sm text-slate-500">Close</button></div>
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <div className="md:col-span-2"><label className={label}>Plan title *</label><input required className={field} value={planForm.title} onChange={(e) => setPlanField('title',e.target.value)}/></div>
-          <div><label className={label}>Priority</label><select className={field} value={planForm.priority} onChange={(e) => setPlanField('priority',e.target.value as PlanForm['priority'])}>{['auto','urgent','high','medium','low'].map((v) => <option key={v} value={v}>{priorityLabel(v)}</option>)}</select></div>
-          <div><label className={label}>Business</label><select className={field} value={planForm.business_id ?? ''} onChange={(e) => setPlanField('business_id',e.target.value ? Number(e.target.value) : null)}><option value="">Select business</option>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-          <div><label className={label}>Linked goal</label><select className={field} value={planForm.goal_id ?? ''} onChange={(e) => { const g=goals.find((x)=>x.id===Number(e.target.value)); setPlanForm((f)=>({...f,goal_id:g?.id??null,business_id:g?.business_id??f.business_id})); }}><option value="">Independent plan</option>{goals.map((g)=><option key={g.id} value={g.id}>{g.title}</option>)}</select></div>
-        </div>
-        <div className="mt-4"><label className={label}>What should this plan achieve?</label><textarea rows={3} className={field} placeholder="Describe the result the business needs." value={planForm.objective ?? ''} onChange={(e) => setPlanField('objective',e.target.value)}/></div>
-        <details className="mt-4 rounded-lg border border-slate-200 p-3">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-700">Optional internal planning notes</summary>
-          {([['background','Background — why this plan is necessary'],['proposed_approach','Proposed approach — strategy and actions'],['resource_requirements','Resource requirements — people, budget, technology'],['expected_outcomes','Expected outcomes'],['risks','Risks and considerations'],['boss_comments','Boss comments and feedback'],['approval_notes','Approval decision / notes'],['additional_notes','Additional notes']] as [keyof PlanForm,string][]).map(([key,title])=><div key={key} className="mt-3"><label className={label}>{title}</label><textarea rows={2} className={field} value={String(planForm[key] ?? '')} onChange={(e)=>setPlanField(key,e.target.value as never)}/></div>)}
-        </details>
-        <div className="mt-5 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><div><h4 className="font-semibold text-slate-900">Implementation phases</h4><p className="mt-1 text-xs text-slate-500">Each phase is a major result, not an individual developer task.</p></div><button type="button" className={secondary} onClick={()=>setPlanField('proposed_tasks',[...(planForm.proposed_tasks??[]),emptyTask()])}>+ Add phase</button></div>
-          {(planForm.proposed_tasks??[]).map((t,i)=><div key={i} className="mt-3 rounded-xl border border-slate-200 p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold text-slate-500">Phase {i+1}</span><button type="button" className="text-xs text-rose-600" onClick={()=>setPlanField('proposed_tasks',(planForm.proposed_tasks??[]).filter((_,j)=>j!==i))}>Remove</button></div><div className="mt-2 space-y-2">
-            <input required className={field} placeholder="Phase name — what result should this phase deliver?" value={t.title} onChange={(e)=>updateTask(i,{title:e.target.value})}/>
-            <textarea className={field} rows={2} placeholder="Briefly explain what will be delivered in this phase." value={t.description??''} onChange={(e)=>updateTask(i,{description:e.target.value})}/>
-            <details className="rounded-lg border border-slate-200 p-2">
-              <summary className="cursor-pointer text-xs font-semibold text-slate-600">Optional phase details</summary>
-              <div className="mt-2 grid gap-2 md:grid-cols-2">
-                <input className={field} placeholder="Responsible team / role" value={t.responsible??''} onChange={(e)=>updateTask(i,{responsible:e.target.value})}/>
-                <input type="date" className={field} value={t.due_date??''} onChange={(e)=>updateTask(i,{due_date:e.target.value||null})}/>
-                <select className={field} value={t.priority??'auto'} onChange={(e)=>updateTask(i,{priority:e.target.value as PmOperationTask['priority']})}>{['auto','urgent','high','medium','low'].map((v)=><option key={v} value={v}>{priorityLabel(v)}</option>)}</select>
-                <input className={field} placeholder="Dependencies" value={t.dependencies??''} onChange={(e)=>updateTask(i,{dependencies:e.target.value})}/>
-                <label className="md:col-span-2"><span className={label}>Completion checks (one per line)</span><textarea rows={3} className={field} value={(t.checklist??[]).map((c)=>c.text).join('\n')} onChange={(e)=>updateTask(i,{checklist:editChecklist(t.checklist??[],e.target.value)})}/></label>
-                <input className={field+' md:col-span-2'} placeholder="Internal notes" value={t.notes??''} onChange={(e)=>updateTask(i,{notes:e.target.value})}/>
-              </div>
-            </details>
-          </div></div>)}
-          {(planForm.proposed_tasks??[]).length===0 && <p className="mt-2 text-sm text-slate-500">No phases yet. Add the major outcomes the team needs to deliver. No tasks are created until you choose work from an approved phase.</p>}
-        </div>
-        <details className="mt-5 border-t border-slate-100 pt-4"><summary className="cursor-pointer text-sm font-semibold text-slate-700">Optional: detailed timeline</summary><div className="mt-5 border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><h4 className="font-semibold text-slate-900">Timeline milestones</h4><button type="button" className={secondary} onClick={()=>setPlanField('timeline',[...(planForm.timeline??[]),{milestone:'',date:null,notes:''}])}>+ Add milestone</button></div>
-          {(planForm.timeline??[]).map((m,i)=><div key={i} className="mt-2 grid gap-2 rounded-lg bg-slate-50 p-2 md:grid-cols-[1fr_180px_1fr_auto]"><input className={field} placeholder="Milestone" value={m.milestone} onChange={(e)=>setPlanField('timeline',(planForm.timeline??[]).map((x,j)=>j===i?{...x,milestone:e.target.value}:x))}/><input type="date" className={field} value={m.date??''} onChange={(e)=>setPlanField('timeline',(planForm.timeline??[]).map((x,j)=>j===i?{...x,date:e.target.value||null}:x))}/><input className={field} placeholder="Notes" value={m.notes??''} onChange={(e)=>setPlanField('timeline',(planForm.timeline??[]).map((x,j)=>j===i?{...x,notes:e.target.value}:x))}/><button type="button" className="text-xs text-rose-600" onClick={()=>setPlanField('timeline',(planForm.timeline??[]).filter((_,j)=>j!==i))}>Remove</button></div>)}
-        </div>
-        </details>
-        <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className={secondary} onClick={()=>setPlanOpen(false)}>Cancel</button><button disabled={saving} className={primary}>{saving?'Saving…':'Save draft'}</button></div>
-      </form>}
-    </div>}
+    {tab === 'plans' && <SystemPlanningWorkspace/>}
     {tab === 'records' && <div className="flex flex-col gap-5">
       <section className="rounded-xl border border-slate-200 bg-white p-4">{sectionTitle('Historical records', 'Completed commitments, decisions and past planning documents')}
         <input className={field + ' mt-3'} placeholder="Search historical records…" value={recordsSearch} onChange={(e) => setRecordsSearch(e.target.value)} />
