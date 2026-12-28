@@ -5,7 +5,7 @@ import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } fr
 import { pmApi } from '../../lib/pmApi';
 import { visitPm } from '../../lib/pmNav';
 import RequestsIdeasPanel from './RequestsIdeasPanel';
-import PlanTree from './Operations/PlanTree';
+import GoalsPlansStudio from './Operations/GoalsPlansStudio';
 import { checklistOf, editChecklist } from './Operations/progress';
 import { Pill, field, label, primary, priorityLabel, secondary, statusLabel } from './Operations/shared';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmOperationPlanInput, PmOperationTask, PmOperationTick } from '../../types/pm';
@@ -272,7 +272,7 @@ export default function BossOperationsWorkspace() {
           </div>}
           {(tree.filtering || businessFilter !== 'all') && <button type="button" className="mt-2 text-xs font-medium text-indigo-700 underline" onClick={clearFilters}>Clear filters</button>}
         </div>
-        <PlanTree businesses={businesses} goals={tree.goals} plans={tree.plans} allPlans={plans} businessFilter={businessFilter}
+        <GoalsPlansStudio businesses={businesses} goals={tree.goals} plans={tree.plans} allPlans={plans} businessFilter={businessFilter}
           filtering={tree.filtering}
           focusPlanId={selectedPlan} onFocused={() => setSelectedPlan(null)}
           onNewGoal={openNewGoal} onEditGoal={openEditGoal} onDeleteGoal={(g) => void deleteGoal(g)}
