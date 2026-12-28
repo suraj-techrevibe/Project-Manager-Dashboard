@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { PmBusiness, PmOperationGoal, PmOperationPlan } from '../../../types/pm';
 import PlanDiscoveryPanel from './PlanDiscoveryPanel';
+import PlanTree from './PlanTree';
+import type { PlanTreeProps } from './PlanTree';
 import { Pill, primary, secondary } from './shared';
 
-type Props = {
+type Props = Omit<PlanTreeProps, 'goals' | 'plans' | 'businesses'> & {
   businesses: PmBusiness[];
   goals: PmOperationGoal[];
   plans: PmOperationPlan[];
@@ -83,7 +85,6 @@ export default function GoalsPlansStudio(props: Props) {
                   <div className="min-w-0"><div className="text-sm font-semibold text-slate-900">{plan.title}</div><div className="mt-1 text-xs text-slate-500">{plan.proposed_tasks.length} proposed deliverable(s) · {plan.updated_at?.slice(0,10) || ''}</div></div>
                   <div className="flex items-center gap-2"><Pill value={plan.status}/><button className={secondary} onClick={() => props.onEditPlan(plan)}>Edit brief</button><button className="text-xs text-rose-600" onClick={() => props.onDeletePlan(plan)}>Delete</button></div>
                 </div>
-                {expanded === -plan.id && null}
                 <div className="mt-3"><PlanDiscoveryPanel plan={plan} onPlanUpdated={props.onPlanUpdated} onError={props.onError}/></div>
                 {plan.proposed_tasks.length > 0 && <div className="mt-2 space-y-2">{plan.proposed_tasks.map((task, i) => <div key={i} className="rounded-lg bg-slate-50 p-3"><div className="text-sm font-medium text-slate-800">{task.title}</div>{task.description && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{task.description}</p>}{(task.task_links ?? []).length > 0 && <div className="mt-2 space-y-1">{(task.task_links ?? []).map(link => <div key={link.task_id} className="flex flex-wrap items-center gap-2 text-xs"><span className="font-medium">{link.title}</span><Pill value={link.status || 'Unknown'}/>{link.url && <a className="text-indigo-700 underline" href={link.url} target="_blank" rel="noreferrer">Open Taskmandu task</a>}</div>)}</div>}</div>)}</div>}
               </div>)}
@@ -97,7 +98,7 @@ export default function GoalsPlansStudio(props: Props) {
 
     <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold text-slate-900">Developer delivery</h3><p className="mt-1 text-xs text-slate-600">Taskmandu remains the source of truth for assignments, development status and QA.</p></div><button type="button" className={secondary} onClick={() => setShowDelivery(v => !v)}>{showDelivery ? 'Hide delivery tools' : 'Open delivery tools'}</button></div>
-      {showDelivery && <p className="mt-2 text-xs text-slate-600">Use the existing delivery controls below the planning workspace to dispatch approved work and review linked Taskmandu tasks.</p>}
+      {showDelivery && <div className="mt-3"><PlanTree {...props} /></div>}
     </section>
   </div>;
 }
