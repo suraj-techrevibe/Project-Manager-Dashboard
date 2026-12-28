@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { pmApi, type SystemSpecification, type SystemSpecificationInput, type SystemSpecificationItem, type SystemSpecificationReference } from '../../lib/pmApi';
-import type { PmBusiness } from '../../types/pm';
+import { pmApi, type SystemSpecification, type SystemSpecificationInput, type SystemSpecificationItem, type SystemSpecificationReference } from '../../../lib/pmApi';
+import type { PmBusiness } from '../../../types/pm';
 
 const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500';
 const primary = 'rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white';
