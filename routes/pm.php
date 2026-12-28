@@ -151,7 +151,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::post('{investigation}/transition', [PmInvestigationController::class, 'transition'])->name('transition');
     });
 
-    Route::prefix('operation')->name('operation.')->group(function () {
+    Route::prefix('system-specifications')->name('system-specifications.')->group(function () {\n        Route::get('/', [PmSystemSpecificationController::class, 'index'])->name('index');\n        Route::post('/', [PmSystemSpecificationController::class, 'store'])->name('store');\n        Route::patch('{specification}', [PmSystemSpecificationController::class, 'update'])->name('update');\n        Route::delete('{specification}', [PmSystemSpecificationController::class, 'destroy'])->name('destroy');\n    });\n\n    Route::prefix('operation')->name('operation.')->group(function () {
         Route::get('goals', [PmOperationWorkspaceController::class, 'goals'])->name('goals.index');
         Route::post('goals', [PmOperationWorkspaceController::class, 'storeGoal'])->name('goals.store');
         Route::patch('goals/{goal}', [PmOperationWorkspaceController::class, 'updateGoal'])->name('goals.update');
