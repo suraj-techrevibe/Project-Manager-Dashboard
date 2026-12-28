@@ -178,7 +178,13 @@ export const pmApi = {
 
   // Requests and ideas are local records; Taskmandu projects are their business identity.
 
-  // Independent system planning specifications (separate from legacy goals/plans).\n  systemSpecifications: () => api.get<{ specifications: SystemSpecification[] }>('/system-specifications'),\n  createSystemSpecification: (data: SystemSpecificationInput) => api.post<{ specification: SystemSpecification }>('/system-specifications', data),\n  updateSystemSpecification: (id: number, data: SystemSpecificationInput) => api.patch<{ specification: SystemSpecification }>(`/system-specifications/${id}`, data),\n  deleteSystemSpecification: (id: number) => api.delete<{ deleted: boolean }>(`/system-specifications/${id}`),\n\n  // Boss & business operations workspace records are local to this PM app.
+  // Independent system planning specifications (separate from legacy goals/plans).
+  systemSpecifications: () => api.get<{ specifications: SystemSpecification[] }>('/system-specifications'),
+  createSystemSpecification: (data: SystemSpecificationInput) => api.post<{ specification: SystemSpecification }>('/system-specifications', data),
+  updateSystemSpecification: (id: number, data: SystemSpecificationInput) => api.patch<{ specification: SystemSpecification }>(`/system-specifications/${id}`, data),
+  deleteSystemSpecification: (id: number) => api.delete<{ deleted: boolean }>(`/system-specifications/${id}`),
+
+  // Boss & business operations workspace records are local to this PM app.
   businesses: () => api.get<{ businesses: PmBusiness[] }>('/businesses'),
   createBusiness: (data: { name: string; description?: string | null; status?: 'active' | 'paused' }) => api.post<{ business: PmBusiness }>('/businesses', data),
   updateBusiness: (id: number, data: { name?: string; description?: string | null; status?: 'active' | 'paused' }) => api.patch<{ business: PmBusiness }>(`/businesses/${id}`, data),
