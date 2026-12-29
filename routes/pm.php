@@ -9,7 +9,6 @@ use App\Http\Controllers\PmInvestigationController;
 use App\Http\Controllers\PmOperationsController;
 use App\Http\Controllers\PmOperationWorkspaceController;
 use App\Http\Controllers\PmOperationDiscoveryController;
-use App\Http\Controllers\PmPlanDocumentController;
 use App\Http\Controllers\PmSystemSpecificationController;
 use App\Http\Controllers\PmAssistantController;
 use App\Http\Controllers\PmAutomationController;
@@ -158,14 +157,6 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::post('/', [PmSystemSpecificationController::class, 'store'])->name('store');
         Route::patch('{specification}', [PmSystemSpecificationController::class, 'update'])->name('update');
         Route::delete('{specification}', [PmSystemSpecificationController::class, 'destroy'])->name('destroy');
-    });
-
-    Route::prefix('plan-documents')->name('plan-documents.')->group(function () {
-        Route::get('/', [PmPlanDocumentController::class, 'index'])->name('index');
-        Route::post('/', [PmPlanDocumentController::class, 'store'])->name('store');
-        Route::patch('{planDocument}', [PmPlanDocumentController::class, 'update'])->name('update');
-        Route::delete('{planDocument}', [PmPlanDocumentController::class, 'destroy'])->name('destroy');
-        Route::post('{planDocument}/push', [PmPlanDocumentController::class, 'push'])->name('push');
     });
 
     Route::prefix('operation')->name('operation.')->group(function () {
