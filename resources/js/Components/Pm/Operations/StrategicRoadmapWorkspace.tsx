@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
+import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
 type GoalForm = {
@@ -33,8 +34,11 @@ export default function StrategicRoadmapWorkspace() {
   const [milestoneDrafts, setMilestoneDrafts] = useState<Record<number, string>>({});
   const [editingMilestones, setEditingMilestones] = useState<Record<number, PmRoadmapItem[]>>({});
 
-  const load = async () => {
-    setLoading(true); setError('');
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setOpen(v => ({ ...v, [key]: !v[key] }));
+
+  const load = async (silent = false) => {
+    if (!silent) setLoading(true); setError('');
     try {
       const [g, p, b] = await Promise.all([pmApi.operationGoals(), pmApi.operationPlans(), pmApi.businesses()]);
       setGoals(g.data.goals); setPlans(p.data.plans); setBusinesses(b.data.businesses);
@@ -86,6 +90,14 @@ export default function StrategicRoadmapWorkspace() {
     if (!window.confirm(`Delete plan "${p.title}" and its roadmap milestones?`)) return;
     try { await pmApi.deleteOperationPlan(p.id); await load(); } catch (e: any) { setError(e?.response?.data?.message || 'Unable to delete plan.'); }
   };
+  const tickMilestone = async (p: PmOperationPlan, m: PmRoadmapItem, done: boolean) => {
+    try { await pmApi.updateRoadmapItem(p.id, m.id, { status: done ? 'completed' : 'planned' }); await load(true); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Unable to update milestone.'); }
+  };
+  const tickTask = async (p: PmOperationPlan, index: number, item: number, text: string, done: boolean) => {
+    try { await pmApi.tickOperationPlan(p.id, { kind: 'task', index, item, text, done }); await load(true); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Unable to tick item.'); await load(true); }
+  };
   const saveMilestones = async (p: PmOperationPlan) => {
     const edited = editingMilestones[p.id] || [];
     const original = p.roadmap_items || [];
@@ -93,7 +105,7 @@ export default function StrategicRoadmapWorkspace() {
       await Promise.all(original.filter(item => !edited.some(next => next.id === item.id)).map(item => pmApi.deleteRoadmapItem(p.id, item.id)));
       await Promise.all(edited.map(item => pmApi.updateRoadmapItem(p.id, item.id, {
         title: item.title, target_date: item.target_date, status: item.status,
-        description: item.description, success_measure: item.success_measure, task_card_id: item.task_card_id,
+        goal_id: item.goal_id, description: item.description, success_measure: item.success_measure, task_card_id: item.task_card_id,
       })));
       setEditingMilestones(current => { const next = { ...current }; delete next[p.id]; return next; });
       await load();
@@ -142,25 +154,105 @@ export default function StrategicRoadmapWorkspace() {
     <div className="mt-3 flex gap-2"><button className={primaryClass} disabled={saving} onClick={savePlan}>{saving?'Saving…':'Save plan'}</button><button className={buttonClass} onClick={()=>{setPlanForm(null);setEditingPlan(null);}}>Cancel</button></div>
   </section>;
 
-  return <div className="space-y-5">
-    <section className="rounded-2xl border border-slate-200 bg-white p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Strategic direction</p><h2 className="mt-1 text-2xl font-semibold text-slate-950">Business roadmaps</h2><p className="mt-2 max-w-3xl text-sm text-slate-600">Create and manage goals, plans and milestones for every business. Use existing Taskmandu projects and tasks for delivery; roadmap records describe outcomes and phases.</p></div><select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-      <div className="mt-4 flex flex-wrap gap-2"><button className={primaryClass} onClick={()=>{setEditingGoal(null);setGoalForm(emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);setPlanForm(emptyPlan());}}>+ New plan</button></div>
-    </section>
+  const patchDraft = (p: PmOperationPlan, list: PmRoadmapItem[]) => setEditingMilestones(v => ({ ...v, [p.id]: list }));
+  const stopEditing = (id: number) => setEditingMilestones(v => { const next = { ...v }; delete next[id]; return next; });
+
+  const goalRows = visibleGoals.map(g => ({ g, summary: roadmapGoalSummary(g, plans) }));
+  const planRows = visiblePlans.map(p => ({ p, summary: roadmapPlanSummary(p) }));
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
+      <div className="flex gap-2"><button className={primaryClass} onClick={()=>{setEditingGoal(null);setGoalForm(emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);setPlanForm(emptyPlan());}}>+ New plan</button></div>
+    </div>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {goalEditor}{planEditor}
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading roadmap…</p> : <>
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex items-center justify-between"><div><h3 className="text-lg font-semibold">Strategic goals</h3><p className="text-xs text-slate-500">Business outcomes and measurable targets</p></div><span className="text-xs text-slate-500">{visibleGoals.length} goals</span></div>
-        {visibleGoals.length===0 ? <p className="py-5 text-sm text-slate-500">No goals yet. Create the first strategic goal.</p> : <div className="grid gap-3 md:grid-cols-2">{visibleGoals.map(g=><article key={g.id} className="rounded-xl border border-slate-200 p-3"><div className="flex items-start justify-between gap-2"><h4 className="text-sm font-semibold">{g.title}</h4><span className="text-xs text-slate-500">{g.status}</span></div><p className="mt-1 text-xs text-slate-500">{businessName(g.business_id)} · {g.effective_priority} priority</p>{g.description&&<p className="mt-2 text-sm text-slate-700">{g.description}</p>}{g.source_notes&&<p className="mt-2 whitespace-pre-wrap text-xs text-slate-500">{g.source_notes}</p>}<p className="mt-2 text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'}</p><div className="mt-3 flex gap-2 border-t border-slate-100 pt-2"><button className={buttonClass} onClick={()=>editGoal(g)}>Edit</button><button className={buttonClass} onClick={()=>void removeGoal(g)}>Delete</button></div></article>)}</div>}
+      <HealthTracker plans={visiblePlans} goals={goalRows.map(r => r.summary)} summaries={planRows.map(r => r.summary)}/>
+
+      <section className="rounded-2xl border border-slate-200 bg-white">
+        <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({goalRows.length})</h3>
+        {!goalRows.length && <p className="px-4 py-5 text-sm text-slate-500">No goals yet.</p>}
+        <ul className="divide-y divide-slate-100">{goalRows.map(({ g, summary }) => <li key={g.id} className="px-4 py-2.5">
+          <Row open={!!open['g'+g.id]} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
+          {open['g'+g.id] && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
+            {g.description && <p>{g.description}</p>}
+            {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500">{g.source_notes}</p>}
+            <p className="text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
+            <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete</button></div>
+          </div>}
+        </li>)}</ul>
       </section>
-      <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-3 flex items-center justify-between"><div><h3 className="text-lg font-semibold">Roadmap plans and milestones</h3><p className="text-xs text-slate-500">Plans can use any title, dates and business association.</p></div><span className="text-xs text-slate-500">{visiblePlans.length} plans</span></div>
-        {visiblePlans.length===0 ? <p className="py-5 text-sm text-slate-500">No plans yet. Create a roadmap plan.</p> : <div className="space-y-3">{visiblePlans.map(p=>{const milestones=editingMilestones[p.id]||p.roadmap_items||[];return <article key={p.id} className="rounded-xl border border-slate-200 p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-semibold">{p.title}</h4><p className="mt-1 text-xs text-slate-500">{businessName(p.business_id)} · {p.start_date||'Start TBD'} → {p.target_date||'Target TBD'} · {p.status}</p>{p.linked_goals?.length ? <p className="mt-1 text-xs text-indigo-700">Goals: {p.linked_goals.map(g=>g.title).join(' · ')}</p> : null}{p.objective&&<p className="mt-2 text-sm text-slate-700">{p.objective}</p>}</div><div className="flex gap-2"><button className={buttonClass} onClick={()=>editPlan(p)}>Edit</button><button className={buttonClass} onClick={()=>void removePlan(p)}>Delete</button></div></div>
-          <div className="mt-3 border-t border-slate-100 pt-3"><h5 className="text-sm font-semibold">Milestones ({milestones.length})</h5>{milestones.map((m,i)=><div key={i} className="mt-2 grid gap-2 sm:grid-cols-[1fr_150px_auto]"><div className="flex gap-2"><input type="checkbox" aria-label="Milestone complete" checked={m.status==='completed'} onChange={e=>setEditingMilestones(v=>({...v,[p.id]:milestones.map((x,j)=>j===i?{...x,status:e.target.checked?'completed':'planned'}:x)}))}/><input className={inputClass} value={m.title} onChange={e=>setEditingMilestones(v=>({...v,[p.id]:milestones.map((x,j)=>j===i?{...x,title:e.target.value}:x)}))}/></div><input type="date" className={inputClass} value={m.target_date||''} onChange={e=>setEditingMilestones(v=>({...v,[p.id]:milestones.map((x,j)=>j===i?{...x,target_date:e.target.value||null}:x)}))}/><button className={buttonClass} onClick={()=>setEditingMilestones(v=>({...v,[p.id]:milestones.filter((_,j)=>j!==i)}))}>Remove</button></div>)}<div className="mt-2 flex flex-wrap gap-2"><input className={inputClass+' max-w-lg'} placeholder="New milestone" value={milestoneDrafts[p.id]||''} onChange={e=>setMilestoneDrafts(v=>({...v,[p.id]:e.target.value}))}/><button className={buttonClass} onClick={()=>void addMilestone(p)}>Add milestone</button>{editingMilestones[p.id]&&<button className={primaryClass} onClick={()=>void saveMilestones(p)}>Save milestone changes</button>}</div></div>
-        </article>})}</div>}
+
+      <section className="rounded-2xl border border-slate-200 bg-white">
+        <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Plans ({planRows.length})</h3>
+        {!planRows.length && <p className="px-4 py-5 text-sm text-slate-500">No plans yet.</p>}
+        <ul className="divide-y divide-slate-100">{[...planRows].sort((a,b)=>(a.p.start_date||'9999').localeCompare(b.p.start_date||'9999')).map(({ p, summary }) => {
+          const editing = editingMilestones[p.id];
+          const milestones = editing || [...(p.roadmap_items || [])].sort((a,b)=>a.sequence-b.sequence);
+          const linked = p.linked_goals || [];
+          return <li key={p.id} className="px-4 py-2.5">
+            <Row open={!!open['p'+p.id]} onToggle={()=>toggle('p'+p.id)} title={p.title} meta={`${businessName(p.business_id)}${p.target_date ? ' · due ' + shortDate(p.target_date) : ''}`} summary={summary}/>
+            {open['p'+p.id] && <div className="mt-2 space-y-2 pl-5">
+              {p.objective && <p className="text-sm text-slate-700">{p.objective}</p>}
+              {linked.length > 0 && <p className="text-xs text-slate-500" title={linked.map(g=>g.title).join('\n')}>Covers {linked.length} goal{linked.length>1?'s':''} · {p.status.replaceAll('_',' ')}</p>}
+              {!editing && milestones.map(m => <label key={m.id} className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
+                <span className={`min-w-0 flex-1 ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</span>
+                {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < new Date().toLocaleDateString('en-CA') ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
+              </label>)}
+              {!editing && p.proposed_tasks.map((t, ti) => <div key={ti}>
+                <p className="text-xs font-semibold text-slate-600">{t.title}</p>
+                {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
+              </div>)}
+              {editing && editing.map((m,i) => <div key={m.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px_150px_auto]">
+                <input aria-label="Milestone title" className={inputClass} value={m.title} onChange={e=>patchDraft(p, editing.map((x,j)=>j===i?{...x,title:e.target.value}:x))}/>
+                <select aria-label="Milestone goal" className={inputClass} value={m.goal_id ?? ''} onChange={e=>patchDraft(p, editing.map((x,j)=>j===i?{...x,goal_id:e.target.value?Number(e.target.value):null}:x))}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>
+                <input aria-label="Milestone date" type="date" className={inputClass} value={m.target_date||''} onChange={e=>patchDraft(p, editing.map((x,j)=>j===i?{...x,target_date:e.target.value||null}:x))}/>
+                <button className={smallClass} onClick={()=>patchDraft(p, editing.filter((_,j)=>j!==i))}>Remove</button>
+              </div>)}
+              {editing && <div className="flex flex-wrap gap-2"><button className={primaryClass} onClick={()=>void saveMilestones(p)}>Save milestones</button><button className={buttonClass} onClick={()=>stopEditing(p.id)}>Cancel</button></div>}
+              {!editing && <div className="flex flex-wrap items-center gap-2 pt-1">
+                <input className={inputClass+' max-w-sm'} placeholder="New milestone" value={milestoneDrafts[p.id]||''} onChange={e=>setMilestoneDrafts(v=>({...v,[p.id]:e.target.value}))} onKeyDown={e=>{ if (e.key==='Enter') void addMilestone(p); }}/>
+                <button className={smallClass} onClick={()=>void addMilestone(p)}>Add</button>
+                {milestones.length > 0 && <button className={smallClass} onClick={()=>patchDraft(p, milestones)}>Edit milestones</button>}
+                <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
+                <button className={smallClass} onClick={()=>void removePlan(p)}>Delete plan</button>
+              </div>}
+            </div>}
+          </li>;
+        })}</ul>
       </section>
     </>}
-    <p className="text-xs text-slate-500">Deleting a goal linked to an existing plan is blocked by the server. Plan edits retain the existing approval workflow. Developer delivery and QA remain in their existing Taskmandu workflows.</p>
   </div>;
+}
+
+const smallClass = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50';
+
+function Row({ open, onToggle, title, meta, summary }: { open: boolean; onToggle: () => void; title: string; meta: string; summary: Summary }) {
+  return <button type="button" aria-expanded={open} onClick={onToggle} className="grid w-full items-center gap-x-3 gap-y-1 text-left sm:grid-cols-[minmax(0,1fr)_180px_130px]">
+    <span className="min-w-0"><span className="text-sm font-medium text-slate-900"><span className="mr-2 inline-block w-3 text-slate-400">{open ? '▾' : '▸'}</span>{title}</span><span className="block pl-5 text-xs text-slate-500">{meta}</span></span>
+    <span className="flex items-center gap-2 pl-5 sm:pl-0">
+      <span role="progressbar" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full rounded-full ${summary.health==='off_track'?'bg-rose-500':summary.health==='at_risk'?'bg-amber-500':'bg-emerald-500'}`} style={{ width: `${summary.percent}%` }}/></span>
+      <span className="w-9 text-right text-xs font-semibold text-slate-700">{summary.total ? `${summary.percent}%` : '–'}</span>
+    </span>
+    <span className="pl-5 sm:pl-0 sm:text-right"><HealthPill summary={summary}/></span>
+  </button>;
+}
+
+/** One bar for everything in view, plus how many plans and goals need attention. */
+function HealthTracker({ plans, goals, summaries }: { plans: PmOperationPlan[]; goals: Summary[]; summaries: Summary[] }) {
+  const done = summaries.reduce((n, s) => n + s.done, 0);
+  const total = summaries.reduce((n, s) => n + s.total, 0);
+  const all = [...summaries, ...goals];
+  const count = (h: Summary['health']) => all.filter(s => s.health === h).length;
+  const health: Summary['health'] = !total ? null : count('off_track') ? 'off_track' : count('at_risk') ? 'at_risk' : done === total ? 'done' : count('on_track') ? 'on_track' : null;
+  const today = new Date().toLocaleDateString('en-CA');
+  const next = plans.flatMap(p => p.roadmap_items || []).filter(m => m.target_date && m.target_date >= today && m.status !== 'completed' && m.status !== 'cancelled').sort((a,b)=>a.target_date!.localeCompare(b.target_date!))[0];
+  const chips: [string, number, string][] = [['Off track', count('off_track'), 'bg-rose-100 text-rose-700'], ['At risk', count('at_risk'), 'bg-amber-100 text-amber-800'], ['On track', count('on_track') + count('done'), 'bg-emerald-50 text-emerald-700'], ['Not started / not tracked', count(null), 'bg-slate-100 text-slate-600']];
+  return <section aria-label="Health tracker" className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress</h3><div className="flex flex-wrap gap-1.5">{chips.map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
+    <div className="mt-2"><ProgressBar summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
+    {next && <p className="mt-2 text-xs text-slate-500">Next milestone: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
+  </section>;
 }
