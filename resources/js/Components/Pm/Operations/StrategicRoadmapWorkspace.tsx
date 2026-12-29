@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
+import PopupForm from './PopupForm';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
@@ -15,6 +16,7 @@ type PlanForm = {
 };
 const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '' });
 const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '' });
+type MilestoneForm = { plan: PmOperationPlan; id: number | null; title: string; goal_id: string; target_date: string; status: PmRoadmapItem['status']; success_measure: string };
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900';
 const buttonClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
 const primaryClass = 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700';
@@ -31,9 +33,12 @@ export default function StrategicRoadmapWorkspace() {
   const [editingGoal, setEditingGoal] = useState<number | null>(null);
   const [planForm, setPlanForm] = useState<PlanForm | null>(null);
   const [editingPlan, setEditingPlan] = useState<number | null>(null);
-  const [milestoneDrafts, setMilestoneDrafts] = useState<Record<number, string>>({});
-  const [editingMilestones, setEditingMilestones] = useState<Record<number, PmRoadmapItem[]>>({});
-
+  const [milestoneForm, setMilestoneForm] = useState<MilestoneForm | null>(null);
+  const [formError, setFormError] = useState('');
+  const initialForm = useRef('');
+  /** Opens a popup and remembers what it started with, so closing only asks when something changed. */
+  const openForm = <T,>(set: (form: T) => void, form: T) => { initialForm.current = JSON.stringify(form); setFormError(''); set(form); };
+  const dirty = (form: unknown) => JSON.stringify(form) !== initialForm.current;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const toggle = (key: string) => setOpen(v => ({ ...v, [key]: !v[key] }));
 
@@ -52,18 +57,18 @@ export default function StrategicRoadmapWorkspace() {
   const businessName = (id: number | null) => id === null ? 'No business linked' : businesses.find(b => b.id === id)?.name || 'Business';
 
   const saveGoal = async () => {
-    if (!goalForm?.title.trim()) return setError('Enter a goal title.');
-    setSaving(true); setError('');
+    if (!goalForm?.title.trim()) return setFormError('Enter a goal title.');
+    setSaving(true); setFormError('');
     const payload: PmOperationGoalInput = { ...goalForm, title: goalForm.title.trim(), business_id: goalForm.business_id ? Number(goalForm.business_id) : null, start_date: goalForm.start_date || null, target_date: goalForm.target_date || null };
     try {
       if (editingGoal) await pmApi.updateOperationGoal(editingGoal, payload);
       else await pmApi.createOperationGoal(payload);
-      setGoalForm(null); setEditingGoal(null); await load();
-    } catch (e: any) { setError(e?.response?.data?.message || 'Unable to save goal.'); }
+      setGoalForm(null); setEditingGoal(null); await load(true);
+    } catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to save goal.'); }
     finally { setSaving(false); }
   };
   const editGoal = (g: PmOperationGoal) => {
-    setEditingGoal(g.id); setGoalForm({ title:g.title, business_id:g.business_id ? String(g.business_id) : '', description:g.description || '', goal_type:g.goal_type, start_date:g.start_date || '', target_date:g.target_date || '', priority:g.priority, status:g.status, source_notes:g.source_notes || '' });
+    setEditingGoal(g.id); openForm(setGoalForm, { title:g.title, business_id:g.business_id ? String(g.business_id) : '', description:g.description || '', goal_type:g.goal_type, start_date:g.start_date || '', target_date:g.target_date || '', priority:g.priority, status:g.status, source_notes:g.source_notes || '' });
   };
   const removeGoal = async (g: PmOperationGoal) => {
     if (!window.confirm(`Delete goal "${g.title}"? Linked goals may be protected by the server.`)) return;
@@ -72,19 +77,19 @@ export default function StrategicRoadmapWorkspace() {
   };
 
   const savePlan = async () => {
-    if (!planForm?.title.trim()) return setError('Enter a plan title.');
-    setSaving(true); setError('');
+    if (!planForm?.title.trim()) return setFormError('Enter a plan title.');
+    setSaving(true); setFormError('');
     const existing = editingPlan ? plans.find(p => p.id === editingPlan) : undefined;
     const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, goal_ids: planForm.goal_ids.map(Number), start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: existing?.proposed_tasks || [], timeline: existing?.timeline || [], resource_requirements: existing?.resource_requirements || null, additional_notes: existing?.additional_notes || null } as any;
     try {
       if (editingPlan) await pmApi.updateOperationPlan(editingPlan, payload);
       else await pmApi.createOperationPlan(payload);
-      setPlanForm(null); setEditingPlan(null); await load();
-    } catch (e: any) { setError(e?.response?.data?.message || 'Unable to save plan.'); }
+      setPlanForm(null); setEditingPlan(null); await load(true);
+    } catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to save plan.'); }
     finally { setSaving(false); }
   };
   const editPlan = (p: PmOperationPlan) => {
-    setEditingPlan(p.id); setPlanForm({ title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
+    setEditingPlan(p.id); openForm(setPlanForm, { title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
   };
   const removePlan = async (p: PmOperationPlan) => {
     if (!window.confirm(`Delete plan "${p.title}" and its roadmap milestones?`)) return;
@@ -98,31 +103,30 @@ export default function StrategicRoadmapWorkspace() {
     try { await pmApi.tickOperationPlan(p.id, { kind: 'task', index, item, text, done }); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to tick item.'); await load(true); }
   };
-  const saveMilestones = async (p: PmOperationPlan) => {
-    const edited = editingMilestones[p.id] || [];
-    const original = p.roadmap_items || [];
+  const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem) => openForm<MilestoneForm>(setMilestoneForm, {
+    plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '',
+  });
+  const saveMilestone = async () => {
+    if (!milestoneForm) return;
+    const { plan, id, title, goal_id, target_date, status, success_measure } = milestoneForm;
+    if (!title.trim()) return setFormError('Enter a milestone title.');
+    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: target_date || null, status, success_measure: success_measure || null };
+    setSaving(true); setFormError('');
     try {
-      await Promise.all(original.filter(item => !edited.some(next => next.id === item.id)).map(item => pmApi.deleteRoadmapItem(p.id, item.id)));
-      await Promise.all(edited.map(item => pmApi.updateRoadmapItem(p.id, item.id, {
-        title: item.title, target_date: item.target_date, status: item.status,
-        goal_id: item.goal_id, description: item.description, success_measure: item.success_measure, task_card_id: item.task_card_id,
-      })));
-      setEditingMilestones(current => { const next = { ...current }; delete next[p.id]; return next; });
-      await load();
-    } catch (e: any) { setError(e?.response?.data?.message || 'Unable to save milestones.'); }
+      if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
+      else await pmApi.createRoadmapItem(plan.id, { ...data, item_type: 'milestone', sequence: Math.max(-1, ...(plan.roadmap_items || []).map(m => m.sequence)) + 1 });
+      setMilestoneForm(null); await load(true);
+    } catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to save milestone.'); }
+    finally { setSaving(false); }
   };
-  const addMilestone = async (p: PmOperationPlan) => {
-    const title = (milestoneDrafts[p.id] || '').trim();
-    if (!title) return;
-    try {
-      await pmApi.createRoadmapItem(p.id, { title, item_type: 'milestone', status: 'planned', sequence: p.roadmap_items?.length || 0 });
-      setMilestoneDrafts(v => ({ ...v, [p.id]: '' })); await load();
-    } catch (e: any) { setError(e?.response?.data?.message || 'Unable to add milestone.'); }
+  const removeMilestone = async () => {
+    if (!milestoneForm?.id || !window.confirm(`Delete milestone "${milestoneForm.title}"?`)) return;
+    try { await pmApi.deleteRoadmapItem(milestoneForm.plan.id, milestoneForm.id); setMilestoneForm(null); await load(true); }
+    catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to delete milestone.'); }
   };
 
-  const goalEditor = goalForm && <section className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
-    <h3 className="font-semibold">{editingGoal ? 'Edit strategic goal' : 'Create strategic goal'}</h3>
-    <div className="mt-3 grid gap-3 md:grid-cols-2">
+  const goalEditor = goalForm && <PopupForm title={editingGoal ? 'Edit goal' : 'New goal'} dirty={dirty(goalForm)} saving={saving} saveLabel="Save goal" error={formError} onSave={() => void saveGoal()} onClose={() => { setGoalForm(null); setEditingGoal(null); }}>
+    <div className="grid gap-3 md:grid-cols-2">
       <input className={inputClass} placeholder="Goal title" value={goalForm.title} onChange={e=>setGoalForm({...goalForm,title:e.target.value})}/>
       <select className={inputClass} value={goalForm.business_id} onChange={e=>setGoalForm({...goalForm,business_id:e.target.value})}><option value="">No business linked</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
       <select className={inputClass} value={goalForm.goal_type} onChange={e=>setGoalForm({...goalForm,goal_type:e.target.value as GoalForm['goal_type']})}><option value="business_goal">Business goal</option><option value="marketing">Marketing</option><option value="launch">Launch</option><option value="event">Event</option><option value="deadline">Deadline</option><option value="opportunity">Opportunity</option><option value="decision">Decision</option><option value="other">Other</option></select>
@@ -133,15 +137,14 @@ export default function StrategicRoadmapWorkspace() {
       <textarea className={inputClass+' md:col-span-2'} rows={3} placeholder="Description / intended business outcome" value={goalForm.description} onChange={e=>setGoalForm({...goalForm,description:e.target.value})}/>
       <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Research notes / success measures" value={goalForm.source_notes} onChange={e=>setGoalForm({...goalForm,source_notes:e.target.value})}/>
     </div>
-    <div className="mt-3 flex gap-2"><button className={primaryClass} disabled={saving} onClick={saveGoal}>{saving?'Saving…':'Save goal'}</button><button className={buttonClass} onClick={()=>{setGoalForm(null);setEditingGoal(null);}}>Cancel</button></div>
-  </section>;
+  </PopupForm>;
 
-  const planEditor = planForm && <section className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
-    <h3 className="font-semibold">{editingPlan ? 'Edit roadmap plan' : 'Create roadmap plan'}</h3>
-    <div className="mt-3 grid gap-3 md:grid-cols-2">
+  const planEditor = planForm && <PopupForm title={editingPlan ? 'Edit plan' : 'New plan'} dirty={dirty(planForm)} saving={saving} saveLabel="Save plan" error={formError} onSave={() => void savePlan()} onClose={() => { setPlanForm(null); setEditingPlan(null); }}>
+    <div className="grid gap-3 md:grid-cols-2">
       <input className={inputClass} placeholder="Plan title (e.g. NOW – Foundations)" value={planForm.title} onChange={e=>setPlanForm({...planForm,title:e.target.value})}/>
       <select className={inputClass} value={planForm.business_id} onChange={e=>setPlanForm({...planForm,business_id:e.target.value})}><option value="">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      <select className={inputClass} value={planForm.goal_id} onChange={e=>setPlanForm({...planForm,goal_id:e.target.value})}><option value="">No primary goal</option>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id)).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>\n      <label className="text-xs text-slate-600 md:col-span-2">Goals covered by this plan (select multiple)<select multiple className={inputClass+" min-h-28"} value={planForm.goal_ids} onChange={e=>setPlanForm({...planForm,goal_ids:Array.from(e.target.selectedOptions).map(o=>o.value)})}>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id) || g.business_id===null).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
+      <select className={inputClass} value={planForm.goal_id} onChange={e=>setPlanForm({...planForm,goal_id:e.target.value})}><option value="">No primary goal</option>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id)).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>
+      <label className="text-xs text-slate-600 md:col-span-2">Goals covered by this plan (select multiple)<select multiple className={inputClass+" min-h-28"} value={planForm.goal_ids} onChange={e=>setPlanForm({...planForm,goal_ids:Array.from(e.target.selectedOptions).map(o=>o.value)})}>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id) || g.business_id===null).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
       <select className={inputClass} value={planForm.priority} onChange={e=>setPlanForm({...planForm,priority:e.target.value as PlanForm['priority']})}><option value="urgent">Urgent</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="auto">Automatic</option></select>
       <label className="text-xs text-slate-600">Start date<input type="date" className={inputClass} value={planForm.start_date} onChange={e=>setPlanForm({...planForm,start_date:e.target.value})}/></label>
       <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={planForm.target_date} onChange={e=>setPlanForm({...planForm,target_date:e.target.value})}/></label>
@@ -151,11 +154,7 @@ export default function StrategicRoadmapWorkspace() {
       <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Expected outcomes" value={planForm.expected_outcomes} onChange={e=>setPlanForm({...planForm,expected_outcomes:e.target.value})}/>
       <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Risks and dependencies" value={planForm.risks} onChange={e=>setPlanForm({...planForm,risks:e.target.value})}/>
     </div>
-    <div className="mt-3 flex gap-2"><button className={primaryClass} disabled={saving} onClick={savePlan}>{saving?'Saving…':'Save plan'}</button><button className={buttonClass} onClick={()=>{setPlanForm(null);setEditingPlan(null);}}>Cancel</button></div>
-  </section>;
-
-  const patchDraft = (p: PmOperationPlan, list: PmRoadmapItem[]) => setEditingMilestones(v => ({ ...v, [p.id]: list }));
-  const stopEditing = (id: number) => setEditingMilestones(v => { const next = { ...v }; delete next[id]; return next; });
+  </PopupForm>;
 
   const goalRows = visibleGoals.map(g => ({ g, summary: roadmapGoalSummary(g, plans) }));
   const planRows = visiblePlans.map(p => ({ p, summary: roadmapPlanSummary(p) }));
@@ -163,10 +162,21 @@ export default function StrategicRoadmapWorkspace() {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      <div className="flex gap-2"><button className={primaryClass} onClick={()=>{setEditingGoal(null);setGoalForm(emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);setPlanForm(emptyPlan());}}>+ New plan</button></div>
+      <div className="flex gap-2"><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);openForm(setPlanForm, emptyPlan());}}>+ New plan</button></div>
     </div>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {goalEditor}{planEditor}
+    {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit milestone' : 'New milestone'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save milestone" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
+      extra={milestoneForm.id ? <button type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50" onClick={() => void removeMilestone()}>Delete</button> : undefined}>
+      <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="text-xs text-slate-600 md:col-span-2">Title<input autoFocus className={inputClass} value={milestoneForm.title} onChange={e=>setMilestoneForm({...milestoneForm,title:e.target.value})}/></label>
+        <label className="text-xs text-slate-600 md:col-span-2">Goal it counts towards<select className={inputClass} value={milestoneForm.goal_id} onChange={e=>setMilestoneForm({...milestoneForm,goal_id:e.target.value})}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
+        <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={milestoneForm.target_date} onChange={e=>setMilestoneForm({...milestoneForm,target_date:e.target.value})}/></label>
+        <label className="text-xs text-slate-600">Status<select className={inputClass} value={milestoneForm.status} onChange={e=>setMilestoneForm({...milestoneForm,status:e.target.value as PmRoadmapItem['status']})}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="cancelled">Cancelled</option></select></label>
+        <label className="text-xs text-slate-600 md:col-span-2">Success measure<textarea className={inputClass} rows={2} value={milestoneForm.success_measure} onChange={e=>setMilestoneForm({...milestoneForm,success_measure:e.target.value})}/></label>
+      </div>
+    </PopupForm>}
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading roadmap…</p> : <>
       <HealthTracker plans={visiblePlans} goals={goalRows.map(r => r.summary)} summaries={planRows.map(r => r.summary)}/>
 
@@ -188,37 +198,28 @@ export default function StrategicRoadmapWorkspace() {
         <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Plans ({planRows.length})</h3>
         {!planRows.length && <p className="px-4 py-5 text-sm text-slate-500">No plans yet.</p>}
         <ul className="divide-y divide-slate-100">{[...planRows].sort((a,b)=>(a.p.start_date||'9999').localeCompare(b.p.start_date||'9999')).map(({ p, summary }) => {
-          const editing = editingMilestones[p.id];
-          const milestones = editing || [...(p.roadmap_items || [])].sort((a,b)=>a.sequence-b.sequence);
+          const milestones = [...(p.roadmap_items || [])].sort((a,b)=>a.sequence-b.sequence);
           const linked = p.linked_goals || [];
           return <li key={p.id} className="px-4 py-2.5">
             <Row open={!!open['p'+p.id]} onToggle={()=>toggle('p'+p.id)} title={p.title} meta={`${businessName(p.business_id)}${p.target_date ? ' · due ' + shortDate(p.target_date) : ''}`} summary={summary}/>
             {open['p'+p.id] && <div className="mt-2 space-y-2 pl-5">
               {p.objective && <p className="text-sm text-slate-700">{p.objective}</p>}
               {linked.length > 0 && <p className="text-xs text-slate-500" title={linked.map(g=>g.title).join('\n')}>Covers {linked.length} goal{linked.length>1?'s':''} · {p.status.replaceAll('_',' ')}</p>}
-              {!editing && milestones.map(m => <label key={m.id} className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
-                <span className={`min-w-0 flex-1 ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</span>
+              {milestones.map(m => <div key={m.id} className="flex items-start gap-2 text-sm">
+                <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
+                <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-0 flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
                 {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < new Date().toLocaleDateString('en-CA') ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
-              </label>)}
-              {!editing && p.proposed_tasks.map((t, ti) => <div key={ti}>
+                <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
+              </div>)}
+              {p.proposed_tasks.map((t, ti) => <div key={ti}>
                 <p className="text-xs font-semibold text-slate-600">{t.title}</p>
                 {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
               </div>)}
-              {editing && editing.map((m,i) => <div key={m.id} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px_150px_auto]">
-                <input aria-label="Milestone title" className={inputClass} value={m.title} onChange={e=>patchDraft(p, editing.map((x,j)=>j===i?{...x,title:e.target.value}:x))}/>
-                <select aria-label="Milestone goal" className={inputClass} value={m.goal_id ?? ''} onChange={e=>patchDraft(p, editing.map((x,j)=>j===i?{...x,goal_id:e.target.value?Number(e.target.value):null}:x))}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>
-                <input aria-label="Milestone date" type="date" className={inputClass} value={m.target_date||''} onChange={e=>patchDraft(p, editing.map((x,j)=>j===i?{...x,target_date:e.target.value||null}:x))}/>
-                <button className={smallClass} onClick={()=>patchDraft(p, editing.filter((_,j)=>j!==i))}>Remove</button>
-              </div>)}
-              {editing && <div className="flex flex-wrap gap-2"><button className={primaryClass} onClick={()=>void saveMilestones(p)}>Save milestones</button><button className={buttonClass} onClick={()=>stopEditing(p.id)}>Cancel</button></div>}
-              {!editing && <div className="flex flex-wrap items-center gap-2 pt-1">
-                <input className={inputClass+' max-w-sm'} placeholder="New milestone" value={milestoneDrafts[p.id]||''} onChange={e=>setMilestoneDrafts(v=>({...v,[p.id]:e.target.value}))} onKeyDown={e=>{ if (e.key==='Enter') void addMilestone(p); }}/>
-                <button className={smallClass} onClick={()=>void addMilestone(p)}>Add</button>
-                {milestones.length > 0 && <button className={smallClass} onClick={()=>patchDraft(p, milestones)}>Edit milestones</button>}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button className={smallClass} onClick={()=>editMilestone(p)}>+ Add milestone</button>
                 <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
                 <button className={smallClass} onClick={()=>void removePlan(p)}>Delete plan</button>
-              </div>}
+              </div>
             </div>}
           </li>;
         })}</ul>
