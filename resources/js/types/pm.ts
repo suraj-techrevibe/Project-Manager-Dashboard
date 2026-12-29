@@ -270,7 +270,8 @@ export interface PmOperationTask {
   task_links?:PmOperationTaskLink[]|null;
   work_suggestions?:PmOperationWorkSuggestion[]|null;
 }
-export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }\nexport interface PmRoadmapItem { id:number; plan_id:number; goal_id:number|null; title:string; description:string|null; item_type:'milestone'|'deliverable'|'decision'|'review'; sequence:number; start_date:string|null; target_date:string|null; status:'planned'|'in_progress'|'completed'|'blocked'|'cancelled'; success_measure:string|null; task_card_id:number|null; task:{id:number;task_id:string|null;title:string;status:string;project_name:string|null;url:string|null}|null; }
+export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }
+export interface PmRoadmapItem { id:number; plan_id:number; goal_id:number|null; title:string; description:string|null; item_type:'milestone'|'deliverable'|'decision'|'review'; sequence:number; start_date:string|null; target_date:string|null; status:'planned'|'in_progress'|'completed'|'blocked'|'cancelled'; success_measure:string|null; task_card_id:number|null; task:{id:number;task_id:string|null;title:string;status:string;project_name:string|null;url:string|null}|null; }
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
 export interface PmOperationPlan {
   id:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; goal_id:number|null; goal_ids?:number[]; linked_goals?:{id:number;title:string}[]; start_date:string|null; target_date:string|null;
