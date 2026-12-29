@@ -53,6 +53,9 @@ return [
         'model' => env('OPENROUTER_MODEL', 'openrouter/free'),
         'endpoint' => 'https://openrouter.ai/api/v1/chat/completions',
     ],
+    'github' => [
+        'token' => env('GITHUB_TOKEN'), // Git tab (read PRs) and plan documents (Contents: read & write to commit PLAN.md)
+    ],
     'taskmandu' => [
     'base_url' => env('TASKMANDU_BASE_URL'),
     'email' => env('TASKMANDU_EMAIL'),

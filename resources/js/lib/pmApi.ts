@@ -91,6 +91,11 @@ export type SystemSpecificationReference = { title?: string; url: string; notes?
 export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; updated_at: string };
 export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'business' | 'updated_at'>;
 
+// Goals + plan + system-design documents (PLAN.md) that can be committed to GitHub.
+export type PlanDocument = { id: number; business_id: number | null; business?: { id: number; name: string } | null; title: string; status: string | null; summary: string | null; meta: Record<string, string> | [] | null; sections: { heading: string; body: string | null }[]; github_url: string | null; updated_at: string };
+export type PlanDocumentInput = { title: string; business_id: number | null; status: string; summary: string; meta: Record<string, string>; sections: { heading: string; body: string }[] };
+export type PlanDocumentPush = { repo: string; path: string; branch?: string | null; message?: string | null; markdown: string };
+
 export const pmApi = {
   assistantChat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
     api.post<AssistantReply>('/assistant/chat', { messages }, { timeout: 150_000 }),
@@ -184,6 +189,12 @@ export const pmApi = {
   createSystemSpecification: (data: SystemSpecificationInput) => api.post<{ specification: SystemSpecification }>('/system-specifications', data),
   updateSystemSpecification: (id: number, data: SystemSpecificationInput) => api.patch<{ specification: SystemSpecification }>(`/system-specifications/${id}`, data),
   deleteSystemSpecification: (id: number) => api.delete<{ deleted: boolean }>(`/system-specifications/${id}`),
+
+  planDocuments: () => api.get<{ documents: PlanDocument[] }>('/plan-documents'),
+  createPlanDocument: (data: PlanDocumentInput) => api.post<{ document: PlanDocument }>('/plan-documents', data),
+  updatePlanDocument: (id: number, data: PlanDocumentInput) => api.patch<{ document: PlanDocument }>(`/plan-documents/${id}`, data),
+  deletePlanDocument: (id: number) => api.delete<{ deleted: boolean }>(`/plan-documents/${id}`),
+  pushPlanDocument: (id: number, data: PlanDocumentPush) => api.post<{ url: string; commit: string | null; document: PlanDocument }>(`/plan-documents/${id}/push`, data),
 
   // Boss & business operations workspace records are local to this PM app.
   businesses: () => api.get<{ businesses: PmBusiness[] }>('/businesses'),

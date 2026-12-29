@@ -38,6 +38,34 @@ class GitHubService
         })->all();
     }
 
+    /**
+     * Create or update one file through the Contents API (one commit). $slug is "owner/repo".
+     * Needs a token with Contents: read & write. Omit $branch to commit to the repo's default branch.
+     */
+    public function putFile(string $slug, string $path, string $content, string $message, ?string $branch = null): array
+    {
+        $url = "https://api.github.com/repos/{$slug}/contents/".ltrim($path, '/');
+        $http = Http::withToken(config('services.github.token'))
+            ->withHeaders(['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'])
+            ->timeout(20);
+
+        $existing = $http->get($url, array_filter(['ref' => $branch]));
+
+        $body = array_filter([
+            'message' => $message,
+            'content' => base64_encode($content),
+            'branch' => $branch,
+            'sha' => $existing->ok() ? $existing->json('sha') : null,
+        ]);
+
+        $res = $http->put($url, $body);
+        if ($res->failed()) {
+            throw new \RuntimeException($res->json('message') ?: 'GitHub rejected the commit.');
+        }
+
+        return ['url' => $res->json('content.html_url'), 'commit' => $res->json('commit.html_url')];
+    }
+
     private function get(string $path, array $query = []): array
     {
         return Http::withToken(config('services.github.token'))
