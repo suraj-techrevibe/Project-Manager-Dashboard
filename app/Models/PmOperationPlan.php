@@ -15,6 +15,8 @@ class PmOperationPlan extends Model
     protected $casts = [
         'proposed_tasks' => 'array',
         'timeline' => 'array',
+        'start_date' => 'date:Y-m-d',
+        'target_date' => 'date:Y-m-d',
         'submitted_at' => 'datetime',
         'reviewed_at' => 'datetime',
         'archived_at' => 'datetime',

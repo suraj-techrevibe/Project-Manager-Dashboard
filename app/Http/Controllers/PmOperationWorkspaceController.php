@@ -436,7 +436,7 @@ class PmOperationWorkspaceController extends Controller
             'id' => $plan->id, 'business_id' => $plan->business_id,
             'business' => $plan->business ? ['id' => $plan->business->id, 'name' => $plan->business->name, 'slug' => $plan->business->slug] : null,
             'goal_id' => $plan->goal_id, 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
-            'title' => $plan->title, 'priority' => $plan->priority, 'effective_priority' => $effective,
+            'title' => $plan->title, 'start_date' => $plan->start_date?->toDateString(), 'target_date' => $plan->target_date?->toDateString(), 'priority' => $plan->priority, 'effective_priority' => $effective,
             'status' => $plan->status, 'objective' => $plan->objective, 'background' => $plan->background,
             'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $this->presentProposedTasks($plan->proposed_tasks ?? []),
             'timeline' => $plan->timeline ?? [], 'resource_requirements' => $plan->resource_requirements,

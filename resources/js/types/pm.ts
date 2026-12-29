@@ -273,7 +273,7 @@ export interface PmOperationTask {
 export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
 export interface PmOperationPlan {
-  id:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; goal_id:number|null;
+  id:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; goal_id:number|null; start_date:string|null; target_date:string|null;
   goal:{id:number;title:string;description?:string|null;target_date:string|null}|null; title:string; priority:PmOperationPriority; effective_priority:string;
   status:'draft'|'submitted_for_approval'|'changes_requested'|'approved'|'rejected'|'in_progress'|'completed'|'archived';
   objective:string|null; background:string|null; proposed_approach:string|null; proposed_tasks:PmOperationTask[];
@@ -282,7 +282,7 @@ export interface PmOperationPlan {
   reviewed_at:string|null; archived_at:string|null; revision_count:number; revisions:PmOperationRevision[];
   created_at:string|null; updated_at:string|null;
 }
-export type PmOperationPlanInput = Omit<PmOperationPlan, 'id'|'business'|'goal'|'status'|'effective_priority'|'submitted_at'|'reviewed_at'|'archived_at'|'revision_count'|'revisions'|'created_at'|'updated_at'>;
+export type PmOperationPlanInput = Omit<PmOperationPlan, 'id'|'business'|'goal'|'start_date'|'target_date'|'status'|'effective_priority'|'submitted_at'|'reviewed_at'|'archived_at'|'revision_count'|'revisions'|'created_at'|'updated_at'>;
 
 
 export type WeeklyPlanStatus = 'draft' | 'submitted_for_approval' | 'changes_requested' | 'approved' | 'releasing' | 'partially_released' | 'released';

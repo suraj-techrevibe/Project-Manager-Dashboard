@@ -1,12 +1,13 @@
+import StrategicRoadmapWorkspace from './Operations/StrategicRoadmapWorkspace';
 import SystemPlanningWorkspace from './Operations/SystemPlanningWorkspace';
 
 /**
- * Independent planning workspace.
- *
- * Legacy goal/plan records and APIs remain available for historical compatibility,
- * but this screen does not load or render them. New planning data is stored in
- * pm_system_specifications and is intentionally separate from delivery tracking.
+ * Strategic roadmap and independent system planning.
+ * Delivery tasks, weekly capacity planning and QA remain in their existing workspaces.
  */
 export default function BossOperationsWorkspace() {
-  return <SystemPlanningWorkspace />;
+  return <div className="space-y-6">
+    <StrategicRoadmapWorkspace />
+    <SystemPlanningWorkspace />
+  </div>;
 }
