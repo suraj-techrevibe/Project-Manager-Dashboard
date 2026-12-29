@@ -270,14 +270,14 @@ export interface PmOperationTask {
   task_links?:PmOperationTaskLink[]|null;
   work_suggestions?:PmOperationWorkSuggestion[]|null;
 }
-export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }
+export interface PmOperationMilestone { milestone:string; date?:string|null; notes?:string|null; done?:boolean; }\nexport interface PmRoadmapItem { id:number; plan_id:number; goal_id:number|null; title:string; description:string|null; item_type:'milestone'|'deliverable'|'decision'|'review'; sequence:number; start_date:string|null; target_date:string|null; status:'planned'|'in_progress'|'completed'|'blocked'|'cancelled'; success_measure:string|null; task_card_id:number|null; task:{id:number;task_id:string|null;title:string;status:string;project_name:string|null;url:string|null}|null; }
 export interface PmOperationRevision { id:number; revision_number:number; event:string; change_reason:string|null; snapshot:Record<string,unknown>; created_at:string|null; }
 export interface PmOperationPlan {
   id:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; goal_id:number|null; goal_ids?:number[]; linked_goals?:{id:number;title:string}[]; start_date:string|null; target_date:string|null;
   goal:{id:number;title:string;description?:string|null;target_date:string|null}|null; title:string; priority:PmOperationPriority; effective_priority:string;
   status:'draft'|'submitted_for_approval'|'changes_requested'|'approved'|'rejected'|'in_progress'|'completed'|'archived';
   objective:string|null; background:string|null; proposed_approach:string|null; proposed_tasks:PmOperationTask[];
-  timeline:PmOperationMilestone[]; resource_requirements:string|null; expected_outcomes:string|null; risks:string|null;
+  timeline:PmOperationMilestone[]; roadmap_items?:PmRoadmapItem[]; resource_requirements:string|null; expected_outcomes:string|null; risks:string|null;
   boss_comments:string|null; approval_notes:string|null; additional_notes:string|null; submitted_at:string|null;
   reviewed_at:string|null; archived_at:string|null; revision_count:number; revisions:PmOperationRevision[];
   created_at:string|null; updated_at:string|null;
