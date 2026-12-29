@@ -45,6 +45,7 @@ import type {
   PmOperationGoalInput,
   PmOperationPlan,
   PmOperationPlanInput,
+  PmRoadmapItem,
   PmOperationTick,
   PmOperationDiscovery,
   PmOperationDiscoveryDraft,
@@ -231,6 +232,10 @@ export const pmApi = {
   tickOperationPlan: (id: number, data: PmOperationTick) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}/tick`, data),
   duplicateOperationPlan: (id: number) => api.post<{ plan: PmOperationPlan }>(`/operation/plans/${id}/duplicate`),
   deleteOperationPlan: (id: number) => api.delete<{ deleted: true }>(`/operation/plans/${id}`),
+  createRoadmapItem: (planId: number, data: Partial<PmRoadmapItem> & { title: string }) => api.post<{ item: PmRoadmapItem }>(`/operation/plans/${planId}/roadmap-items`, data),
+  updateRoadmapItem: (planId: number, itemId: number, data: Partial<PmRoadmapItem>) => api.patch<{ item: PmRoadmapItem }>(`/operation/plans/${planId}/roadmap-items/${itemId}`, data),
+  deleteRoadmapItem: (planId: number, itemId: number) => api.delete<{ deleted: true }>(`/operation/plans/${planId}/roadmap-items/${itemId}`),
+
 
   intakes: (kind?: PmIntakeKind) =>
     api.get<{ intakes: PmIntake[] }>('/intakes', { params: kind ? { kind } : undefined }),
