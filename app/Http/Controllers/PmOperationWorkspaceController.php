@@ -95,7 +95,7 @@ class PmOperationWorkspaceController extends Controller
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
         ]);
-        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title']);
+        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard']);
         if (!empty($filters['q'])) {
             $term = trim($filters['q']);
             $query->where(fn ($q) => $q->where('title', 'like', "%{$term}%")->orWhere('objective', 'like', "%{$term}%")->orWhere('background', 'like', "%{$term}%"));
@@ -120,7 +120,7 @@ class PmOperationWorkspaceController extends Controller
         unset($data['goal_ids']);
         $plan = PmOperationPlan::create($data);
         if ($goalIds) $plan->linkedGoals()->sync(array_fill_keys($goalIds, ['is_primary' => false]));
-        $plan = $plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'revisions']);
+        $plan = $plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard', 'revisions']);
 
         return response()->json(['plan' => $this->presentPlan($plan)], 201);
     }
@@ -518,7 +518,7 @@ class PmOperationWorkspaceController extends Controller
             'title' => $plan->title, 'start_date' => $plan->start_date?->toDateString(), 'target_date' => $plan->target_date?->toDateString(), 'priority' => $plan->priority, 'effective_priority' => $effective,
             'status' => $plan->status, 'objective' => $plan->objective, 'background' => $plan->background,
             'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $this->presentProposedTasks($plan->proposed_tasks ?? []),
-            'timeline' => $plan->timeline ?? [], 'resource_requirements' => $plan->resource_requirements,
+            'timeline' => $plan->timeline ?? [], 'roadmap_items' => $plan->roadmapItems?->map(fn (PmRoadmapItem $item) => $this->presentRoadmapItem($item))->values() ?? collect(), 'resource_requirements' => $plan->resource_requirements,
             'expected_outcomes' => $plan->expected_outcomes, 'risks' => $plan->risks,
             'boss_comments' => $plan->boss_comments, 'approval_notes' => $plan->approval_notes,
             'additional_notes' => $plan->additional_notes, 'submitted_at' => $plan->submitted_at?->toIso8601String(),
