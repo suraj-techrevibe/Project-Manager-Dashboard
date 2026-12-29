@@ -320,6 +320,8 @@ class PmOperationWorkspaceController extends Controller
         $rules = [
             'business_id' => 'sometimes|nullable|integer|exists:pm_businesses,id',
             'goal_id' => 'sometimes|nullable|integer|exists:pm_operation_goals,id',
+            'start_date' => 'sometimes|nullable|date_format:Y-m-d',
+            'target_date' => 'sometimes|nullable|date_format:Y-m-d',
             'title' => ($partial ? 'sometimes|' : '').'required|string|max:200',
             'priority' => ['sometimes', Rule::in(self::PRIORITIES)],
             'objective' => 'sometimes|nullable|string|max:12000',
@@ -366,6 +368,9 @@ class PmOperationWorkspaceController extends Controller
         ];
         $data = $request->validate($rules);
         if (isset($data['title'])) $data['title'] = trim($data['title']);
+        if (!empty($data['start_date']) && !empty($data['target_date']) && $data['start_date'] > $data['target_date']) {
+            abort(422, 'The plan start date must be on or before its target date.');
+        }
         return $data;
     }
 
