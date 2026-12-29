@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PopupForm from './PopupForm';
+import PasteFill from './PasteFill';
+import { SYSTEM_TEMPLATE, fillSystemForm } from '../../../lib/planImport';
 import { pmApi, type SystemSpecification, type SystemSpecificationInput, type SystemSpecificationItem, type SystemSpecificationReference } from '../../../lib/pmApi';
 import type { PmBusiness } from '../../../types/pm';
 
@@ -33,6 +35,8 @@ export default function SystemPlanningWorkspace() {
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
+  // The "Import from template" button on Goals & plans can create system designs too.
+  useEffect(() => { const reload = () => { void load(); }; window.addEventListener('pm:operations-imported', reload); return () => window.removeEventListener('pm:operations-imported', reload); }, []);
   function edit(item: SystemSpecification) {
     setSelected(item.id);
     show({ name: item.name, business_id: item.business_id, system_type: item.system_type, purpose: item.purpose || '', structure: item.structure || [], references: item.references || [], ideas: item.ideas || [], discussion_notes: item.discussion_notes || '' });
@@ -83,6 +87,7 @@ export default function SystemPlanningWorkspace() {
       extra={<button type="button" className={secondary} onClick={exportSpec}>Export .txt</button>}>
       {/* Enter in a text box must not save and close this long form. */}
       <div onKeyDown={e => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}>
+        <PasteFill template={SYSTEM_TEMPLATE} onFill={t => { const r = fillSystemForm(t, businesses); setDraft(d => ({ ...d, ...(r.patch as Partial<SystemSpecificationInput>) })); return r; }}/>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-slate-600">System name<input className={field + ' mt-1'} value={draft.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Customer portal"/></label>
           <label className="text-xs font-medium text-slate-600">Business (optional)<select className={field + ' mt-1'} value={draft.business_id ?? ''} onChange={e => set('business_id', e.target.value ? Number(e.target.value) : null)}><option value="">Not assigned</option>{businesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>

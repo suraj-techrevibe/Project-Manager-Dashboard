@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
+import PasteFill from './PasteFill';
+import PlanImportModal from './PlanImportModal';
+import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPlanForm, fillMilestoneForm } from '../../../lib/planImport';
 import { TaskComposerModal } from '../TaskComposer';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
@@ -36,6 +39,8 @@ export default function StrategicRoadmapWorkspace() {
   const [editingPlan, setEditingPlan] = useState<number | null>(null);
   const [milestoneForm, setMilestoneForm] = useState<MilestoneForm | null>(null);
   const [formError, setFormError] = useState('');
+  const [importOpen, setImportOpen] = useState(false);
+  const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [taskFor, setTaskFor] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem; goal: PmOperationGoal | null } | null>(null);
   const initialForm = useRef('');
   /** Opens a popup and remembers what it started with, so closing only asks when something changed. */
@@ -128,6 +133,7 @@ export default function StrategicRoadmapWorkspace() {
   };
 
   const goalEditor = goalForm && <PopupForm title={editingGoal ? 'Edit goal' : 'New goal'} dirty={dirty(goalForm)} saving={saving} saveLabel="Save goal" error={formError} onSave={() => void saveGoal()} onClose={() => { setGoalForm(null); setEditingGoal(null); }}>
+    <PasteFill template={GOAL_TEMPLATE} onFill={t => { const r = fillGoalForm(t, businesses); setGoalForm(f => f && ({ ...f, ...r.patch } as GoalForm)); return r; }}/>
     <div className="grid gap-3 md:grid-cols-2">
       <input className={inputClass} placeholder="Goal title" value={goalForm.title} onChange={e=>setGoalForm({...goalForm,title:e.target.value})}/>
       <select className={inputClass} value={goalForm.business_id} onChange={e=>setGoalForm({...goalForm,business_id:e.target.value})}><option value="">No business linked</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -142,6 +148,7 @@ export default function StrategicRoadmapWorkspace() {
   </PopupForm>;
 
   const planEditor = planForm && <PopupForm title={editingPlan ? 'Edit plan' : 'New plan'} dirty={dirty(planForm)} saving={saving} saveLabel="Save plan" error={formError} onSave={() => void savePlan()} onClose={() => { setPlanForm(null); setEditingPlan(null); }}>
+    <PasteFill template={PLAN_TEMPLATE} onFill={t => { const r = fillPlanForm(t, businesses, goals); setPlanForm(f => f && ({ ...f, ...r.patch } as PlanForm)); return r; }}/>
     <div className="grid gap-3 md:grid-cols-2">
       <input className={inputClass} placeholder="Plan title (e.g. NOW – Foundations)" value={planForm.title} onChange={e=>setPlanForm({...planForm,title:e.target.value})}/>
       <select className={inputClass} value={planForm.business_id} onChange={e=>setPlanForm({...planForm,business_id:e.target.value})}><option value="">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -227,13 +234,20 @@ export default function StrategicRoadmapWorkspace() {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      <div className="flex gap-2"><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);openForm(setPlanForm, emptyPlan());}}>+ New plan</button></div>
+      <div className="flex gap-2"><button className={buttonClass} onClick={()=>{setImportNote(null);setImportOpen(true);}}>Import from template</button><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);openForm(setPlanForm, emptyPlan());}}>+ New plan</button></div>
     </div>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+    {importNote && <p role="status" className={`whitespace-pre-line rounded-lg p-3 text-sm ${importNote.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{importNote.text}</p>}
+    {importOpen && <PlanImportModal businesses={businesses} onClose={() => setImportOpen(false)} onDone={({ summary, failures }) => {
+      setImportOpen(false);
+      setImportNote({ ok: !failures.length, text: failures.length ? `${summary}\nThese were NOT created. Fix them and add them with the normal forms, do not re-import the whole template (it would duplicate what was created):\n- ${failures.join('\n- ')}` : summary });
+      void load(true); window.dispatchEvent(new Event('pm:operations-imported'));
+    }}/>}
     {goalEditor}{planEditor}
     {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit milestone' : 'New milestone'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save milestone" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
       extra={milestoneForm.id ? <button type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50" onClick={() => void removeMilestone()}>Delete</button> : undefined}>
       <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
+      <PasteFill template={MILESTONE_TEMPLATE} onFill={t => { const r = fillMilestoneForm(t, goals); setMilestoneForm(f => f && ({ ...f, ...r.patch } as MilestoneForm)); return r; }}/>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-xs text-slate-600 md:col-span-2">Title<input autoFocus className={inputClass} value={milestoneForm.title} onChange={e=>setMilestoneForm({...milestoneForm,title:e.target.value})}/></label>
         <label className="text-xs text-slate-600 md:col-span-2">Goal it counts towards<select className={inputClass} value={milestoneForm.goal_id} onChange={e=>setMilestoneForm({...milestoneForm,goal_id:e.target.value})}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>

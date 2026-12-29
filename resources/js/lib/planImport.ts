@@ -1,0 +1,396 @@
+/**
+ * Paste-to-fill for Goals & plans and System planning.
+ * One template creates goals, plans, milestones, tasks and system designs at once; the same field
+ * labels fill any single form. Nothing here talks to the server: it only turns text into data.
+ */
+import type { PmBusiness, PmOperationGoalType, PmOperationPriority } from '../types/pm';
+
+export const GOAL_TYPES: PmOperationGoalType[] = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
+export const PRIORITIES: PmOperationPriority[] = ['auto', 'urgent', 'high', 'medium', 'low'];
+export const GOAL_STATUSES = ['active', 'completed', 'cancelled'] as const;
+export const MILESTONE_STATUSES = ['planned', 'in_progress', 'completed', 'blocked', 'cancelled'] as const;
+export const SYSTEM_TYPES = ['admin_dashboard', 'website'] as const;
+
+/* ---------------- templates ---------------- */
+
+export const IMPORT_TEMPLATE = `BUSINESS: <business name exactly as in the PM app, or leave blank>
+
+# GOAL: <goal title>
+Type: business_goal
+Priority: high
+Start: YYYY-MM-DD
+Target: YYYY-MM-DD
+Status: active
+Description:
+<the outcome the business wants, in plain words>
+Notes:
+<research notes / how success is measured>
+
+## PLAN: <plan title, e.g. NOW – Foundations>
+Priority: high
+Start: YYYY-MM-DD
+Target: YYYY-MM-DD
+Objective:
+<what this plan achieves>
+Background:
+<context / research>
+Approach:
+<how we will do it>
+Outcomes:
+<expected results>
+Risks:
+<risks and dependencies>
+Resources:
+<people, tools, budget>
+
+### MILESTONE: <milestone title>
+Target: YYYY-MM-DD
+Status: planned
+Success:
+<how we know it is done>
+
+### TASK: <task title>
+Responsible: <person>
+Due: YYYY-MM-DD
+Priority: medium
+Description:
+<what needs to be done>
+Dependencies:
+<what must happen first>
+Notes:
+<anything else>
+Checklist:
+- <step 1>
+- <step 2>
+
+# SYSTEM: <system name, e.g. Customer portal>
+Type: admin_dashboard
+Purpose:
+<what the system is for and who uses it>
+
+## SCREEN: <sidebar item / screen / page title>
+Description:
+<what users see here>
+Requirements:
+<functions, fields, actions, permissions, validations>
+
+References:
+- https://example.com | title | what to take from it
+Ideas:
+- <idea>
+Discussion:
+<decisions and open points>
+`;
+
+export const GOAL_TEMPLATE = `Title: <goal title>
+Business: <business name, or blank>
+Type: business_goal
+Priority: high
+Start: YYYY-MM-DD
+Target: YYYY-MM-DD
+Status: active
+Description:
+<the outcome the business wants>
+Notes:
+<research notes / success measures>
+`;
+
+export const PLAN_TEMPLATE = `Title: <plan title>
+Business: <business name, or blank>
+Goal: <goal title this plan belongs to, or blank>
+Priority: high
+Start: YYYY-MM-DD
+Target: YYYY-MM-DD
+Objective:
+<what this plan achieves>
+Background:
+<context / research>
+Approach:
+<how we will do it>
+Outcomes:
+<expected results>
+Risks:
+<risks and dependencies>
+`;
+
+export const MILESTONE_TEMPLATE = `Title: <milestone title>
+Goal: <goal title it counts towards, or blank>
+Target: YYYY-MM-DD
+Status: planned
+Success:
+<how we know it is done>
+`;
+
+export const SYSTEM_TEMPLATE = `Name: <system name>
+Business: <business name, or blank>
+Type: admin_dashboard
+Purpose:
+<what the system is for and who uses it>
+
+## SCREEN: <sidebar item / screen / page title>
+Description:
+<what users see here>
+Requirements:
+<functions, fields, actions, permissions>
+
+References:
+- https://example.com | title | notes
+Ideas:
+- <idea>
+Discussion:
+<decisions and open points>
+`;
+
+export function buildAiPrompt(businessNames: string[], today: string): string {
+  return `You are helping me plan work in my project-management app. It has Goals, Plans (phases under a goal), Milestones, Tasks and System designs (admin dashboards or websites).
+
+STEP 1 - DISCUSS. Talk it through with me first. Ask one or two questions at a time until you understand: which business this is for, the goals, the plans (phases) under each goal, the milestones and tasks in each plan, and any system (admin dashboard or website) that needs designing. Do NOT write the template yet. When I say "create the forms", go to step 2.
+
+STEP 2 - OUTPUT. Reply with ONE code block containing the template below, completely filled in. Rules:
+- Keep the exact headings and field names. Repeat the GOAL / PLAN / MILESTONE / TASK / SYSTEM / SCREEN blocks as many times as needed. Delete any block or field that does not apply. Do not add other fields.
+- A PLAN belongs to the GOAL above it. A MILESTONE or TASK belongs to the PLAN above it. A SCREEN belongs to the SYSTEM above it.
+- BUSINESS must be exactly one of: ${businessNames.length ? businessNames.join(' | ') : '(none set up yet)'}, or blank.
+- Dates are YYYY-MM-DD. Today is ${today}. Leave a date out if it is unknown. Never invent one.
+- Goal Type: ${GOAL_TYPES.join(' | ')}
+- Priority: ${PRIORITIES.join(' | ')}
+- Goal Status: ${GOAL_STATUSES.join(' | ')}
+- Milestone Status: ${MILESTONE_STATUSES.join(' | ')}
+- System Type: ${SYSTEM_TYPES.join(' | ')}
+- Do not invent facts. If something is unknown, leave that field out and list it as an open question after the code block.
+- Write so a non-technical boss can understand it.
+
+TEMPLATE:
+${IMPORT_TEMPLATE}`;
+}
+
+/* ---------------- low-level helpers ---------------- */
+
+const PLACEHOLDER_LINE = /^\s*<[^>\n]*>\s*$/;
+const clean = (s: string | undefined) => (s ?? '').split('\n').filter(l => !PLACEHOLDER_LINE.test(l)).join('\n').trim();
+const isPlaceholderTitle = (t: string) => !t.trim() || /^<.*>$/.test(t.trim());
+const cap = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+const norm = (s: string) => s.trim().toLowerCase().replace(/[\s-]+/g, '_');
+
+function readFields(lines: string[], keys: string[]): Record<string, string> {
+  const re = new RegExp(`^\\s*(${keys.join('|')})\\s*:\\s*(.*)$`, 'i');
+  const out: Record<string, string> = {};
+  let cur: string | null = null;
+  for (const raw of lines) {
+    const m = raw.match(re);
+    if (m) { cur = m[1].toLowerCase(); out[cur] = m[2]; continue; }
+    if (cur) out[cur] += '\n' + raw;
+  }
+  for (const k of Object.keys(out)) out[k] = clean(out[k]);
+  return out;
+}
+
+function enumValue<T extends string>(raw: string | undefined, allowed: readonly T[], fallback: T, label: string, warn: string[]): T {
+  const v = clean(raw);
+  if (!v) return fallback;
+  const n = norm(v) as T;
+  if ((allowed as readonly string[]).includes(n)) return n;
+  warn.push(`${label}: "${v}" is not allowed, using "${fallback}".`);
+  return fallback;
+}
+
+function dateValue(raw: string | undefined, label: string, warn: string[]): string | null {
+  const v = clean(raw);
+  if (!v || /^y{4}-m{2}-d{2}$/i.test(v)) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { const d = new Date(v + 'T00:00:00Z'); if (!Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v) return v; }
+  warn.push(`${label}: "${v}" is not a YYYY-MM-DD date, left empty.`);
+  return null;
+}
+
+/** Drops a start date that falls after the target date, because the server rejects that. */
+function orderedDates(start: string | null, target: string | null, label: string, warn: string[]): [string | null, string | null] {
+  if (start && target && start > target) { warn.push(`${label}: start is after target, start left empty.`); return [null, target]; }
+  return [start, target];
+}
+
+const bulletLines = (s: string): string[] => s.split('\n').map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(l => l && !PLACEHOLDER_LINE.test(l));
+
+function checklistOf(s: string): { text: string; done: boolean }[] {
+  return s.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const done = /^[-*•]?\s*\[[xX]\]/.test(l);
+    return { text: cap(l.replace(/^[-*•]?\s*(?:\[[ xX]\]\s*)?/, '').trim(), 500), done };
+  }).filter(i => i.text && !PLACEHOLDER_LINE.test(i.text));
+}
+
+function referencesOf(s: string, warn: string[]): { url: string; title?: string; notes?: string }[] {
+  return bulletLines(s).flatMap(line => {
+    const [url, title, ...rest] = line.split('|').map(p => p.trim());
+    if (!/^https?:\/\/\S+$/i.test(url || '')) { warn.push(`Reference "${line}" has no valid http(s) link, skipped.`); return []; }
+    return [{ url: cap(url, 2000), ...(title ? { title: cap(title, 200) } : {}), ...(rest.join(' | ') ? { notes: cap(rest.join(' | '), 3000) } : {}) }];
+  });
+}
+
+export function findBusiness(name: string, businesses: PmBusiness[]): PmBusiness | null {
+  const n = name.trim().toLowerCase();
+  if (!n || /^<.*>$/.test(n)) return null;
+  return businesses.find(b => b.name.toLowerCase() === n) || businesses.find(b => b.slug.toLowerCase() === n.replace(/\s+/g, '-'))
+    || businesses.find(b => b.name.toLowerCase().includes(n) || n.includes(b.name.toLowerCase())) || null;
+}
+
+/* ---------------- whole-template import ---------------- */
+
+export type ImportTask = { title: string; description: string | null; responsible: string | null; due_date: string | null; dependencies: string | null; priority: PmOperationPriority; notes: string | null; checklist: { text: string; done: boolean }[] };
+export type ImportMilestone = { title: string; target_date: string | null; status: (typeof MILESTONE_STATUSES)[number]; success_measure: string | null };
+export type ImportPlan = {
+  title: string; priority: PmOperationPriority; start_date: string | null; target_date: string | null;
+  objective: string | null; background: string | null; proposed_approach: string | null; expected_outcomes: string | null; risks: string | null; resource_requirements: string | null;
+  milestones: ImportMilestone[]; tasks: ImportTask[];
+};
+export type ImportGoal = { title: string; business: string; goal_type: PmOperationGoalType; priority: PmOperationPriority; start_date: string | null; target_date: string | null; status: (typeof GOAL_STATUSES)[number]; description: string | null; source_notes: string | null; plans: ImportPlan[] };
+export type ImportScreen = { title: string; description: string | null; requirements: string | null };
+export type ImportSystem = { name: string; business: string; system_type: (typeof SYSTEM_TYPES)[number]; purpose: string | null; structure: ImportScreen[]; references: { url: string; title?: string; notes?: string }[]; ideas: string[]; discussion_notes: string | null };
+export type ParsedImport = { business: string; goals: ImportGoal[]; loosePlans: ImportPlan[]; systems: ImportSystem[]; warnings: string[] };
+
+const HEAD = /^#{1,6}\s*(GOAL|PLAN|MILESTONE|TASK|SYSTEM|SCREEN|PAGE)\s*:\s*(.*)$/i;
+type Block = { kind: string; title: string; lines: string[] };
+
+function splitBlocks(text: string): { pre: string[]; blocks: Block[] } {
+  const pre: string[] = []; const blocks: Block[] = []; let fence = false; // fence lines themselves are dropped
+  for (const line of text.replace(/\r/g, '').split('\n')) {
+    if (/^\s*(`{3,}|~{3,})/.test(line)) { fence = !fence; continue; } // ignore the wrapping code fence the AI adds
+    const m = line.match(HEAD);
+    if (m) { blocks.push({ kind: m[1].toUpperCase(), title: m[2].trim(), lines: [] }); continue; }
+    (blocks.length ? blocks[blocks.length - 1].lines : pre).push(line);
+  }
+  return { pre, blocks };
+}
+
+const PLAN_KEYS = ['priority', 'start', 'target', 'objective', 'background', 'approach', 'outcomes', 'risks', 'resources'];
+
+function planFrom(b: Block, warn: string[]): ImportPlan {
+  const f = readFields(b.lines, PLAN_KEYS);
+  const label = `Plan "${b.title}"`;
+  const [start, target] = orderedDates(dateValue(f.start, `${label} start`, warn), dateValue(f.target, `${label} target`, warn), label, warn);
+  return {
+    title: cap(b.title, 200), priority: enumValue(f.priority, PRIORITIES, 'high', `${label} priority`, warn), start_date: start, target_date: target,
+    objective: cap(f.objective || '', 12000) || null, background: cap(f.background || '', 20000) || null, proposed_approach: cap(f.approach || '', 30000) || null,
+    expected_outcomes: cap(f.outcomes || '', 20000) || null, risks: cap(f.risks || '', 20000) || null, resource_requirements: cap(f.resources || '', 20000) || null,
+    milestones: [], tasks: [],
+  };
+}
+
+export function parseImport(text: string): ParsedImport {
+  const warnings: string[] = [];
+  const { pre, blocks } = splitBlocks(text);
+  const business = clean(pre.join('\n').match(/^\s*BUSINESS\s*:\s*(.*)$/im)?.[1]);
+  const result: ParsedImport = { business, goals: [], loosePlans: [], systems: [], warnings };
+  let goal: ImportGoal | null = null; let plan: ImportPlan | null = null; let system: ImportSystem | null = null;
+
+  for (const b of blocks) {
+    if (isPlaceholderTitle(b.title)) { warnings.push(`A ${b.kind} block still has the placeholder title and was skipped.`); if (b.kind === 'GOAL') { goal = null; plan = null; } if (b.kind === 'PLAN') plan = null; if (b.kind === 'SYSTEM') system = null; continue; }
+    if (b.kind === 'GOAL') {
+      const f = readFields(b.lines, ['type', 'priority', 'start', 'target', 'status', 'description', 'notes', 'business']);
+      const label = `Goal "${b.title}"`;
+      const [start, target] = orderedDates(dateValue(f.start, `${label} start`, warnings), dateValue(f.target, `${label} target`, warnings), label, warnings);
+      goal = { title: cap(b.title, 200), business: f.business || business, goal_type: enumValue(f.type, GOAL_TYPES, 'business_goal', `${label} type`, warnings), priority: enumValue(f.priority, PRIORITIES, 'high', `${label} priority`, warnings), start_date: start, target_date: target, status: enumValue(f.status, GOAL_STATUSES, 'active', `${label} status`, warnings), description: cap(f.description || '', 12000) || null, source_notes: cap(f.notes || '', 10000) || null, plans: [] };
+      result.goals.push(goal); plan = null; system = null;
+    } else if (b.kind === 'PLAN') {
+      plan = planFrom(b, warnings);
+      (goal ? goal.plans : result.loosePlans).push(plan); system = null;
+    } else if (b.kind === 'MILESTONE' || b.kind === 'TASK') {
+      if (!plan) { warnings.push(`${b.kind} "${b.title}" is not under a PLAN and was skipped.`); continue; }
+      if (b.kind === 'MILESTONE') {
+        const f = readFields(b.lines, ['target', 'status', 'success']); const label = `Milestone "${b.title}"`;
+        plan.milestones.push({ title: cap(b.title, 200), target_date: dateValue(f.target, `${label} target`, warnings), status: enumValue(f.status, MILESTONE_STATUSES, 'planned', `${label} status`, warnings), success_measure: cap(f.success || '', 12000) || null });
+      } else {
+        const f = readFields(b.lines, ['responsible', 'due', 'priority', 'description', 'dependencies', 'notes', 'checklist']); const label = `Task "${b.title}"`;
+        plan.tasks.push({ title: cap(b.title, 200), description: cap(f.description || '', 5000) || null, responsible: cap(f.responsible || '', 160) || null, due_date: dateValue(f.due, `${label} due`, warnings), dependencies: cap(f.dependencies || '', 2000) || null, priority: enumValue(f.priority, PRIORITIES, 'medium', `${label} priority`, warnings), notes: cap(f.notes || '', 3000) || null, checklist: checklistOf(f.checklist || '').slice(0, 100) });
+      }
+    } else if (b.kind === 'SYSTEM') {
+      const f = readFields(b.lines, ['type', 'purpose', 'references', 'ideas', 'discussion', 'business']);
+      system = { name: cap(b.title, 200), business: f.business || business, system_type: enumValue(f.type?.replace(/^admin\s*dashboard$|^dashboard$/i, 'admin_dashboard'), SYSTEM_TYPES, 'admin_dashboard', `System "${b.title}" type`, warnings), purpose: cap(f.purpose || '', 12000) || null, structure: [], references: referencesOf(f.references || '', warnings).slice(0, 100), ideas: bulletLines(f.ideas || '').map(i => cap(i, 3000)).slice(0, 100), discussion_notes: cap(f.discussion || '', 50000) || null };
+      result.systems.push(system); goal = null; plan = null;
+    } else if (b.kind === 'SCREEN' || b.kind === 'PAGE') {
+      if (!system) { warnings.push(`${b.kind} "${b.title}" is not under a SYSTEM and was skipped.`); continue; }
+      const f = readFields(b.lines, ['description', 'requirements', 'references', 'ideas', 'discussion']);
+      system.structure.push({ title: cap(b.title, 200), description: cap(f.description || '', 12000) || null, requirements: cap(f.requirements || '', 20000) || null });
+      // References / Ideas / Discussion written after the last screen belong to the system.
+      if (f.references) system.references.push(...referencesOf(f.references, warnings));
+      if (f.ideas) system.ideas.push(...bulletLines(f.ideas));
+      if (f.discussion) system.discussion_notes = [system.discussion_notes, f.discussion].filter(Boolean).join('\n\n');
+    }
+  }
+  if (!result.goals.length && !result.loosePlans.length && !result.systems.length) warnings.push('Nothing to create yet: fill in at least one GOAL, PLAN or SYSTEM block.');
+  return result;
+}
+
+export function importCounts(p: ParsedImport) {
+  const plans = [...p.goals.flatMap(g => g.plans), ...p.loosePlans];
+  return { goals: p.goals.length, plans: plans.length, milestones: plans.reduce((n, x) => n + x.milestones.length, 0), tasks: plans.reduce((n, x) => n + x.tasks.length, 0), systems: p.systems.length, screens: p.systems.reduce((n, s) => n + s.structure.length, 0) };
+}
+
+/* ---------------- single-form fill ---------------- */
+
+/** Fields present in pasted text, keyed by label. A "# GOAL: title" style heading is accepted as the title. */
+function formFields(text: string, keys: string[]): Record<string, string> {
+  const { pre, blocks } = splitBlocks(text);
+  const lines = [...pre, ...blocks.flatMap(b => [`Title: ${b.title}`, ...b.lines])];
+  const f = readFields(lines, keys);
+  if (f.title !== undefined && isPlaceholderTitle(f.title)) delete f.title;
+  return f;
+}
+
+export type FillResult<T> = { patch: Partial<T>; filled: string[]; warnings: string[] };
+
+const byTitle = <T extends { title: string }>(list: T[], name: string) => list.find(x => x.title.trim().toLowerCase() === name.trim().toLowerCase());
+
+export function fillGoalForm(text: string, businesses: PmBusiness[]) {
+  const w: string[] = []; const f = formFields(text, ['title', 'business', 'type', 'priority', 'start', 'target', 'status', 'description', 'notes']);
+  const patch: Record<string, string> = {};
+  if (f.title) patch.title = cap(f.title, 200);
+  if (f.business) { const b = findBusiness(f.business, businesses); if (b) patch.business_id = String(b.id); else w.push(`Business "${f.business}" was not found.`); }
+  if (f.type) patch.goal_type = enumValue(f.type, GOAL_TYPES, 'business_goal', 'Type', w);
+  if (f.priority) patch.priority = enumValue(f.priority, PRIORITIES, 'high', 'Priority', w);
+  if (f.status) patch.status = enumValue(f.status, GOAL_STATUSES, 'active', 'Status', w);
+  const s = dateValue(f.start, 'Start', w); const t = dateValue(f.target, 'Target', w);
+  if (s) patch.start_date = s; if (t) patch.target_date = t;
+  if (f.description) patch.description = f.description; if (f.notes) patch.source_notes = f.notes;
+  return { patch, filled: Object.keys(patch), warnings: w };
+}
+
+export function fillPlanForm(text: string, businesses: PmBusiness[], goals: { id: number; title: string }[]) {
+  const w: string[] = []; const f = formFields(text, ['title', 'business', 'goal', 'priority', 'start', 'target', 'objective', 'background', 'approach', 'outcomes', 'risks']);
+  const patch: Record<string, string | string[]> = {};
+  if (f.title) patch.title = cap(f.title, 200);
+  if (f.business) { const b = findBusiness(f.business, businesses); if (b) patch.business_id = String(b.id); else w.push(`Business "${f.business}" was not found.`); }
+  if (f.goal) { const g = byTitle(goals, f.goal); if (g) { patch.goal_id = String(g.id); patch.goal_ids = [String(g.id)]; } else w.push(`Goal "${f.goal}" was not found.`); }
+  if (f.priority) patch.priority = enumValue(f.priority, PRIORITIES, 'high', 'Priority', w);
+  const s = dateValue(f.start, 'Start', w); const t = dateValue(f.target, 'Target', w);
+  if (s) patch.start_date = s; if (t) patch.target_date = t;
+  if (f.objective) patch.objective = f.objective; if (f.background) patch.background = f.background; if (f.approach) patch.proposed_approach = f.approach;
+  if (f.outcomes) patch.expected_outcomes = f.outcomes; if (f.risks) patch.risks = f.risks;
+  return { patch, filled: Object.keys(patch), warnings: w };
+}
+
+export function fillMilestoneForm(text: string, goals: { id: number; title: string }[]) {
+  const w: string[] = []; const f = formFields(text, ['title', 'goal', 'target', 'status', 'success']);
+  const patch: Record<string, string> = {};
+  if (f.title) patch.title = cap(f.title, 200);
+  if (f.goal) { const g = byTitle(goals, f.goal); if (g) patch.goal_id = String(g.id); else w.push(`Goal "${f.goal}" was not found.`); }
+  const t = dateValue(f.target, 'Target', w); if (t) patch.target_date = t;
+  if (f.status) patch.status = enumValue(f.status, MILESTONE_STATUSES, 'planned', 'Status', w);
+  if (f.success) patch.success_measure = f.success;
+  return { patch, filled: Object.keys(patch), warnings: w };
+}
+
+export function fillSystemForm(text: string, businesses: PmBusiness[]) {
+  const w: string[] = [];
+  // Name/Business/Type/Purpose lines come first, SCREEN blocks after.
+  const { pre, blocks } = splitBlocks(text);
+  const f = readFields([...pre, ...blocks.filter(b => b.kind === 'SYSTEM').flatMap(b => [`Name: ${b.title}`, ...b.lines])], ['name', 'business', 'type', 'purpose', 'references', 'ideas', 'discussion']);
+  const patch: Record<string, unknown> = {};
+  const name = clean(f.name); if (name && !isPlaceholderTitle(name)) patch.name = cap(name, 200);
+  if (f.business) { const b = findBusiness(f.business, businesses); if (b) patch.business_id = b.id; else w.push(`Business "${f.business}" was not found.`); }
+  if (f.type) patch.system_type = enumValue(f.type.replace(/^admin\s*dashboard$|^dashboard$/i, 'admin_dashboard'), SYSTEM_TYPES, 'admin_dashboard', 'Type', w);
+  if (f.purpose) patch.purpose = f.purpose;
+  const screens = blocks.filter(b => b.kind === 'SCREEN' || b.kind === 'PAGE').filter(b => !isPlaceholderTitle(b.title)).map(b => { const x = readFields(b.lines, ['description', 'requirements', 'references', 'ideas', 'discussion']); return { b, x }; });
+  if (screens.length) patch.structure = screens.map(({ b, x }) => ({ title: cap(b.title, 200), description: x.description || '', requirements: x.requirements || '' }));
+  const lastTail = screens.length ? screens[screens.length - 1].x : {};
+  const refs = f.references || lastTail.references; const ideas = f.ideas || lastTail.ideas; const disc = f.discussion || lastTail.discussion;
+  if (refs) patch.references = referencesOf(refs, w); if (ideas) patch.ideas = bulletLines(ideas); if (disc) patch.discussion_notes = disc;
+  return { patch, filled: Object.keys(patch), warnings: w };
+}
