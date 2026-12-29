@@ -87,8 +87,14 @@ export default function StrategicRoadmapWorkspace() {
     try { await pmApi.deleteOperationPlan(p.id); await load(); } catch (e: any) { setError(e?.response?.data?.message || 'Unable to delete plan.'); }
   };
   const saveMilestones = async (p: PmOperationPlan) => {
+    const edited = editingMilestones[p.id] || [];
+    const original = p.roadmap_items || [];
     try {
-      await pmApi.updateOperationPlan(p.id, { timeline: editingMilestones[p.id] || [] } as any);
+      await Promise.all(original.filter(item => !edited.some(next => next.id === item.id)).map(item => pmApi.deleteRoadmapItem(p.id, item.id)));
+      await Promise.all(edited.map(item => pmApi.updateRoadmapItem(p.id, item.id, {
+        title: item.title, target_date: item.target_date, status: item.status,
+        description: item.description, success_measure: item.success_measure, task_card_id: item.task_card_id,
+      })));
       setEditingMilestones(current => { const next = { ...current }; delete next[p.id]; return next; });
       await load();
     } catch (e: any) { setError(e?.response?.data?.message || 'Unable to save milestones.'); }
@@ -96,9 +102,10 @@ export default function StrategicRoadmapWorkspace() {
   const addMilestone = async (p: PmOperationPlan) => {
     const title = (milestoneDrafts[p.id] || '').trim();
     if (!title) return;
-    const timeline = [...(editingMilestones[p.id] || p.timeline || []), { milestone:title, date:null, notes:null, done:false }];
-    try { await pmApi.updateOperationPlan(p.id, { timeline } as any); setMilestoneDrafts(v => ({ ...v, [p.id]: '' })); await load(); }
-    catch (e: any) { setError(e?.response?.data?.message || 'Unable to add milestone.'); }
+    try {
+      await pmApi.createRoadmapItem(p.id, { title, item_type: 'milestone', status: 'planned', sequence: p.roadmap_items?.length || 0 });
+      setMilestoneDrafts(v => ({ ...v, [p.id]: '' })); await load();
+    } catch (e: any) { setError(e?.response?.data?.message || 'Unable to add milestone.'); }
   };
 
   const goalEditor = goalForm && <section className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
