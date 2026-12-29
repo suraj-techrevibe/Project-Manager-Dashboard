@@ -6,6 +6,7 @@ use App\Models\PmCard;
 use App\Models\PmOperationGoal;
 use App\Models\PmOperationPlan;
 use App\Models\PmOperationPlanRevision;
+use App\Models\PmRoadmapItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -189,6 +190,70 @@ class PmOperationWorkspaceController extends Controller
      * Ticks one checklist item or milestone. Kept apart from updatePlan so that
      * reporting progress on a submitted plan does not add a review revision.
      */
+
+    public function roadmapItems(PmOperationPlan $plan): JsonResponse
+    {
+        return response()->json(['items' => $plan->roadmapItems()->with('taskCard')->orderBy('sequence')->orderBy('id')->get()->map(fn (PmRoadmapItem $item) => $this->presentRoadmapItem($item))]);
+    }
+
+    public function storeRoadmapItem(Request $request, PmOperationPlan $plan): JsonResponse
+    {
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        $data = $this->validateRoadmapItem($request);
+        $data['plan_id'] = $plan->id;
+        $data['sequence'] = $data['sequence'] ?? ((int) $plan->roadmapItems()->max('sequence') + 1);
+        $data['created_by'] = $request->user()?->id;
+        $data['updated_by'] = $request->user()?->id;
+        $item = PmRoadmapItem::create($data)->load('taskCard');
+        return response()->json(['item' => $this->presentRoadmapItem($item)], 201);
+    }
+
+    public function updateRoadmapItem(Request $request, PmOperationPlan $plan, PmRoadmapItem $item): JsonResponse
+    {
+        abort_unless((int) $item->plan_id === (int) $plan->id, 404);
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        $data = $this->validateRoadmapItem($request, true);
+        $data['updated_by'] = $request->user()?->id;
+        $item->fill($data)->save();
+        return response()->json(['item' => $this->presentRoadmapItem($item->fresh()->load('taskCard'))]);
+    }
+
+    public function deleteRoadmapItem(PmOperationPlan $plan, PmRoadmapItem $item): JsonResponse
+    {
+        abort_unless((int) $item->plan_id === (int) $plan->id, 404);
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        $item->delete();
+        return response()->json(['deleted' => true]);
+    }
+
+    private function validateRoadmapItem(Request $request, bool $partial = false): array
+    {
+        return $request->validate([
+            'goal_id' => 'sometimes|nullable|integer|exists:pm_operation_goals,id',
+            'title' => ($partial ? 'sometimes|' : '').'required|string|max:200',
+            'description' => 'sometimes|nullable|string|max:12000',
+            'item_type' => ['sometimes', Rule::in(['milestone', 'deliverable', 'decision', 'review'])],
+            'sequence' => 'sometimes|integer|min:0|max:10000',
+            'start_date' => 'sometimes|nullable|date_format:Y-m-d',
+            'target_date' => 'sometimes|nullable|date_format:Y-m-d',
+            'status' => ['sometimes', Rule::in(['planned', 'in_progress', 'completed', 'blocked', 'cancelled'])],
+            'success_measure' => 'sometimes|nullable|string|max:12000',
+            'task_card_id' => 'sometimes|nullable|integer|exists:pm_cards,id',
+        ]);
+    }
+
+    private function presentRoadmapItem(PmRoadmapItem $item): array
+    {
+        return [
+            'id' => $item->id, 'plan_id' => $item->plan_id, 'goal_id' => $item->goal_id,
+            'title' => $item->title, 'description' => $item->description, 'item_type' => $item->item_type,
+            'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
+            'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
+            'success_measure' => $item->success_measure, 'task_card_id' => $item->task_card_id,
+            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'project_name' => $item->taskCard->project_name, 'url' => $item->taskCard->url] : null,
+        ];
+    }
+
     public function tickPlan(Request $request, PmOperationPlan $plan): JsonResponse
     {
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be ticked.');
