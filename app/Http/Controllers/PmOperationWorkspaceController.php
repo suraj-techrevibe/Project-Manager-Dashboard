@@ -78,7 +78,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function deleteGoal(PmOperationGoal $goal): JsonResponse
     {
-        abort_if($goal->plans()->exists(), 422, 'This goal is linked to a plan. Unlink or delete the plan first.');
+        abort_if($goal->plans()->exists() || $goal->linkedPlans()->exists(), 422, 'This goal is linked to a plan. Unlink it before deleting the goal.');
         $goal->delete();
 
         return response()->json(['deleted' => true]);
@@ -94,7 +94,7 @@ class PmOperationWorkspaceController extends Controller
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
         ]);
-        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date']);
+        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title']);
         if (!empty($filters['q'])) {
             $term = trim($filters['q']);
             $query->where(fn ($q) => $q->where('title', 'like', "%{$term}%")->orWhere('objective', 'like', "%{$term}%")->orWhere('background', 'like', "%{$term}%"));
@@ -115,7 +115,11 @@ class PmOperationWorkspaceController extends Controller
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
         // fresh(): status and priority are database defaults, which create() alone does not return.
-        $plan = PmOperationPlan::create($data)->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']);
+        $goalIds = $data['goal_ids'] ?? [];
+        unset($data['goal_ids']);
+        $plan = PmOperationPlan::create($data);
+        if ($goalIds) $plan->linkedGoals()->sync(array_fill_keys($goalIds, ['is_primary' => false]));
+        $plan = $plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'revisions']);
 
         return response()->json(['plan' => $this->presentPlan($plan)], 201);
     }
@@ -124,13 +128,16 @@ class PmOperationWorkspaceController extends Controller
     {
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be edited. Duplicate the plan to continue.');
         $data = $this->validatePlan($request, true);
+        $goalIds = $data['goal_ids'] ?? null;
+        unset($data['goal_ids']);
 
-        DB::transaction(function () use ($request, $plan, $data) {
+        DB::transaction(function () use ($request, $plan, $data, $goalIds) {
             if ($plan->submitted_at && in_array($plan->status, ['submitted_for_approval', 'changes_requested', 'approved', 'in_progress'], true)) {
                 $this->recordRevision($plan, 'edited_after_submission', 'Saved edits to a previously submitted plan', $request->user()?->id);
             }
             $data['updated_by'] = $request->user()?->id;
             $plan->fill($data)->save();
+            if ($goalIds !== null) $plan->linkedGoals()->sync(array_fill_keys($goalIds, ['is_primary' => false]));
         });
 
         return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
@@ -320,6 +327,8 @@ class PmOperationWorkspaceController extends Controller
         $rules = [
             'business_id' => 'sometimes|nullable|integer|exists:pm_businesses,id',
             'goal_id' => 'sometimes|nullable|integer|exists:pm_operation_goals,id',
+            'goal_ids' => 'sometimes|array|max:100',
+            'goal_ids.*' => 'integer|distinct|exists:pm_operation_goals,id',
             'start_date' => 'sometimes|nullable|date_format:Y-m-d',
             'target_date' => 'sometimes|nullable|date_format:Y-m-d',
             'title' => ($partial ? 'sometimes|' : '').'required|string|max:200',
@@ -440,7 +449,7 @@ class PmOperationWorkspaceController extends Controller
         return [
             'id' => $plan->id, 'business_id' => $plan->business_id,
             'business' => $plan->business ? ['id' => $plan->business->id, 'name' => $plan->business->name, 'slug' => $plan->business->slug] : null,
-            'goal_id' => $plan->goal_id, 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
+            'goal_id' => $plan->goal_id, 'goal_ids' => $plan->linkedGoals?->pluck('id')->map(fn ($id) => (int) $id)->values() ?? collect(), 'linked_goals' => $plan->linkedGoals?->map(fn ($goal) => ['id' => $goal->id, 'title' => $goal->title])->values() ?? collect(), 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
             'title' => $plan->title, 'start_date' => $plan->start_date?->toDateString(), 'target_date' => $plan->target_date?->toDateString(), 'priority' => $plan->priority, 'effective_priority' => $effective,
             'status' => $plan->status, 'objective' => $plan->objective, 'background' => $plan->background,
             'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $this->presentProposedTasks($plan->proposed_tasks ?? []),
