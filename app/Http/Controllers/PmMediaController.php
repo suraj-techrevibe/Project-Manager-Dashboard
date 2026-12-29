@@ -16,7 +16,7 @@ use Throwable;
  */
 class PmMediaController extends Controller
 {
-    private const TYPES = 'jpg,jpeg,png,gif,webp,heic,svg,mp4,mov,webm,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,zip';
+    private const TYPES = 'jpg,jpeg,png,gif,webp,heic,svg,mp4,mov,webm,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,zip,html,htm';
 
     public function __construct(private R2Client $r2) {}
 
@@ -43,7 +43,9 @@ class PmMediaController extends Controller
         $mime = $file->getMimeType() ?: 'application/octet-stream';
 
         try {
-            $this->r2->put($key, (string) file_get_contents($file->getRealPath()), $mime);
+            // HTML is downloaded, never rendered from storage, so its scripts cannot run on our media domain.
+            $headers = in_array($ext, ['html', 'htm'], true) ? ['content-disposition' => 'attachment'] : [];
+            $this->r2->put($key, (string) file_get_contents($file->getRealPath()), $mime, $headers);
         } catch (Throwable $e) {
             report($e);
 

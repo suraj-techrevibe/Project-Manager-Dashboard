@@ -58,7 +58,11 @@ class PmMediaTest extends TestCase
             $this->assertSame($url, \App\Support\PmMedia::in("[{$name}]({$url})")[0]['url']);
         }
 
-        $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->create('page.html', 5, 'text/plain')])->assertStatus(422);
+        $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->create('page.php', 5, 'text/plain')])->assertStatus(422);
+
+        $url = $this->postJson('/pm/api/media', ['file' => UploadedFile::fake()->createWithContent('widget.html', '<!doctype html><html><body>Hi</body></html>')])->assertCreated()->json('url');
+        $this->assertSame($url, \App\Support\PmMedia::in("[widget.html]({$url})")[0]['url']);
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '.html') && ($r->header('content-disposition')[0] ?? '') === 'attachment');
     }
 
     public function test_storage_failure_says_which_setting_to_fix(): void

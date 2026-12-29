@@ -60,7 +60,7 @@ const rest = (i: Item): string => {
 /** Text with pasted image / file links (![name](url), [name](url.pdf)) taken out — those are shown as previews instead. */
 const stripMedia = (s: string): string => s
   .replace(/!\[[^\]]*\]\(https?:[^)\s]+\)/g, '')
-  .replace(/(?<!!)\[[^\]]+\]\(https?:[^)\s]+\.(?:pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip)(?:\?[^)\s]*)?\)/gi, '')
+  .replace(/(?<!!)\[[^\]]+\]\(https?:[^)\s]+\.(?:pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip|html?)(?:\?[^)\s]*)?\)/gi, '')
   .replace(/\n{3,}/g, '\n\n').trim();
 const isActive = (i: Item) => i.status === 'Open' || i.status === 'Waiting';
 const inField = 'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100';

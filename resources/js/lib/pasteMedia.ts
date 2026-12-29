@@ -8,7 +8,7 @@ import type { Attachment } from '../types/pm';
  */
 
 /** Non-image files that can be pasted, dropped and previewed. Keep in step with PmMedia.php and PmMediaController. */
-export const FILE_EXT = 'pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip';
+export const FILE_EXT = 'pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip|html?';
 
 const IMG = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
 const FILE = new RegExp(String.raw`(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?)\)`, 'gi');

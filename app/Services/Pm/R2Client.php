@@ -27,9 +27,9 @@ class R2Client
         return rtrim($this->setting('public_url'), '/').'/'.$this->encodePath($key);
     }
 
-    public function put(string $key, string $body, string $contentType): void
+    public function put(string $key, string $body, string $contentType, array $headers = []): void
     {
-        $res = $this->send('PUT', $key, $body, ['content-type' => $contentType]);
+        $res = $this->send('PUT', $key, $body, ['content-type' => $contentType] + $headers);
         if ($res->failed()) {
             throw new RuntimeException($this->explain($res->status(), $res->body()));
         }
