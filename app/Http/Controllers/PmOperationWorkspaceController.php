@@ -250,7 +250,7 @@ class PmOperationWorkspaceController extends Controller
             'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
             'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
             'success_measure' => $item->success_measure, 'task_card_id' => $item->task_card_id,
-            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'project_name' => $item->taskCard->project_name, 'url' => $item->taskCard->url] : null,
+            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'project_name' => $item->taskCard->project_name, 'url' => $item->taskCard->url] : null,
         ];
     }
 
