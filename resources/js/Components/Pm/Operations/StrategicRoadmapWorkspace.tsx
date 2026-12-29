@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { pmApi } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
+import { TaskComposerModal } from '../TaskComposer';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
@@ -35,6 +36,7 @@ export default function StrategicRoadmapWorkspace() {
   const [editingPlan, setEditingPlan] = useState<number | null>(null);
   const [milestoneForm, setMilestoneForm] = useState<MilestoneForm | null>(null);
   const [formError, setFormError] = useState('');
+  const [taskFor, setTaskFor] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem; goal: PmOperationGoal | null } | null>(null);
   const initialForm = useRef('');
   /** Opens a popup and remembers what it started with, so closing only asks when something changed. */
   const openForm = <T,>(set: (form: T) => void, form: T) => { initialForm.current = JSON.stringify(form); setFormError(''); set(form); };
@@ -103,8 +105,8 @@ export default function StrategicRoadmapWorkspace() {
     try { await pmApi.tickOperationPlan(p.id, { kind: 'task', index, item, text, done }); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to tick item.'); await load(true); }
   };
-  const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem) => openForm<MilestoneForm>(setMilestoneForm, {
-    plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '',
+  const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) => openForm<MilestoneForm>(setMilestoneForm, {
+    plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : goalId ? String(goalId) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '',
   });
   const saveMilestone = async () => {
     if (!milestoneForm) return;
@@ -157,7 +159,70 @@ export default function StrategicRoadmapWorkspace() {
   </PopupForm>;
 
   const goalRows = visibleGoals.map(g => ({ g, summary: roadmapGoalSummary(g, plans) }));
-  const planRows = visiblePlans.map(p => ({ p, summary: roadmapPlanSummary(p) }));
+  const sortedPlans = [...plans].sort((x,y)=>(x.start_date||'9999').localeCompare(y.start_date||'9999'));
+  const milestonesOf = (p: PmOperationPlan) => [...(p.roadmap_items || [])].sort((x,y)=>x.sequence-y.sequence);
+  const goalIds = new Set(goals.map(g => g.id));
+  /** A plan shows under a goal with only that goal's milestones. Its checklists sit under its primary goal. */
+  const groupsFor = (goalId: number) => sortedPlans
+    .map(p => ({ p, milestones: milestonesOf(p).filter(m => m.goal_id === goalId), tasks: p.goal_id === goalId ? p.proposed_tasks : [] }))
+    .filter(x => x.milestones.length || x.p.goal_id === goalId);
+  /** Anything no goal would show: untagged milestones, and plans with nothing under any goal. */
+  const looseGroups = [...visiblePlans].sort((x,y)=>(x.start_date||'9999').localeCompare(y.start_date||'9999')).map(p => {
+    const all = milestonesOf(p);
+    const milestones = all.filter(m => !m.goal_id || !goalIds.has(m.goal_id));
+    const primary = !!p.goal_id && goalIds.has(p.goal_id);
+    const shown = primary || all.some(m => m.goal_id && goalIds.has(m.goal_id));
+    return { p, milestones, tasks: primary ? [] : p.proposed_tasks, shown };
+  }).filter(x => x.milestones.length || !x.shown);
+
+  const today = new Date().toLocaleDateString('en-CA');
+  const taskDraft = () => {
+    if (!taskFor) return {};
+    const { plan, milestone, goal } = taskFor;
+    const business = businesses.find(b => b.id === (goal?.business_id ?? plan.business_id));
+    const links = business?.project_links ?? [];
+    const project = links.find(l => l.is_primary) ?? (links.length === 1 ? links[0] : undefined);
+    const level = goal?.effective_priority ?? plan.priority;
+    return {
+      title: milestone.title,
+      description: [milestone.description, milestone.success_measure ? `Success measure: ${milestone.success_measure}` : '', goal ? `Goal: ${goal.title}` : '', `Plan: ${plan.title}`].filter(Boolean).join('\n\n'),
+      priority: (level === 'urgent' ? 'Critical' : level === 'high' ? 'High' : level === 'low' ? 'Low' : 'Medium') as 'Critical' | 'High' | 'Low' | 'Medium',
+      ...(milestone.target_date && milestone.target_date >= today ? { dueDate: milestone.target_date } : {}),
+      ...(project ? { projectId: project.project_id, projectName: project.project_name, projectConfirmed: true } : {}),
+    };
+  };
+
+  const planGroup = (p: PmOperationPlan, milestones: PmRoadmapItem[], tasks: PmOperationPlan['proposed_tasks'], goal: PmOperationGoal | null) => {
+    const key = `${goal?.id ?? 'none'}:${p.id}`;
+    const shown = !open[key];
+    const done = milestones.filter(m => m.status === 'completed').length;
+    return <div key={p.id} className="rounded-xl border border-slate-200">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+        <button type="button" aria-expanded={shown} onClick={()=>toggle(key)} className="min-w-0 flex-1 text-left">
+          <span className="text-sm font-semibold text-slate-800"><span className="mr-2 inline-block w-3 text-slate-400">{shown?'▾':'▸'}</span>{p.title}</span>
+          <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}</span>
+        </button>
+        <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
+        <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
+      </div>
+      {shown && <div className="space-y-2 border-t border-slate-100 px-3 py-2 pl-8">
+        {milestones.map(m => <div key={m.id} className="flex flex-wrap items-start gap-2 text-sm">
+          <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
+          <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
+          {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
+          {m.task
+            ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
+            : m.status!=='completed' && m.status!=='cancelled' && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Create task</button>}
+          <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
+        </div>)}
+        {tasks.map((t) => { const ti = p.proposed_tasks.indexOf(t); return <div key={ti}>
+          <p className="text-xs font-semibold text-slate-600">{t.title}</p>
+          {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
+        </div>; })}
+        <button className={smallClass} onClick={()=>editMilestone(p, undefined, goal?.id)}>+ Add milestone</button>
+      </div>}
+    </div>;
+  };
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -177,8 +242,21 @@ export default function StrategicRoadmapWorkspace() {
         <label className="text-xs text-slate-600 md:col-span-2">Success measure<textarea className={inputClass} rows={2} value={milestoneForm.success_measure} onChange={e=>setMilestoneForm({...milestoneForm,success_measure:e.target.value})}/></label>
       </div>
     </PopupForm>}
+    {taskFor && <TaskComposerModal heading={`Create task · ${taskFor.milestone.title}`} maxTasks={1} initial={[taskDraft()]} onClose={()=>setTaskFor(null)}
+      onCreated={({ results }) => {
+        const result = results[0];
+        const { plan, milestone } = taskFor;
+        if (!result?.ok) return; // the popup stays open and shows why
+        setTaskFor(null);
+        if (!result.card_id) { setError(`Check Taskmandu before creating “${milestone.title}” again: no linkable task came back.`); return; }
+        void pmApi.updateRoadmapItem(plan.id, milestone.id, { task_card_id: result.card_id }).then(() => load(true))
+          .catch(() => setError(`The task was created but not linked to “${milestone.title}”. Do not create it again.`));
+      }}/>}
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading roadmap…</p> : <>
-      <HealthTracker plans={visiblePlans} goals={goalRows.map(r => r.summary)} summaries={planRows.map(r => r.summary)}/>
+      <HealthTracker
+        milestones={visiblePlans.flatMap(p => p.roadmap_items || []).filter(m => businessFilter === 'all' || visibleGoals.some(g => g.id === m.goal_id) || visiblePlans.some(p => p.id === m.plan_id && String(p.business_id ?? 'none') === businessFilter))}
+        goals={goalRows.map(r => r.summary)}
+        summaries={businessFilter === 'all' ? visiblePlans.map(roadmapPlanSummary) : goalRows.map(r => r.summary)}/>
 
       <section className="rounded-2xl border border-slate-200 bg-white">
         <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({goalRows.length})</h3>
@@ -189,41 +267,17 @@ export default function StrategicRoadmapWorkspace() {
             {g.description && <p>{g.description}</p>}
             {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500">{g.source_notes}</p>}
             <p className="text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
-            <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete</button></div>
+            <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button></div>
+            {groupsFor(g.id).map(x => planGroup(x.p, x.milestones, x.tasks, g))}
+            {!groupsFor(g.id).length && <p className="text-xs text-slate-500">No plan yet. Add one with “+ New plan”, or tag a milestone to this goal.</p>}
           </div>}
         </li>)}</ul>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white">
-        <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Plans ({planRows.length})</h3>
-        {!planRows.length && <p className="px-4 py-5 text-sm text-slate-500">No plans yet.</p>}
-        <ul className="divide-y divide-slate-100">{[...planRows].sort((a,b)=>(a.p.start_date||'9999').localeCompare(b.p.start_date||'9999')).map(({ p, summary }) => {
-          const milestones = [...(p.roadmap_items || [])].sort((a,b)=>a.sequence-b.sequence);
-          const linked = p.linked_goals || [];
-          return <li key={p.id} className="px-4 py-2.5">
-            <Row open={!!open['p'+p.id]} onToggle={()=>toggle('p'+p.id)} title={p.title} meta={`${businessName(p.business_id)}${p.target_date ? ' · due ' + shortDate(p.target_date) : ''}`} summary={summary}/>
-            {open['p'+p.id] && <div className="mt-2 space-y-2 pl-5">
-              {p.objective && <p className="text-sm text-slate-700">{p.objective}</p>}
-              {linked.length > 0 && <p className="text-xs text-slate-500" title={linked.map(g=>g.title).join('\n')}>Covers {linked.length} goal{linked.length>1?'s':''} · {p.status.replaceAll('_',' ')}</p>}
-              {milestones.map(m => <div key={m.id} className="flex items-start gap-2 text-sm">
-                <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
-                <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-0 flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
-                {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < new Date().toLocaleDateString('en-CA') ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
-                <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
-              </div>)}
-              {p.proposed_tasks.map((t, ti) => <div key={ti}>
-                <p className="text-xs font-semibold text-slate-600">{t.title}</p>
-                {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
-              </div>)}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button className={smallClass} onClick={()=>editMilestone(p)}>+ Add milestone</button>
-                <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
-                <button className={smallClass} onClick={()=>void removePlan(p)}>Delete plan</button>
-              </div>
-            </div>}
-          </li>;
-        })}</ul>
-      </section>
+      {looseGroups.length > 0 && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+        <h3 className="text-sm font-semibold">Not under a goal</h3>
+        {looseGroups.map(x => planGroup(x.p, x.milestones, x.tasks, null))}
+      </section>}
     </>}
   </div>;
 }
@@ -241,18 +295,18 @@ function Row({ open, onToggle, title, meta, summary }: { open: boolean; onToggle
   </button>;
 }
 
-/** One bar for everything in view, plus how many plans and goals need attention. */
-function HealthTracker({ plans, goals, summaries }: { plans: PmOperationPlan[]; goals: Summary[]; summaries: Summary[] }) {
+/** One bar for everything in view, plus how many goals need attention. */
+function HealthTracker({ milestones, goals, summaries }: { milestones: PmRoadmapItem[]; goals: Summary[]; summaries: Summary[] }) {
   const done = summaries.reduce((n, s) => n + s.done, 0);
   const total = summaries.reduce((n, s) => n + s.total, 0);
-  const all = [...summaries, ...goals];
+  const all = goals;
   const count = (h: Summary['health']) => all.filter(s => s.health === h).length;
   const health: Summary['health'] = !total ? null : count('off_track') ? 'off_track' : count('at_risk') ? 'at_risk' : done === total ? 'done' : count('on_track') ? 'on_track' : null;
   const today = new Date().toLocaleDateString('en-CA');
-  const next = plans.flatMap(p => p.roadmap_items || []).filter(m => m.target_date && m.target_date >= today && m.status !== 'completed' && m.status !== 'cancelled').sort((a,b)=>a.target_date!.localeCompare(b.target_date!))[0];
+  const next = milestones.filter(m => m.target_date && m.target_date >= today && m.status !== 'completed' && m.status !== 'cancelled').sort((a,b)=>a.target_date!.localeCompare(b.target_date!))[0];
   const chips: [string, number, string][] = [['Off track', count('off_track'), 'bg-rose-100 text-rose-700'], ['At risk', count('at_risk'), 'bg-amber-100 text-amber-800'], ['On track', count('on_track') + count('done'), 'bg-emerald-50 text-emerald-700'], ['Not started / not tracked', count(null), 'bg-slate-100 text-slate-600']];
   return <section aria-label="Health tracker" className="rounded-2xl border border-slate-200 bg-white p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress</h3><div className="flex flex-wrap gap-1.5">{chips.map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress <span className="font-normal text-slate-500">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
     <div className="mt-2"><ProgressBar summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
     {next && <p className="mt-2 text-xs text-slate-500">Next milestone: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
   </section>;
