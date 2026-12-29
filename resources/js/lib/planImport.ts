@@ -3,7 +3,7 @@
  * One template creates goals, plans, milestones, tasks and system designs at once; the same field
  * labels fill any single form. Nothing here talks to the server: it only turns text into data.
  */
-import type { PmBusiness, PmOperationGoalType, PmOperationPriority } from '../types/pm';
+import type { PmBusiness, PmMilestoneSubtask, PmMilestoneTask, PmOperationGoalType, PmOperationPriority, TaskPriority } from '../types/pm';
 
 export const GOAL_TYPES: PmOperationGoalType[] = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
 export const PRIORITIES: PmOperationPriority[] = ['auto', 'urgent', 'high', 'medium', 'low'];
@@ -48,6 +48,19 @@ Target: YYYY-MM-DD
 Status: planned
 Success:
 <how we know it is done>
+Owner: <staff name as in Taskmandu>
+Project: <Taskmandu project name, or blank>
+Priority: medium
+Due: YYYY-MM-DD
+Estimate: <hours>
+Description:
+<what needs to be done, rules, what to hand over>
+Dependencies:
+<what must happen first>
+Notes:
+<how to test it, anything else>
+Subtasks:
+- <step> | <owner, or blank> | YYYY-MM-DD
 
 ### TASK: <task title>
 Responsible: <person>
@@ -119,6 +132,19 @@ Target: YYYY-MM-DD
 Status: planned
 Success:
 <how we know it is done>
+Owner: <staff name as in Taskmandu>
+Project: <Taskmandu project name, or blank>
+Priority: medium
+Due: YYYY-MM-DD
+Estimate: <hours>
+Description:
+<what needs to be done, rules, what to hand over>
+Dependencies:
+<what must happen first>
+Notes:
+<how to test it, anything else>
+Subtasks:
+- <step> | <owner, or blank> | YYYY-MM-DD
 `;
 
 export const SYSTEM_TEMPLATE = `Name: <system name>
@@ -231,10 +257,57 @@ export function findBusiness(name: string, businesses: PmBusiness[]): PmBusiness
     || businesses.find(b => b.name.toLowerCase().includes(n) || n.includes(b.name.toLowerCase())) || null;
 }
 
+/* ---------------- milestone task details ---------------- */
+
+const TASK_KEYS = ['owner', 'responsible', 'project', 'priority', 'due', 'estimate', 'description', 'dependencies', 'notes', 'subtasks', 'checklist'];
+
+/** Exact name first, otherwise the only name that contains what was typed (so a first name works). */
+export function matchByName<T extends { name: string }>(list: T[], name: string | null | undefined): T | undefined {
+  const n = (name ?? '').trim().toLowerCase();
+  if (!n) return undefined;
+  const exact = list.find(x => x.name.trim().toLowerCase() === n);
+  if (exact) return exact;
+  const close = list.filter(x => x.name.toLowerCase().includes(n));
+  return close.length === 1 ? close[0] : undefined;
+}
+
+function subtasksOf(s: string, warn: string[]): PmMilestoneSubtask[] {
+  return s.split('\n').flatMap(line => {
+    const [title, owner, due] = line.replace(/^\s*(?:[-*•]|\d+[.)])?\s*(?:\[[ xX]\]\s*)?/, '').split('|').map(p => p.trim());
+    if (!title || /^<.*>$/.test(title)) return [];
+    const ownerName = clean(owner);
+    return [{ title: cap(title, 200), owner_name: ownerName ? cap(ownerName, 160) : null, due_date: dateValue(due, `Subtask "${title}" due`, warn) }];
+  }).slice(0, 50);
+}
+
+/** Only the task fields that were actually written. Accepts the TASK block labels (Responsible, Checklist) too. */
+function taskFieldsOf(f: Record<string, string>, warn: string[]): { description?: string; task: PmMilestoneTask } {
+  const task: PmMilestoneTask = {};
+  const owner = f.owner || f.responsible;
+  if (owner) task.owner_name = cap(owner, 160);
+  if (f.project) task.project_name = cap(f.project, 200);
+  if (f.priority) {
+    const p = enumValue(f.priority.replace(/^urgent$/i, 'critical'), ['low', 'medium', 'high', 'critical'] as const, 'medium', 'Priority', warn);
+    task.priority = (p[0].toUpperCase() + p.slice(1)) as TaskPriority;
+  }
+  const due = dateValue(f.due, 'Due', warn);
+  if (due) task.due_date = due;
+  if (f.estimate) {
+    const hours = parseFloat(f.estimate);
+    if (hours >= 0 && hours <= 1000) task.estimate_hours = hours;
+    else warn.push(`Estimate: "${f.estimate}" is not a number of hours, left empty.`);
+  }
+  if (f.dependencies) task.dependencies = cap(f.dependencies, 2000);
+  if (f.notes) task.notes = cap(f.notes, 3000);
+  const subtasks = subtasksOf(f.subtasks || f.checklist || '', warn);
+  if (subtasks.length) task.subtasks = subtasks;
+  return { ...(f.description ? { description: cap(f.description, 12000) } : {}), task };
+}
+
 /* ---------------- whole-template import ---------------- */
 
 export type ImportTask = { title: string; description: string | null; responsible: string | null; due_date: string | null; dependencies: string | null; priority: PmOperationPriority; notes: string | null; checklist: { text: string; done: boolean }[] };
-export type ImportMilestone = { title: string; target_date: string | null; status: (typeof MILESTONE_STATUSES)[number]; success_measure: string | null };
+export type ImportMilestone = { title: string; target_date: string | null; status: (typeof MILESTONE_STATUSES)[number]; success_measure: string | null; description?: string; task_details: PmMilestoneTask };
 export type ImportPlan = {
   title: string; priority: PmOperationPriority; start_date: string | null; target_date: string | null;
   objective: string | null; background: string | null; proposed_approach: string | null; expected_outcomes: string | null; risks: string | null; resource_requirements: string | null;
@@ -280,7 +353,10 @@ export function parseImport(text: string): ParsedImport {
   const result: ParsedImport = { business, goals: [], loosePlans: [], systems: [], warnings };
   let goal: ImportGoal | null = null; let plan: ImportPlan | null = null; let system: ImportSystem | null = null;
 
+  let openMilestone: ImportMilestone | null = null;
+
   for (const b of blocks) {
+    if (b.kind !== 'MILESTONE' && b.kind !== 'TASK') openMilestone = null;
     if (isPlaceholderTitle(b.title)) { warnings.push(`A ${b.kind} block still has the placeholder title and was skipped.`); if (b.kind === 'GOAL') { goal = null; plan = null; } if (b.kind === 'PLAN') plan = null; if (b.kind === 'SYSTEM') system = null; continue; }
     if (b.kind === 'GOAL') {
       const f = readFields(b.lines, ['type', 'priority', 'start', 'target', 'status', 'description', 'notes', 'business']);
@@ -294,11 +370,19 @@ export function parseImport(text: string): ParsedImport {
     } else if (b.kind === 'MILESTONE' || b.kind === 'TASK') {
       if (!plan) { warnings.push(`${b.kind} "${b.title}" is not under a PLAN and was skipped.`); continue; }
       if (b.kind === 'MILESTONE') {
-        const f = readFields(b.lines, ['target', 'status', 'success']); const label = `Milestone "${b.title}"`;
-        plan.milestones.push({ title: cap(b.title, 200), target_date: dateValue(f.target, `${label} target`, warnings), status: enumValue(f.status, MILESTONE_STATUSES, 'planned', `${label} status`, warnings), success_measure: cap(f.success || '', 12000) || null });
+        const f = readFields(b.lines, ['target', 'status', 'success', ...TASK_KEYS]); const label = `Milestone "${b.title}"`;
+        plan.milestones.push({ title: cap(b.title, 200), target_date: dateValue(f.target, `${label} target`, warnings), status: enumValue(f.status, MILESTONE_STATUSES, 'planned', `${label} status`, warnings), success_measure: cap(f.success || '', 12000) || null, ...(({ description, task }) => ({ description, task_details: task }))(taskFieldsOf(f, warnings)) });
+        openMilestone = plan.milestones[plan.milestones.length - 1];
       } else {
         const f = readFields(b.lines, ['responsible', 'due', 'priority', 'description', 'dependencies', 'notes', 'checklist']); const label = `Task "${b.title}"`;
         plan.tasks.push({ title: cap(b.title, 200), description: cap(f.description || '', 5000) || null, responsible: cap(f.responsible || '', 160) || null, due_date: dateValue(f.due, `${label} due`, warnings), dependencies: cap(f.dependencies || '', 2000) || null, priority: enumValue(f.priority, PRIORITIES, 'medium', `${label} priority`, warnings), notes: cap(f.notes || '', 3000) || null, checklist: checklistOf(f.checklist || '').slice(0, 100) });
+        // The first TASK written under a MILESTONE also fills that milestone's task fields (what is written there wins).
+        if (openMilestone) {
+          const from = taskFieldsOf(f, []);
+          openMilestone.description ??= from.description;
+          openMilestone.task_details = { ...from.task, ...openMilestone.task_details };
+          openMilestone = null;
+        }
       }
     } else if (b.kind === 'SYSTEM') {
       const f = readFields(b.lines, ['type', 'purpose', 'references', 'ideas', 'discussion', 'business']);
@@ -367,14 +451,26 @@ export function fillPlanForm(text: string, businesses: PmBusiness[], goals: { id
 }
 
 export function fillMilestoneForm(text: string, goals: { id: number; title: string }[]) {
-  const w: string[] = []; const f = formFields(text, ['title', 'goal', 'target', 'status', 'success']);
+  const w: string[] = [];
+  const keys = ['title', 'goal', 'target', 'status', 'success', ...TASK_KEYS];
+  // Pasted "### MILESTONE" + "### TASK" notes: the milestone keeps its title, the task supplies the rest.
+  const { blocks } = splitBlocks(text);
+  const mi = blocks.findIndex(b => b.kind === 'MILESTONE');
+  let f: Record<string, string>;
+  if (mi >= 0) {
+    const task = blocks[mi + 1]?.kind === 'TASK' ? readFields(blocks[mi + 1].lines, TASK_KEYS) : {};
+    f = { ...task, ...readFields(blocks[mi].lines, keys) };
+    if (!isPlaceholderTitle(blocks[mi].title)) f.title = blocks[mi].title;
+  } else f = formFields(text, keys);
   const patch: Record<string, string> = {};
   if (f.title) patch.title = cap(f.title, 200);
   if (f.goal) { const g = byTitle(goals, f.goal); if (g) patch.goal_id = String(g.id); else w.push(`Goal "${f.goal}" was not found.`); }
   const t = dateValue(f.target, 'Target', w); if (t) patch.target_date = t;
   if (f.status) patch.status = enumValue(f.status, MILESTONE_STATUSES, 'planned', 'Status', w);
   if (f.success) patch.success_measure = f.success;
-  return { patch, filled: Object.keys(patch), warnings: w };
+  const { description, task } = taskFieldsOf(f, w);
+  if (description) patch.description = description;
+  return { patch, task, filled: [...Object.keys(patch), ...Object.keys(task)], warnings: w };
 }
 
 export function fillSystemForm(text: string, businesses: PmBusiness[]) {

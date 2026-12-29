@@ -239,6 +239,21 @@ class PmOperationWorkspaceController extends Controller
             'status' => ['sometimes', Rule::in(['planned', 'in_progress', 'completed', 'blocked', 'cancelled'])],
             'success_measure' => 'sometimes|nullable|string|max:12000',
             'task_card_id' => 'sometimes|nullable|integer|exists:pm_cards,id',
+            'task_details' => 'sometimes|nullable|array',
+            'task_details.owner_id' => 'nullable|string|max:100',
+            'task_details.owner_name' => 'nullable|string|max:160',
+            'task_details.project_id' => 'nullable|string|max:100',
+            'task_details.project_name' => 'nullable|string|max:200',
+            'task_details.priority' => ['nullable', Rule::in(['Low', 'Medium', 'High', 'Critical'])],
+            'task_details.due_date' => 'nullable|date_format:Y-m-d',
+            'task_details.estimate_hours' => 'nullable|numeric|min:0|max:1000',
+            'task_details.dependencies' => 'nullable|string|max:2000',
+            'task_details.notes' => 'nullable|string|max:3000',
+            'task_details.subtasks' => 'nullable|array|max:50',
+            'task_details.subtasks.*.title' => 'required|string|max:200',
+            'task_details.subtasks.*.owner_id' => 'nullable|string|max:100',
+            'task_details.subtasks.*.owner_name' => 'nullable|string|max:160',
+            'task_details.subtasks.*.due_date' => 'nullable|date_format:Y-m-d',
         ]);
     }
 
@@ -249,7 +264,7 @@ class PmOperationWorkspaceController extends Controller
             'title' => $item->title, 'description' => $item->description, 'item_type' => $item->item_type,
             'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
             'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
-            'success_measure' => $item->success_measure, 'task_card_id' => $item->task_card_id,
+            'success_measure' => $item->success_measure, 'task_details' => $item->task_details, 'task_card_id' => $item->task_card_id,
             'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'project_name' => $item->taskCard->project_name, 'url' => $item->taskCard->url] : null,
         ];
     }

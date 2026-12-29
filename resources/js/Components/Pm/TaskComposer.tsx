@@ -46,13 +46,14 @@ export function useTaskContext() {
   const [ctx, setCtx] = useState<BriefContext | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [projectsReady, setProjectsReady] = useState(false);
   useEffect(() => {
     let live = true;
     pmApi.briefContext().then(({ data }) => live && setCtx(data)).catch((e) => live && setError(errorText(e, "Couldn't load staff from Taskmandu.")));
-    pmApi.projects().then(({ data }) => live && setProjects(data.projects)).catch(() => undefined);
+    pmApi.projects().then(({ data }) => live && setProjects(data.projects)).catch(() => undefined).finally(() => live && setProjectsReady(true));
     return () => { live = false; };
   }, []);
-  return { employees: (ctx?.employees ?? []) as Employee[], titles: (ctx?.titles ?? []) as ExistingTitle[], projects, error };
+  return { employees: (ctx?.employees ?? []) as Employee[], titles: (ctx?.titles ?? []) as ExistingTitle[], projects, error, ready: projectsReady && (ctx !== null || error !== null) };
 }
 
 type CardProps = {

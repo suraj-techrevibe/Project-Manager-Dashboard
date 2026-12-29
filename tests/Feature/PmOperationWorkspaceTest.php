@@ -89,6 +89,19 @@ class PmOperationWorkspaceTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_milestone_keeps_its_task_details(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $plan = $this->postJson('/pm/api/operation/plans', ['title' => 'V1'])->json('plan.id');
+        $task = ['owner_name' => 'Suraj', 'priority' => 'High', 'due_date' => '2027-01-13', 'estimate_hours' => 6, 'subtasks' => [['title' => 'Demo', 'due_date' => '2027-01-12']]];
+
+        $item = $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'Scope', 'task_details' => $task])
+            ->assertCreated()->assertJsonPath('item.task_details.owner_name', 'Suraj')->assertJsonPath('item.task_details.subtasks.0.title', 'Demo')->json('item.id');
+
+        $this->patchJson("/pm/api/operation/plans/{$plan}/roadmap-items/{$item}", ['status' => 'completed'])->assertOk()->assertJsonPath('item.task_details.estimate_hours', 6);
+        $this->patchJson("/pm/api/operation/plans/{$plan}/roadmap-items/{$item}", ['task_details' => ['priority' => 'urgent']])->assertStatus(422);
+    }
+
     public function test_plan_status_transitions_reject_invalid_changes(): void
     {
         $user = User::factory()->create();

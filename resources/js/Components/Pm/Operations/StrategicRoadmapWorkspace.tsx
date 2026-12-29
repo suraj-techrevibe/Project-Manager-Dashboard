@@ -5,9 +5,12 @@ import PopupForm from './PopupForm';
 import PasteFill from './PasteFill';
 import PlanImportModal from './PlanImportModal';
 import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPlanForm, fillMilestoneForm } from '../../../lib/planImport';
-import { TaskComposerModal } from '../TaskComposer';
+import { TaskComposerModal, useTaskContext } from '../TaskComposer';
+import MilestoneTaskFields from './MilestoneTaskFields';
+import { blankSubtask } from '../../../lib/briefHeuristics';
+import { matchByName } from '../../../lib/planImport';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
-import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
+import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
 type GoalForm = {
   title: string; business_id: string; description: string; goal_type: PmOperationGoalInput['goal_type'];
@@ -21,7 +24,7 @@ type PlanForm = {
 };
 const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '' });
 const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '' });
-type MilestoneForm = { plan: PmOperationPlan; id: number | null; title: string; goal_id: string; target_date: string; status: PmRoadmapItem['status']; success_measure: string };
+type MilestoneForm = { plan: PmOperationPlan; id: number | null; title: string; goal_id: string; target_date: string; status: PmRoadmapItem['status']; success_measure: string; description: string; task: PmMilestoneTask };
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900';
 const buttonClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
 const primaryClass = 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700';
@@ -38,6 +41,7 @@ export default function StrategicRoadmapWorkspace() {
   const [editingGoal, setEditingGoal] = useState<number | null>(null);
   const [planForm, setPlanForm] = useState<PlanForm | null>(null);
   const [editingPlan, setEditingPlan] = useState<number | null>(null);
+  const { employees, projects: taskProjects, ready: staffReady } = useTaskContext();
   const [milestoneForm, setMilestoneForm] = useState<MilestoneForm | null>(null);
   const [formError, setFormError] = useState('');
   const [importOpen, setImportOpen] = useState(false);
@@ -112,13 +116,13 @@ export default function StrategicRoadmapWorkspace() {
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to tick item.'); await load(true); }
   };
   const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) => openForm<MilestoneForm>(setMilestoneForm, {
-    plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : goalId ? String(goalId) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '',
+    plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : goalId ? String(goalId) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '', description: m?.description ?? '', task: m?.task_details ?? {},
   });
   const saveMilestone = async () => {
     if (!milestoneForm) return;
-    const { plan, id, title, goal_id, target_date, status, success_measure } = milestoneForm;
+    const { plan, id, title, goal_id, target_date, status, success_measure, description, task } = milestoneForm;
     if (!title.trim()) return setFormError('Enter a milestone title.');
-    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: target_date || null, status, success_measure: success_measure || null };
+    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: target_date || null, status, success_measure: success_measure || null, description: description || null, task_details: { ...task, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
     setSaving(true); setFormError('');
     try {
       if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
@@ -191,12 +195,20 @@ export default function StrategicRoadmapWorkspace() {
     const links = business?.project_links ?? [];
     const project = links.find(l => l.is_primary) ?? (links.length === 1 ? links[0] : undefined);
     const level = goal?.effective_priority ?? plan.priority;
+    const t = milestone.task_details ?? {};
+    const chosen = taskProjects.find(p => p._id === t.project_id) ?? matchByName(taskProjects, t.project_name);
+    const ownerOf = (id?: string | null, name?: string | null) => id || matchByName(employees, name)?.employeeId || '';
+    const due = t.due_date || milestone.target_date;
+    const assigneeId = ownerOf(t.owner_id, t.owner_name);
     return {
       title: milestone.title,
-      description: [milestone.description, milestone.success_measure ? `Success measure: ${milestone.success_measure}` : '', goal ? `Goal: ${goal.title}` : '', `Plan: ${plan.title}`].filter(Boolean).join('\n\n'),
-      priority: (level === 'urgent' ? 'Critical' : level === 'high' ? 'High' : level === 'low' ? 'Low' : 'Medium') as 'Critical' | 'High' | 'Low' | 'Medium',
-      ...(milestone.target_date && milestone.target_date >= today ? { dueDate: milestone.target_date } : {}),
-      ...(project ? { projectId: project.project_id, projectName: project.project_name, projectConfirmed: true } : {}),
+      description: [milestone.description, milestone.success_measure ? `Success measure: ${milestone.success_measure}` : '', t.dependencies ? `Dependencies: ${t.dependencies}` : '', t.notes ? `Notes: ${t.notes}` : '', goal ? `Goal: ${goal.title}` : '', `Plan: ${plan.title}`].filter(Boolean).join('\n\n'),
+      priority: t.priority ?? ((level === 'urgent' ? 'Critical' : level === 'high' ? 'High' : level === 'low' ? 'Low' : 'Medium') as 'Critical' | 'High' | 'Low' | 'Medium'),
+      assigneeId,
+      ...(t.estimate_hours != null ? { estimate_hours: t.estimate_hours } : {}),
+      subtasks: (t.subtasks ?? []).map(x => blankSubtask({ title: x.title, assigneeId: ownerOf(x.owner_id, x.owner_name) || assigneeId, dueDate: x.due_date && x.due_date >= today ? x.due_date : '' })),
+      ...(due && due >= today ? { dueDate: due } : {}),
+      ...(chosen ? { projectId: chosen._id, projectName: chosen.name, projectConfirmed: true } : project ? { projectId: project.project_id, projectName: project.project_name, projectConfirmed: true } : {}),
     };
   };
 
@@ -218,6 +230,7 @@ export default function StrategicRoadmapWorkspace() {
           <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
           <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
           {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
+          {(m.task_details?.owner_name || m.task_details?.due_date) && <span className="shrink-0 text-xs text-slate-500">{[m.task_details.owner_name, m.task_details.due_date && `task due ${shortDate(m.task_details.due_date)}`].filter(Boolean).join(' · ')}</span>}
           {m.task
             ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
             : m.status!=='completed' && m.status!=='cancelled' && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Create task</button>}
@@ -248,16 +261,19 @@ export default function StrategicRoadmapWorkspace() {
     {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit milestone' : 'New milestone'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save milestone" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
       extra={milestoneForm.id ? <button type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50" onClick={() => void removeMilestone()}>Delete</button> : undefined}>
       <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
-      <PasteFill template={MILESTONE_TEMPLATE} onFill={t => { const r = fillMilestoneForm(t, goals); setMilestoneForm(f => f && ({ ...f, ...r.patch } as MilestoneForm)); return r; }}/>
+      <PasteFill template={MILESTONE_TEMPLATE} onFill={t => { const r = fillMilestoneForm(t, goals); setMilestoneForm(f => f && ({ ...f, ...r.patch, task: { ...f.task, ...r.task,
+        ...(r.task.owner_name ? { owner_id: null } : {}), ...(r.task.project_name ? { project_id: null } : {}) } } as MilestoneForm)); return r; }}/>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-xs text-slate-600 md:col-span-2">Title<input autoFocus className={inputClass} value={milestoneForm.title} onChange={e=>setMilestoneForm({...milestoneForm,title:e.target.value})}/></label>
         <label className="text-xs text-slate-600 md:col-span-2">Goal it counts towards<select className={inputClass} value={milestoneForm.goal_id} onChange={e=>setMilestoneForm({...milestoneForm,goal_id:e.target.value})}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
         <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={milestoneForm.target_date} onChange={e=>setMilestoneForm({...milestoneForm,target_date:e.target.value})}/></label>
         <label className="text-xs text-slate-600">Status<select className={inputClass} value={milestoneForm.status} onChange={e=>setMilestoneForm({...milestoneForm,status:e.target.value as PmRoadmapItem['status']})}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="cancelled">Cancelled</option></select></label>
         <label className="text-xs text-slate-600 md:col-span-2">Success measure<textarea className={inputClass} rows={2} value={milestoneForm.success_measure} onChange={e=>setMilestoneForm({...milestoneForm,success_measure:e.target.value})}/></label>
+        <MilestoneTaskFields description={milestoneForm.description} task={milestoneForm.task} employees={employees} projects={taskProjects}
+          onDescription={description=>setMilestoneForm(f => f && ({ ...f, description }))} onTask={patch=>setMilestoneForm(f => f && ({ ...f, task: { ...f.task, ...patch } }))}/>
       </div>
     </PopupForm>}
-    {taskFor && <TaskComposerModal heading={`Create task · ${taskFor.milestone.title}`} maxTasks={1} initial={[taskDraft()]} onClose={()=>setTaskFor(null)}
+    {taskFor && staffReady && <TaskComposerModal heading={`Create task · ${taskFor.milestone.title}`} maxTasks={1} initial={[taskDraft()]} onClose={()=>setTaskFor(null)}
       onCreated={({ results }) => {
         const result = results[0];
         const { plan, milestone } = taskFor;

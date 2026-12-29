@@ -13,6 +13,7 @@ class PmRoadmapItem extends Model
         'sequence' => 'integer',
         'start_date' => 'date',
         'target_date' => 'date',
+        'task_details' => 'array',
     ];
 
     public function plan(): BelongsTo

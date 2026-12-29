@@ -59,7 +59,7 @@ export default function PlanImportModal({ businesses, onClose, onDone }: { busin
         const r = await pmApi.createOperationPlan(payload);
         made.plans++; made.tasks += p.tasks.length;
         for (const [i, m] of p.milestones.entries()) {
-          try { await pmApi.createRoadmapItem(r.data.plan.id, { title: m.title, goal_id: goalId, target_date: m.target_date, status: m.status, success_measure: m.success_measure, item_type: 'milestone', sequence: i }); made.milestones++; }
+          try { await pmApi.createRoadmapItem(r.data.plan.id, { title: m.title, goal_id: goalId, target_date: m.target_date, status: m.status, success_measure: m.success_measure, description: m.description ?? null, task_details: m.task_details, item_type: 'milestone', sequence: i }); made.milestones++; }
           catch (e) { failures.push(`Milestone "${m.title}" in plan "${p.title}": ${errText(e)}`); }
         }
       } catch (e) { failures.push(`Plan "${p.title}": ${errText(e)}`); }
