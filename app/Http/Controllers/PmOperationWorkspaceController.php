@@ -6,6 +6,7 @@ use App\Models\PmCard;
 use App\Models\PmOperationGoal;
 use App\Models\PmOperationPlan;
 use App\Models\PmOperationPlanRevision;
+use App\Models\PmRoadmapItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -78,7 +79,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function deleteGoal(PmOperationGoal $goal): JsonResponse
     {
-        abort_if($goal->plans()->exists(), 422, 'This goal is linked to a plan. Unlink or delete the plan first.');
+        abort_if($goal->plans()->exists() || $goal->linkedPlans()->exists(), 422, 'This goal is linked to a plan. Unlink it before deleting the goal.');
         $goal->delete();
 
         return response()->json(['deleted' => true]);
@@ -94,7 +95,7 @@ class PmOperationWorkspaceController extends Controller
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
         ]);
-        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date']);
+        $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard']);
         if (!empty($filters['q'])) {
             $term = trim($filters['q']);
             $query->where(fn ($q) => $q->where('title', 'like', "%{$term}%")->orWhere('objective', 'like', "%{$term}%")->orWhere('background', 'like', "%{$term}%"));
@@ -115,7 +116,11 @@ class PmOperationWorkspaceController extends Controller
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
         // fresh(): status and priority are database defaults, which create() alone does not return.
-        $plan = PmOperationPlan::create($data)->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']);
+        $goalIds = $data['goal_ids'] ?? [];
+        unset($data['goal_ids']);
+        $plan = PmOperationPlan::create($data);
+        if ($goalIds) $plan->linkedGoals()->sync(array_fill_keys($goalIds, ['is_primary' => false]));
+        $plan = $plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard', 'revisions']);
 
         return response()->json(['plan' => $this->presentPlan($plan)], 201);
     }
@@ -124,13 +129,16 @@ class PmOperationWorkspaceController extends Controller
     {
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be edited. Duplicate the plan to continue.');
         $data = $this->validatePlan($request, true);
+        $goalIds = $data['goal_ids'] ?? null;
+        unset($data['goal_ids']);
 
-        DB::transaction(function () use ($request, $plan, $data) {
+        DB::transaction(function () use ($request, $plan, $data, $goalIds) {
             if ($plan->submitted_at && in_array($plan->status, ['submitted_for_approval', 'changes_requested', 'approved', 'in_progress'], true)) {
                 $this->recordRevision($plan, 'edited_after_submission', 'Saved edits to a previously submitted plan', $request->user()?->id);
             }
             $data['updated_by'] = $request->user()?->id;
             $plan->fill($data)->save();
+            if ($goalIds !== null) $plan->linkedGoals()->sync(array_fill_keys($goalIds, ['is_primary' => false]));
         });
 
         return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
@@ -182,6 +190,70 @@ class PmOperationWorkspaceController extends Controller
      * Ticks one checklist item or milestone. Kept apart from updatePlan so that
      * reporting progress on a submitted plan does not add a review revision.
      */
+
+    public function roadmapItems(PmOperationPlan $plan): JsonResponse
+    {
+        return response()->json(['items' => $plan->roadmapItems()->with('taskCard')->orderBy('sequence')->orderBy('id')->get()->map(fn (PmRoadmapItem $item) => $this->presentRoadmapItem($item))]);
+    }
+
+    public function storeRoadmapItem(Request $request, PmOperationPlan $plan): JsonResponse
+    {
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        $data = $this->validateRoadmapItem($request);
+        $data['plan_id'] = $plan->id;
+        $data['sequence'] = $data['sequence'] ?? ((int) $plan->roadmapItems()->max('sequence') + 1);
+        $data['created_by'] = $request->user()?->id;
+        $data['updated_by'] = $request->user()?->id;
+        $item = PmRoadmapItem::create($data)->load('taskCard');
+        return response()->json(['item' => $this->presentRoadmapItem($item)], 201);
+    }
+
+    public function updateRoadmapItem(Request $request, PmOperationPlan $plan, PmRoadmapItem $item): JsonResponse
+    {
+        abort_unless((int) $item->plan_id === (int) $plan->id, 404);
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        $data = $this->validateRoadmapItem($request, true);
+        $data['updated_by'] = $request->user()?->id;
+        $item->fill($data)->save();
+        return response()->json(['item' => $this->presentRoadmapItem($item->fresh()->load('taskCard'))]);
+    }
+
+    public function deleteRoadmapItem(PmOperationPlan $plan, PmRoadmapItem $item): JsonResponse
+    {
+        abort_unless((int) $item->plan_id === (int) $plan->id, 404);
+        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        $item->delete();
+        return response()->json(['deleted' => true]);
+    }
+
+    private function validateRoadmapItem(Request $request, bool $partial = false): array
+    {
+        return $request->validate([
+            'goal_id' => 'sometimes|nullable|integer|exists:pm_operation_goals,id',
+            'title' => ($partial ? 'sometimes|' : '').'required|string|max:200',
+            'description' => 'sometimes|nullable|string|max:12000',
+            'item_type' => ['sometimes', Rule::in(['milestone', 'deliverable', 'decision', 'review'])],
+            'sequence' => 'sometimes|integer|min:0|max:10000',
+            'start_date' => 'sometimes|nullable|date_format:Y-m-d',
+            'target_date' => 'sometimes|nullable|date_format:Y-m-d',
+            'status' => ['sometimes', Rule::in(['planned', 'in_progress', 'completed', 'blocked', 'cancelled'])],
+            'success_measure' => 'sometimes|nullable|string|max:12000',
+            'task_card_id' => 'sometimes|nullable|integer|exists:pm_cards,id',
+        ]);
+    }
+
+    private function presentRoadmapItem(PmRoadmapItem $item): array
+    {
+        return [
+            'id' => $item->id, 'plan_id' => $item->plan_id, 'goal_id' => $item->goal_id,
+            'title' => $item->title, 'description' => $item->description, 'item_type' => $item->item_type,
+            'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
+            'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
+            'success_measure' => $item->success_measure, 'task_card_id' => $item->task_card_id,
+            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'project_name' => $item->taskCard->project_name, 'url' => $item->taskCard->url] : null,
+        ];
+    }
+
     public function tickPlan(Request $request, PmOperationPlan $plan): JsonResponse
     {
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be ticked.');
@@ -320,6 +392,10 @@ class PmOperationWorkspaceController extends Controller
         $rules = [
             'business_id' => 'sometimes|nullable|integer|exists:pm_businesses,id',
             'goal_id' => 'sometimes|nullable|integer|exists:pm_operation_goals,id',
+            'goal_ids' => 'sometimes|array|max:100',
+            'goal_ids.*' => 'integer|distinct|exists:pm_operation_goals,id',
+            'start_date' => 'sometimes|nullable|date_format:Y-m-d',
+            'target_date' => 'sometimes|nullable|date_format:Y-m-d',
             'title' => ($partial ? 'sometimes|' : '').'required|string|max:200',
             'priority' => ['sometimes', Rule::in(self::PRIORITIES)],
             'objective' => 'sometimes|nullable|string|max:12000',
@@ -366,6 +442,9 @@ class PmOperationWorkspaceController extends Controller
         ];
         $data = $request->validate($rules);
         if (isset($data['title'])) $data['title'] = trim($data['title']);
+        if (!empty($data['start_date']) && !empty($data['target_date']) && $data['start_date'] > $data['target_date']) {
+            abort(422, 'The plan start date must be on or before its target date.');
+        }
         return $data;
     }
 
@@ -435,11 +514,11 @@ class PmOperationWorkspaceController extends Controller
         return [
             'id' => $plan->id, 'business_id' => $plan->business_id,
             'business' => $plan->business ? ['id' => $plan->business->id, 'name' => $plan->business->name, 'slug' => $plan->business->slug] : null,
-            'goal_id' => $plan->goal_id, 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
+            'goal_id' => $plan->goal_id, 'goal_ids' => $plan->linkedGoals?->pluck('id')->map(fn ($id) => (int) $id)->values() ?? collect(), 'linked_goals' => $plan->linkedGoals?->map(fn ($goal) => ['id' => $goal->id, 'title' => $goal->title])->values() ?? collect(), 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
             'title' => $plan->title, 'start_date' => $plan->start_date?->toDateString(), 'target_date' => $plan->target_date?->toDateString(), 'priority' => $plan->priority, 'effective_priority' => $effective,
             'status' => $plan->status, 'objective' => $plan->objective, 'background' => $plan->background,
             'proposed_approach' => $plan->proposed_approach, 'proposed_tasks' => $this->presentProposedTasks($plan->proposed_tasks ?? []),
-            'timeline' => $plan->timeline ?? [], 'resource_requirements' => $plan->resource_requirements,
+            'timeline' => $plan->timeline ?? [], 'roadmap_items' => $plan->roadmapItems?->map(fn (PmRoadmapItem $item) => $this->presentRoadmapItem($item))->values() ?? collect(), 'resource_requirements' => $plan->resource_requirements,
             'expected_outcomes' => $plan->expected_outcomes, 'risks' => $plan->risks,
             'boss_comments' => $plan->boss_comments, 'approval_notes' => $plan->approval_notes,
             'additional_notes' => $plan->additional_notes, 'submitted_at' => $plan->submitted_at?->toIso8601String(),

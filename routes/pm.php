@@ -172,6 +172,10 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::post('plans/{plan}/apply-ai-draft', [PmOperationDiscoveryController::class, 'applyDraft'])->name('plans.ai.apply');
         Route::post('plans/{plan}/revisions/{revision}/restore', [PmOperationDiscoveryController::class, 'restoreRevision'])->name('plans.revisions.restore');
         Route::get('plans', [PmOperationWorkspaceController::class, 'plans'])->name('plans.index');
+        Route::get('plans/{plan}/roadmap-items', [PmOperationWorkspaceController::class, 'roadmapItems'])->name('plans.roadmap-items.index');
+        Route::post('plans/{plan}/roadmap-items', [PmOperationWorkspaceController::class, 'storeRoadmapItem'])->name('plans.roadmap-items.store');
+        Route::patch('plans/{plan}/roadmap-items/{item}', [PmOperationWorkspaceController::class, 'updateRoadmapItem'])->name('plans.roadmap-items.update');
+        Route::delete('plans/{plan}/roadmap-items/{item}', [PmOperationWorkspaceController::class, 'deleteRoadmapItem'])->name('plans.roadmap-items.destroy');
         Route::post('plans', [PmOperationWorkspaceController::class, 'storePlan'])->name('plans.store');
         Route::patch('plans/{plan}', [PmOperationWorkspaceController::class, 'updatePlan'])->name('plans.update');
         Route::patch('plans/{plan}/tick', [PmOperationWorkspaceController::class, 'tickPlan'])->name('plans.tick');
