@@ -1,5 +1,5 @@
 /** Progress and health for goals and plans, worked out from checklist ticks. */
-import type { PmOperationCheck, PmOperationGoal, PmOperationPlan, PmOperationTask } from '../../../types/pm';
+import type { PmOperationCheck, PmOperationGoal, PmOperationPlan, PmOperationTask, PmRoadmapItem } from '../../../types/pm';
 
 export type Health = 'done' | 'on_track' | 'at_risk' | 'off_track';
 export type Summary = { done: number; total: number; percent: number; health: Health | null; reason: string };
@@ -89,4 +89,40 @@ export function ProgressBar({ summary }: { summary: Summary }) {
     <span className="text-xs font-semibold text-slate-700">{summary.percent}% · {summary.done}/{summary.total}</span>
     {summary.health && summary.health !== 'done' && <span className="text-xs text-slate-500">{summary.reason}</span>}
   </div>;
+}
+
+/* ---- Strategic roadmap: milestones live in roadmap_items, older plans keep task checklists. ---- */
+
+const liveItems = (plan: PmOperationPlan) => (plan.roadmap_items ?? []).filter((m) => m.status !== 'cancelled');
+const lateItems = (items: PmRoadmapItem[]) => items.filter((m) => m.status !== 'completed' && m.target_date && m.target_date < localToday()).length;
+const taskTicks = (plan: PmOperationPlan) => plan.proposed_tasks.flatMap((t) => checklistOf(t).map((c) => c.done));
+
+/** Work that has not started yet is neither on track nor late. */
+function upcoming(summary: Summary, start: string | null): Summary {
+  if (!start || start <= localToday() || summary.done > 0 || !summary.total) return summary;
+  return { ...summary, health: null, reason: `Starts ${shortDate(start)}` };
+}
+
+export const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+
+export function roadmapPlanSummary(plan: PmOperationPlan): Summary {
+  const items = liveItems(plan);
+  const ticks = [...items.map((m) => m.status === 'completed'), ...taskTicks(plan)];
+  const dates = items.map((m) => m.target_date).filter(Boolean).sort() as string[];
+  const start = plan.start_date ?? plan.created_at?.slice(0, 10) ?? null;
+  const target = plan.target_date ?? dates[dates.length - 1] ?? plan.goal?.target_date ?? null;
+  const closed = plan.status === 'completed' ? 'done' : ['rejected', 'archived'].includes(plan.status) ? 'cancelled' : null;
+  return upcoming(summarise(ticks, start, target, lateItems(items) + late(plan), closed), start);
+}
+
+/** A goal counts the milestones tagged to it, plus the checklists of plans that have it as primary goal. */
+export function roadmapGoalSummary(goal: PmOperationGoal, plans: PmOperationPlan[]): Summary {
+  const open = plans.filter((p) => !['rejected', 'archived'].includes(p.status));
+  const items = open.flatMap(liveItems).filter((m) => m.goal_id === goal.id);
+  const own = open.filter((p) => p.goal_id === goal.id);
+  const ticks = [...items.map((m) => m.status === 'completed'), ...own.flatMap(taskTicks)];
+  const closed = goal.status === 'completed' ? 'done' : goal.status === 'cancelled' ? 'cancelled' : null;
+  const summary = summarise(ticks, goal.start_date ?? goal.created_at?.slice(0, 10) ?? null, goal.target_date, lateItems(items) + own.reduce((n, p) => n + late(p), 0), closed);
+  if (!summary.total && !closed) return { ...summary, health: null, reason: 'No milestones linked' };
+  return upcoming(summary, goal.start_date);
 }
