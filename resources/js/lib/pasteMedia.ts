@@ -2,13 +2,16 @@ import { pmApi } from './pmApi';
 import type { Attachment } from '../types/pm';
 
 /**
- * Paste or drop an image / video / PDF into ANY text box in the dashboard (task descriptions, comments, notes,
+ * Paste or drop an image / video / PDF / Office, CSV, text or zip file into ANY text box in the dashboard (task descriptions, comments, notes,
  * meeting minutes…). The file is uploaded to Cloudflare R2 and a Markdown link — ![name](url) — is inserted at the
  * cursor, like pasting a screenshot into GitHub or Slack. Installed once for the whole PM app.
  */
 
+/** Non-image files that can be pasted, dropped and previewed. Keep in step with PmMedia.php and PmMediaController. */
+export const FILE_EXT = 'pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip';
+
 const IMG = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
-const FILE = /(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?)\)/gi;
+const FILE = new RegExp(`(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?)\)`, 'gi');
 
 /**
  * Taskmandu displays descriptions as plain text, not Markdown.
@@ -42,7 +45,7 @@ type Field = HTMLTextAreaElement | HTMLInputElement;
 const isTextField = (el: EventTarget | null): el is Field =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && ['text', 'search', ''].includes(el.type));
 
-const accepted = (f: File) => /^(image\/|video\/(mp4|quicktime|webm)|application\/pdf)/.test(f.type);
+const accepted = (f: File) => /^(image\/|video\/(mp4|quicktime|webm)|application\/pdf)/.test(f.type) || new RegExp(`\.(${FILE_EXT})$`, 'i').test(f.name);
 
 /** React controlled inputs only notice changes made through the native setter plus an input event. */
 function setValue(el: Field, value: string, caret?: number) {
@@ -120,8 +123,8 @@ function syncPreview(el: Field) {
  * ---------------------------------------------------------------------------------------------------------- */
 type Editor = HTMLDivElement & { _ta?: HTMLTextAreaElement; _last?: string };
 const editors = new WeakMap<HTMLTextAreaElement, Editor>();
-const MEDIA_SPLIT = /(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|(?<!!)\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?\))/gi;
-const HAS_MEDIA = /!\[[^\]]*\]\(https?:\/\/|\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)/i;
+const MEDIA_SPLIT = new RegExp(`(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|(?<!!)\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?\))`, 'gi');
+const HAS_MEDIA = new RegExp(`!\[[^\]]*\]\(https?:\/\/|\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:${FILE_EXT})`, 'i');
 
 function mediaNode(md: string): HTMLElement {
   const img = /^!\[([^\]]*)\]\((.+)\)$/.exec(md);

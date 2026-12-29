@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Linkify from '../Linkify';
 import { pmApi } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
 import PasteFill from './PasteFill';
@@ -278,8 +279,8 @@ export default function StrategicRoadmapWorkspace() {
         <ul className="divide-y divide-slate-100">{goalRows.map(({ g, summary }) => <li key={g.id} className="px-4 py-2.5">
           <Row open={!!open['g'+g.id]} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
           {open['g'+g.id] && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
-            {g.description && <p>{g.description}</p>}
-            {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500">{g.source_notes}</p>}
+            {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
+            {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
             <p className="text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
             <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button></div>
             {groupsFor(g.id).map(x => planGroup(x.p, x.milestones, x.tasks, g))}

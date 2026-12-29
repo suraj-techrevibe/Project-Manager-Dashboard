@@ -11,7 +11,7 @@ class PmMedia
 {
     private const IMG = '/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/';
 
-    private const FILE = '/(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm)(?:\?[^)\s]*)?)\)/i';
+    private const FILE = '/(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip)(?:\?[^)\s]*)?)\)/i';
 
     /** @return list<array{name:string,size:string,url:string}> */
     public static function in(?string $text): array

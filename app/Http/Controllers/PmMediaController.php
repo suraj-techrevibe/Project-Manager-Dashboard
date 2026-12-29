@@ -10,12 +10,14 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Uploads one media file (image, video, PDF) to Cloudflare R2 and returns the
+ * Uploads one media file (image, video, PDF, Office, CSV, text or zip) to Cloudflare R2 and returns the
  * {name, size, url} pointer that is then sent to Taskmandu as a task/sub-task
  * attachment. Nothing is written to Taskmandu here.
  */
 class PmMediaController extends Controller
 {
+    private const TYPES = 'jpg,jpeg,png,gif,webp,heic,svg,mp4,mov,webm,pdf,doc,docx,xls,xlsx,ppt,pptx,csv,txt,zip';
+
     public function __construct(private R2Client $r2) {}
 
     public function status(): JsonResponse
@@ -27,7 +29,7 @@ class PmMediaController extends Controller
     {
         $maxKb = (int) config('services.r2.max_mb') * 1024;
         $r->validate([
-            'file' => ['required', 'file', 'max:'.$maxKb, 'mimes:jpg,jpeg,png,gif,webp,heic,svg,mp4,mov,webm,pdf'],
+            'file' => ['required', 'file', 'max:'.$maxKb, 'mimes:'.self::TYPES, 'extensions:'.self::TYPES],
         ]);
 
         if (! $this->r2->configured()) {
