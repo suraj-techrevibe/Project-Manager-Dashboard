@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PmOperationPlan extends Model
 {
@@ -31,6 +32,11 @@ class PmOperationPlan extends Model
     public function goal(): BelongsTo
     {
         return $this->belongsTo(PmOperationGoal::class, 'goal_id');
+    }
+
+    public function roadmapItems(): HasMany
+    {
+        return $this->hasMany(PmRoadmapItem::class, 'plan_id');
     }
 
     public function linkedGoals(): BelongsToMany
