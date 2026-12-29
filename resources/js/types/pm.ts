@@ -282,7 +282,7 @@ export interface PmOperationPlan {
   reviewed_at:string|null; archived_at:string|null; revision_count:number; revisions:PmOperationRevision[];
   created_at:string|null; updated_at:string|null;
 }
-export type PmOperationPlanInput = Omit<PmOperationPlan, 'id'|'business'|'goal'|'status'|'effective_priority'|'submitted_at'|'reviewed_at'|'archived_at'|'revision_count'|'revisions'|'created_at'|'updated_at'>;
+export type PmOperationPlanInput = Omit<PmOperationPlan, 'id'|'business'|'goal'|'start_date'|'target_date'|'status'|'effective_priority'|'submitted_at'|'reviewed_at'|'archived_at'|'revision_count'|'revisions'|'created_at'|'updated_at'>;
 
 
 export type WeeklyPlanStatus = 'draft' | 'submitted_for_approval' | 'changes_requested' | 'approved' | 'releasing' | 'partially_released' | 'released';
