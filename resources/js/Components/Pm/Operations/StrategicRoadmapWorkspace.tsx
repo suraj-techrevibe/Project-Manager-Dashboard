@@ -70,7 +70,8 @@ export default function StrategicRoadmapWorkspace() {
   const savePlan = async () => {
     if (!planForm?.title.trim()) return setError('Enter a plan title.');
     setSaving(true); setError('');
-    const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: [], timeline: [] } as any;
+    const existing = editingPlan ? plans.find(p => p.id === editingPlan) : undefined;
+    const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: existing?.proposed_tasks || [], timeline: existing?.timeline || [], resource_requirements: existing?.resource_requirements || null, additional_notes: existing?.additional_notes || null } as any;
     try {
       if (editingPlan) await pmApi.updateOperationPlan(editingPlan, payload);
       else await pmApi.createOperationPlan(payload);
