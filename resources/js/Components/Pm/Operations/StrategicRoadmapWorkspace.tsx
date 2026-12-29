@@ -8,12 +8,12 @@ type GoalForm = {
   status: PmOperationGoalInput['status']; source_notes: string;
 };
 type PlanForm = {
-  title: string; business_id: string; goal_id: string; start_date: string; target_date: string;
+  title: string; business_id: string; goal_id: string; goal_ids: string[]; start_date: string; target_date: string;
   priority: PmOperationPlan['priority']; objective: string; background: string; proposed_approach: string;
   expected_outcomes: string; risks: string;
 };
 const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '' });
-const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '' });
+const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '' });
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900';
 const buttonClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
 const primaryClass = 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700';
@@ -71,7 +71,7 @@ export default function StrategicRoadmapWorkspace() {
     if (!planForm?.title.trim()) return setError('Enter a plan title.');
     setSaving(true); setError('');
     const existing = editingPlan ? plans.find(p => p.id === editingPlan) : undefined;
-    const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: existing?.proposed_tasks || [], timeline: existing?.timeline || [], resource_requirements: existing?.resource_requirements || null, additional_notes: existing?.additional_notes || null } as any;
+    const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, goal_ids: planForm.goal_ids.map(Number), start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: existing?.proposed_tasks || [], timeline: existing?.timeline || [], resource_requirements: existing?.resource_requirements || null, additional_notes: existing?.additional_notes || null } as any;
     try {
       if (editingPlan) await pmApi.updateOperationPlan(editingPlan, payload);
       else await pmApi.createOperationPlan(payload);
@@ -80,7 +80,7 @@ export default function StrategicRoadmapWorkspace() {
     finally { setSaving(false); }
   };
   const editPlan = (p: PmOperationPlan) => {
-    setEditingPlan(p.id); setPlanForm({ title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
+    setEditingPlan(p.id); setPlanForm({ title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
   };
   const removePlan = async (p: PmOperationPlan) => {
     if (!window.confirm(`Delete plan "${p.title}" and its roadmap milestones?`)) return;
@@ -122,7 +122,7 @@ export default function StrategicRoadmapWorkspace() {
     <div className="mt-3 grid gap-3 md:grid-cols-2">
       <input className={inputClass} placeholder="Plan title (e.g. NOW – Foundations)" value={planForm.title} onChange={e=>setPlanForm({...planForm,title:e.target.value})}/>
       <select className={inputClass} value={planForm.business_id} onChange={e=>setPlanForm({...planForm,business_id:e.target.value})}><option value="">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      <select className={inputClass} value={planForm.goal_id} onChange={e=>setPlanForm({...planForm,goal_id:e.target.value})}><option value="">No primary goal</option>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id)).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>
+      <select className={inputClass} value={planForm.goal_id} onChange={e=>setPlanForm({...planForm,goal_id:e.target.value})}><option value="">No primary goal</option>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id)).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select>\n      <label className="text-xs text-slate-600 md:col-span-2">Goals covered by this plan (select multiple)<select multiple className={inputClass+" min-h-28"} value={planForm.goal_ids} onChange={e=>setPlanForm({...planForm,goal_ids:Array.from(e.target.selectedOptions).map(o=>o.value)})}>{goals.filter(g=>!planForm.business_id || g.business_id===Number(planForm.business_id) || g.business_id===null).map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
       <select className={inputClass} value={planForm.priority} onChange={e=>setPlanForm({...planForm,priority:e.target.value as PlanForm['priority']})}><option value="urgent">Urgent</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="auto">Automatic</option></select>
       <label className="text-xs text-slate-600">Start date<input type="date" className={inputClass} value={planForm.start_date} onChange={e=>setPlanForm({...planForm,start_date:e.target.value})}/></label>
       <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={planForm.target_date} onChange={e=>setPlanForm({...planForm,target_date:e.target.value})}/></label>
