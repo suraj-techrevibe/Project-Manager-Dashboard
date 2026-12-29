@@ -4,7 +4,7 @@ import { FILE_EXT } from '../../lib/pasteMedia';
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"'`]+)/gi;
 const TRAIL = /[.,;:!?)\]}'"]+$/;
 // ![name](url) = pasted image; [name](url.ext) = pasted file. Same syntax lib/pasteMedia.ts writes.
-const MEDIA_RE = new RegExp(`!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?)\)`, 'gi');
+const MEDIA_RE = new RegExp(String.raw`!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)|(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?)\)`, 'gi');
 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 

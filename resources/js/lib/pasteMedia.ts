@@ -11,7 +11,7 @@ import type { Attachment } from '../types/pm';
 export const FILE_EXT = 'pdf|mp4|mov|webm|docx?|xlsx?|pptx?|csv|txt|zip';
 
 const IMG = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
-const FILE = new RegExp(`(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?)\)`, 'gi');
+const FILE = new RegExp(String.raw`(?<!!)\[([^\]]+)\]\((https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?)\)`, 'gi');
 
 /**
  * Taskmandu displays descriptions as plain text, not Markdown.
@@ -45,7 +45,7 @@ type Field = HTMLTextAreaElement | HTMLInputElement;
 const isTextField = (el: EventTarget | null): el is Field =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && ['text', 'search', ''].includes(el.type));
 
-const accepted = (f: File) => /^(image\/|video\/(mp4|quicktime|webm)|application\/pdf)/.test(f.type) || new RegExp(`\.(${FILE_EXT})$`, 'i').test(f.name);
+const accepted = (f: File) => /^(image\/|video\/(mp4|quicktime|webm)|application\/pdf)/.test(f.type) || new RegExp(String.raw`\.(${FILE_EXT})$`, 'i').test(f.name);
 
 /** React controlled inputs only notice changes made through the native setter plus an input event. */
 function setValue(el: Field, value: string, caret?: number) {
@@ -123,8 +123,8 @@ function syncPreview(el: Field) {
  * ---------------------------------------------------------------------------------------------------------- */
 type Editor = HTMLDivElement & { _ta?: HTMLTextAreaElement; _last?: string };
 const editors = new WeakMap<HTMLTextAreaElement, Editor>();
-const MEDIA_SPLIT = new RegExp(`(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|(?<!!)\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?\))`, 'gi');
-const HAS_MEDIA = new RegExp(`!\[[^\]]*\]\(https?:\/\/|\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:${FILE_EXT})`, 'i');
+const MEDIA_SPLIT = new RegExp(String.raw`(!\[[^\]]*\]\(https?:\/\/[^)\s]+\)|(?<!!)\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:${FILE_EXT})(?:\?[^)\s]*)?\))`, 'gi');
+const HAS_MEDIA = new RegExp(String.raw`!\[[^\]]*\]\(https?:\/\/|\[[^\]]+\]\(https?:\/\/[^)\s]+\.(?:${FILE_EXT})`, 'i');
 
 function mediaNode(md: string): HTMLElement {
   const img = /^!\[([^\]]*)\]\((.+)\)$/.exec(md);
