@@ -70,6 +70,8 @@ export function usePlanManager() {
     busy.current = run;
     return run.then(() => (dirty.current && !['conflict', 'error'].includes(stateRef.current) ? flush() : undefined));
   }, []);
+  // Goals & plans can add tasks to this workspace; reload so the next save is not rejected as out of date.
+  useEffect(() => { const reload = () => { void flush().then(load); }; window.addEventListener('pm:plan-workspace-changed', reload); return () => window.removeEventListener('pm:plan-workspace-changed', reload); }, [load, flush]);
   const stateRef = useRef<SaveState>('saved');
   // Edits and deletes of tasks already in Taskmandu, queued while a week is approved and pushed ~5 s after the last change.
   const editQueue = useRef<Set<number>>(new Set());

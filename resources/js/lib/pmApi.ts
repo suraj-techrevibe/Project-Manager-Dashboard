@@ -91,6 +91,8 @@ export type SystemSpecificationReference = { title?: string; url: string; notes?
 export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; updated_at: string };
 export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'business' | 'updated_at'>;
 
+export type RoadmapWeek = { weeks: { id: number; name: string; start: string }[]; starts: string[]; items: Record<string, { week: string | null; sent: boolean }> };
+
 export const pmApi = {
   assistantChat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
     api.post<AssistantReply>('/assistant/chat', { messages }, { timeout: 150_000 }),
@@ -234,6 +236,10 @@ export const pmApi = {
   deleteOperationPlan: (id: number) => api.delete<{ deleted: true }>(`/operation/plans/${id}`),
   createRoadmapItem: (planId: number, data: Partial<PmRoadmapItem> & { title: string }) => api.post<{ item: PmRoadmapItem }>(`/operation/plans/${planId}/roadmap-items`, data),
   updateRoadmapItem: (planId: number, itemId: number, data: Partial<PmRoadmapItem>) => api.patch<{ item: PmRoadmapItem }>(`/operation/plans/${planId}/roadmap-items/${itemId}`, data),
+  reorderRoadmapItems: (planId: number, ids: number[]) => api.post<{ ok: true }>(`/operation/plans/${planId}/roadmap-items/reorder`, { ids }),
+  roadmapWeek: () => api.get<RoadmapWeek>('/operation/roadmap-week'),
+  addToRoadmapWeek: (data: { week_id: number | null; new_week_start: string | null; items: { id: number; who: string; project_id: string | null; project_name: string | null; priority: string }[] }) =>
+    api.post<RoadmapWeek & { added: number; skipped: string[] }>('/operation/roadmap-week', data),
   deleteRoadmapItem: (planId: number, itemId: number) => api.delete<{ deleted: true }>(`/operation/plans/${planId}/roadmap-items/${itemId}`),
 
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Linkify from '../Linkify';
-import { pmApi } from '../../../lib/pmApi';
+import { pmApi, type RoadmapWeek } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
 import PasteFill from './PasteFill';
 import PlanImportModal from './PlanImportModal';
@@ -9,6 +9,8 @@ import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import MilestoneTaskFields from './MilestoneTaskFields';
 import { blankSubtask } from '../../../lib/briefHeuristics';
 import { matchByName } from '../../../lib/planImport';
+import MilestoneList, { NO_FILTERS, applyFilters, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
+import { nextOpenWeekStart } from '../../../lib/pmPlan';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
@@ -47,6 +49,13 @@ export default function StrategicRoadmapWorkspace() {
   const [importOpen, setImportOpen] = useState(false);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [taskFor, setTaskFor] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem; goal: PmOperationGoal | null } | null>(null);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
+  const [week, setWeek] = useState<RoadmapWeek>({ weeks: [], starts: [], items: {} });
+  const [weekPick, setWeekPick] = useState('new');
+  const [bulk, setBulk] = useState<number[] | null>(null);
+  const [pushing, setPushing] = useState(false);
   const initialForm = useRef('');
   /** Opens a popup and remembers what it started with, so closing only asks when something changed. */
   const openForm = <T,>(set: (form: T) => void, form: T) => { initialForm.current = JSON.stringify(form); setFormError(''); set(form); };
@@ -59,6 +68,8 @@ export default function StrategicRoadmapWorkspace() {
     try {
       const [g, p, b] = await Promise.all([pmApi.operationGoals(), pmApi.operationPlans(), pmApi.businesses()]);
       setGoals(g.data.goals); setPlans(p.data.plans); setBusinesses(b.data.businesses);
+      // The weekly plan is extra information; the roadmap still works if it cannot be read.
+      await pmApi.roadmapWeek().then(({ data }) => setWeek(data)).catch(() => {});
     } catch (e: any) { setError(e?.response?.data?.message || 'Unable to load strategic roadmap records.'); }
     finally { setLoading(false); }
   };
@@ -188,9 +199,46 @@ export default function StrategicRoadmapWorkspace() {
   }).filter(x => x.milestones.length || !x.shown);
 
   const today = new Date().toLocaleDateString('en-CA');
-  const taskDraft = () => {
-    if (!taskFor) return {};
-    const { plan, milestone, goal } = taskFor;
+  /** Every milestone with its plan and goal, in execution order. */
+  const allRows = sortedPlans.flatMap(p => milestonesOf(p).map(m => ({ plan: p, milestone: m, goal: goals.find(g => g.id === (m.goal_id ?? p.goal_id)) ?? null })));
+  const pickedRows = allRows.filter(r => picked.includes(r.milestone.id));
+  const owners = [...new Set(allRows.map(r => r.milestone.task_details?.owner_name).filter(Boolean) as string[])].sort();
+  const narrowed = isFiltering(filters);
+  const stopSelecting = () => { setSelecting(false); setPicked([]); };
+
+  const reorder = async (plan: PmOperationPlan, ids: number[]) => {
+    const all = milestonesOf(plan);
+    let next = 0;
+    const moved = all.map((m, i) => ({ ...(ids.includes(m.id) ? all.find(x => x.id === ids[next++])! : m), sequence: i }));
+    setPlans(list => list.map(p => p.id === plan.id ? { ...p, roadmap_items: moved } : p));
+    try { await pmApi.reorderRoadmapItems(plan.id, ids); }
+    catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save the new order.'); }
+  };
+
+  const addToWeek = async () => {
+    if (!pickedRows.length) return;
+    setPushing(true); setError(''); setImportNote(null);
+    try {
+      const { data } = await pmApi.addToRoadmapWeek({
+        week_id: weekPick === 'new' || weekPick === 'backlog' ? null : Number(weekPick),
+        new_week_start: weekPick === 'new' ? nextOpenWeekStart(week.starts.map(start => ({ start }))) : null,
+        items: pickedRows.map(r => { const d = draftFor(r.plan, r.milestone, r.goal); return { id: r.milestone.id, who: d.assigneeId, project_id: d.projectId ?? null, project_name: d.projectName ?? r.milestone.task_details?.project_name ?? null, priority: d.priority }; }),
+      });
+      setWeek(data);
+      setImportNote({ ok: !data.skipped.length, text: [`${data.added} added to the ${weekPick === 'backlog' ? 'Plan manager backlog' : 'weekly plan'}. Nothing was sent to Taskmandu.`, ...data.skipped.map(x => `Skipped ${x}`)].join('\n') });
+      if (data.added) window.dispatchEvent(new Event('pm:plan-workspace-changed'));
+      stopSelecting();
+    } catch (e: any) { setError(e?.response?.data?.message || 'Unable to add to the weekly plan.'); }
+    finally { setPushing(false); }
+  };
+
+  const createPicked = () => {
+    const ready = pickedRows.filter(r => !r.milestone.task && !week.items[r.milestone.id] && !isClosed(r.milestone)).map(r => r.milestone.id);
+    if (!ready.length) return setError('Nothing to create: the selected milestones are finished, already tasks, or in the weekly plan (send those from Plan manager).');
+    setError(''); setBulk(ready.slice(0, 30));
+  };
+
+  const draftFor = (plan: PmOperationPlan, milestone: PmRoadmapItem, goal: PmOperationGoal | null) => {
     const business = businesses.find(b => b.id === (goal?.business_id ?? plan.business_id));
     const links = business?.project_links ?? [];
     const project = links.find(l => l.is_primary) ?? (links.length === 1 ? links[0] : undefined);
@@ -215,6 +263,11 @@ export default function StrategicRoadmapWorkspace() {
   const planGroup = (p: PmOperationPlan, milestones: PmRoadmapItem[], tasks: PmOperationPlan['proposed_tasks'], goal: PmOperationGoal | null) => {
     const key = `${goal?.id ?? 'none'}:${p.id}`;
     const shown = !open[key];
+    const visible = applyFilters(milestones, filters, today);
+    if (narrowed && !visible.length) return null;
+    const order = milestonesOf(p);
+    const nextId = order.find(m => !isClosed(m))?.id;
+    const locked = ['archived', 'rejected'].includes(p.status);
     const done = milestones.filter(m => m.status === 'completed').length;
     return <div key={p.id} className="rounded-xl border border-slate-200">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -226,16 +279,20 @@ export default function StrategicRoadmapWorkspace() {
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
       </div>
       {shown && <div className="space-y-2 border-t border-slate-100 px-3 py-2 pl-8">
-        {milestones.map(m => <div key={m.id} className="flex flex-wrap items-start gap-2 text-sm">
+        <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex flex-wrap items-start gap-2 text-sm">
+          {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
+          <span className="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>
           <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
           <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
+          {m.id === nextId && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Next</span>}
+          {week.items[m.id] && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}
           {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
           {(m.task_details?.owner_name || m.task_details?.due_date) && <span className="shrink-0 text-xs text-slate-500">{[m.task_details.owner_name, m.task_details.due_date && `task due ${shortDate(m.task_details.due_date)}`].filter(Boolean).join(' · ')}</span>}
           {m.task
             ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
-            : m.status!=='completed' && m.status!=='cancelled' && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Create task</button>}
+            : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Create task</button>}
           <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
-        </div>)}
+        </div>}/>
         {tasks.map((t) => { const ti = p.proposed_tasks.indexOf(t); return <div key={ti}>
           <p className="text-xs font-semibold text-slate-600">{t.title}</p>
           {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
@@ -245,11 +302,44 @@ export default function StrategicRoadmapWorkspace() {
     </div>;
   };
 
+  const matching = (list: PmRoadmapItem[]) => applyFilters(list, filters, today).length;
+  const shownGoals = narrowed ? goalRows.filter(({ g }) => groupsFor(g.id).some(x => matching(x.milestones))) : goalRows;
+  const shownLoose = narrowed ? looseGroups.filter(x => matching(x.milestones)) : looseGroups;
+  const shownIds = [...shownGoals.flatMap(({ g }) => groupsFor(g.id).flatMap(x => applyFilters(x.milestones, filters, today))), ...shownLoose.flatMap(x => applyFilters(x.milestones, filters, today))].map(m => m.id);
+  const filterClass = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700';
+
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
       <div className="flex gap-2"><button className={buttonClass} onClick={()=>{setImportNote(null);setImportOpen(true);}}>Import from template</button><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);openForm(setPlanForm, emptyPlan());}}>+ New plan</button></div>
     </div>
+    <div className="flex flex-wrap items-center gap-2">
+      <input aria-label="Search milestones" placeholder="Search milestones" className={filterClass+' min-w-[12rem] flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
+      <select aria-label="Status" className={filterClass+" pr-8"} value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="all">Any status</option><option value="open">Not finished</option><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
+      <select aria-label="Owner" className={filterClass+" pr-8"} value={filters.owner} onChange={e=>setFilters({...filters,owner:e.target.value})}><option value="all">Any owner</option><option value="none">No owner</option>{owners.map(o=><option key={o} value={o}>{o}</option>)}</select>
+      <select aria-label="Due" className={filterClass+" pr-8"} value={filters.due} onChange={e=>setFilters({...filters,due:e.target.value})}><option value="all">Any due date</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option><option value="none">No date</option></select>
+      <select aria-label="Sort milestones" className={filterClass+" pr-8"} value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value as MilestoneSort})}><option value="sequence">My order (drag)</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select>
+      {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
+      <button className={buttonClass} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
+    </div>
+    {selecting && <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
+      <span className="font-semibold text-indigo-900">{pickedRows.length} selected</span>
+      <button className={smallClass+' bg-white'} onClick={()=>setPicked([...new Set(shownIds)])}>Select all shown</button>
+      <span className="flex-1"/>
+      <select aria-label="Week to add to" className={filterClass+" pr-8"} value={weekPick} onChange={e=>setWeekPick(e.target.value)}><option value="new">New week</option>{week.weeks.map(w=><option key={w.id} value={String(w.id)}>{w.name} · {shortDate(w.start)}</option>)}<option value="backlog">Backlog (no week)</option></select>
+      <button className={primaryClass} disabled={!pickedRows.length || pushing || !staffReady} onClick={()=>void addToWeek()}>{pushing ? 'Adding…' : 'Add to weekly plan'}</button>
+      <button className={primaryClass} disabled={!pickedRows.length || !staffReady} onClick={createPicked}>Create in Taskmandu…</button>
+    </div>}
+    {bulk && staffReady && <TaskComposerModal heading="Create milestones as tasks" maxTasks={bulk.length}
+      initial={allRows.filter(r => bulk.includes(r.milestone.id)).map(r => ({ uid: `m${r.milestone.id}`, ...draftFor(r.plan, r.milestone, r.goal) }))}
+      onClose={() => { setBulk(null); stopSelecting(); }}
+      onCreated={({ results, tickets }) => {
+        const links = results.flatMap(r => {
+          const row = allRows.find(x => `m${x.milestone.id}` === tickets[r.index]?.uid);
+          return r.ok && r.card_id && row ? [pmApi.updateRoadmapItem(row.plan.id, row.milestone.id, { task_card_id: r.card_id })] : [];
+        });
+        void Promise.all(links).then(() => load(true)).catch(() => setError('Tasks were created but some could not be linked. Check Taskmandu before creating them again.'));
+      }}/>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {importNote && <p role="status" className={`whitespace-pre-line rounded-lg p-3 text-sm ${importNote.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{importNote.text}</p>}
     {importOpen && <PlanImportModal businesses={businesses} onClose={() => setImportOpen(false)} onDone={({ summary, failures }) => {
@@ -273,7 +363,7 @@ export default function StrategicRoadmapWorkspace() {
           onDescription={description=>setMilestoneForm(f => f && ({ ...f, description }))} onTask={patch=>setMilestoneForm(f => f && ({ ...f, task: { ...f.task, ...patch } }))}/>
       </div>
     </PopupForm>}
-    {taskFor && staffReady && <TaskComposerModal heading={`Create task · ${taskFor.milestone.title}`} maxTasks={1} initial={[taskDraft()]} onClose={()=>setTaskFor(null)}
+    {taskFor && staffReady && <TaskComposerModal heading={`Create task · ${taskFor.milestone.title}`} maxTasks={1} initial={[draftFor(taskFor.plan, taskFor.milestone, taskFor.goal)]} onClose={()=>setTaskFor(null)}
       onCreated={({ results }) => {
         const result = results[0];
         const { plan, milestone } = taskFor;
@@ -290,11 +380,11 @@ export default function StrategicRoadmapWorkspace() {
         summaries={businessFilter === 'all' ? visiblePlans.map(roadmapPlanSummary) : goalRows.map(r => r.summary)}/>
 
       <section className="rounded-2xl border border-slate-200 bg-white">
-        <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({goalRows.length})</h3>
-        {!goalRows.length && <p className="px-4 py-5 text-sm text-slate-500">No goals yet.</p>}
-        <ul className="divide-y divide-slate-100">{goalRows.map(({ g, summary }) => <li key={g.id} className="px-4 py-2.5">
-          <Row open={!!open['g'+g.id]} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
-          {open['g'+g.id] && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
+        <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({shownGoals.length})</h3>
+        {!shownGoals.length && <p className="px-4 py-5 text-sm text-slate-500">{narrowed ? 'No goal has a matching milestone.' : 'No goals yet.'}</p>}
+        <ul className="divide-y divide-slate-100">{shownGoals.map(({ g, summary }) => <li key={g.id} className="px-4 py-2.5">
+          <Row open={narrowed || selecting || !!open['g'+g.id]} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
+          {(narrowed || selecting || open['g'+g.id]) && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
             {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
             {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
             <p className="text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
@@ -305,9 +395,9 @@ export default function StrategicRoadmapWorkspace() {
         </li>)}</ul>
       </section>
 
-      {looseGroups.length > 0 && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+      {shownLoose.length > 0 && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold">Not under a goal</h3>
-        {looseGroups.map(x => planGroup(x.p, x.milestones, x.tasks, null))}
+        {shownLoose.map(x => planGroup(x.p, x.milestones, x.tasks, null))}
       </section>}
     </>}
   </div>;

@@ -15,6 +15,7 @@ use App\Http\Controllers\PmAutomationController;
 use App\Http\Controllers\PmDraftController;
 use App\Http\Controllers\PmMeetingTicketController;
 use App\Http\Controllers\PmPlanManagerController;
+use App\Http\Controllers\PmRoadmapController;
 use App\Http\Controllers\PmWeeklyPlanController;
 use App\Http\Middleware\DeprecateLegacyWeeklyPlans;
 use App\Http\Controllers\PmBudgetController;
@@ -174,6 +175,9 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::get('plans', [PmOperationWorkspaceController::class, 'plans'])->name('plans.index');
         Route::get('plans/{plan}/roadmap-items', [PmOperationWorkspaceController::class, 'roadmapItems'])->name('plans.roadmap-items.index');
         Route::post('plans/{plan}/roadmap-items', [PmOperationWorkspaceController::class, 'storeRoadmapItem'])->name('plans.roadmap-items.store');
+        Route::post('plans/{plan}/roadmap-items/reorder', [PmRoadmapController::class, 'reorder'])->name('plans.roadmap-items.reorder');
+        Route::get('roadmap-week', [PmRoadmapController::class, 'weeks'])->name('roadmap-week.index');
+        Route::post('roadmap-week', [PmRoadmapController::class, 'addToWeek'])->name('roadmap-week.store');
         Route::patch('plans/{plan}/roadmap-items/{item}', [PmOperationWorkspaceController::class, 'updateRoadmapItem'])->name('plans.roadmap-items.update');
         Route::delete('plans/{plan}/roadmap-items/{item}', [PmOperationWorkspaceController::class, 'deleteRoadmapItem'])->name('plans.roadmap-items.destroy');
         Route::post('plans', [PmOperationWorkspaceController::class, 'storePlan'])->name('plans.store');
