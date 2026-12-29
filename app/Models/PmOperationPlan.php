@@ -32,6 +32,11 @@ class PmOperationPlan extends Model
         return $this->belongsTo(PmOperationGoal::class, 'goal_id');
     }
 
+    public function linkedGoals(): BelongsToMany
+    {
+        return $this->belongsToMany(PmOperationGoal::class, 'pm_operation_plan_goals', 'plan_id', 'goal_id')->withPivot('is_primary')->withTimestamps();
+    }
+
     public function revisions(): HasMany
     {
         return $this->hasMany(PmOperationPlanRevision::class, 'plan_id')->orderByDesc('revision_number');
