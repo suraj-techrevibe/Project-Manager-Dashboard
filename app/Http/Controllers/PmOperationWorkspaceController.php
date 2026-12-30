@@ -6,6 +6,7 @@ use App\Models\PmCard;
 use App\Models\PmOperationGoal;
 use App\Models\PmOperationPlan;
 use App\Models\PmOperationPlanRevision;
+use App\Models\PmPlanWorkspace;
 use App\Models\PmRoadmapItem;
 use App\Services\Pm\MilestoneSync;
 use Illuminate\Http\JsonResponse;
@@ -221,7 +222,27 @@ class PmOperationWorkspaceController extends Controller
         abort_unless((int) $item->plan_id === (int) $plan->id, 404);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
         $item->delete();
+        $this->forgetRoadmapLinks([(int) $item->id]);
         return response()->json(['deleted' => true]);
+    }
+
+    /** Plan manager tasks that were copied from a deleted milestone must not keep pointing at it. */
+    private function forgetRoadmapLinks(array $itemIds): void
+    {
+        if (! $itemIds) return;
+        DB::transaction(function () use ($itemIds) {
+            $row = PmPlanWorkspace::query()->lockForUpdate()->first();
+            if (! $row) return;
+            $doc = $row->data;
+            $changed = false;
+            foreach ($doc['tasks'] ?? [] as $i => $task) {
+                if (! empty($task['roadmap_item_id']) && in_array((int) $task['roadmap_item_id'], $itemIds, true)) {
+                    unset($doc['tasks'][$i]['roadmap_item_id']);
+                    $changed = true;
+                }
+            }
+            if ($changed) $row->update(['data' => $doc, 'revision' => $row->revision + 1]);
+        });
     }
 
     private function validateRoadmapItem(Request $request, bool $partial = false): array
@@ -372,14 +393,29 @@ class PmOperationWorkspaceController extends Controller
         $copy->archived_at = null;
         $copy->created_by = $request->user()?->id;
         $copy->updated_by = $request->user()?->id;
-        $copy->save();
+        DB::transaction(function () use ($plan, $copy) {
+            $copy->save();
+            $copy->linkedGoals()->sync($plan->linkedGoals()->pluck('pm_operation_goals.id')->mapWithKeys(fn ($id) => [$id => ['is_primary' => false]])->all());
+            // The tasks of a plan are its roadmap items. The copy gets them fresh: not linked to any Taskmandu task, nothing done.
+            foreach ($plan->roadmapItems()->orderBy('sequence')->orderBy('id')->get() as $item) {
+                $new = $item->replicate(['task_card_id']);
+                $new->plan_id = $copy->id;
+                $new->task_card_id = null;
+                $new->status = 'planned';
+                $new->created_by = $copy->created_by;
+                $new->updated_by = $copy->created_by;
+                $new->save();
+            }
+        });
 
-        return response()->json(['plan' => $this->presentPlan($copy->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))], 201);
+        return response()->json(['plan' => $this->presentPlan($copy->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard', 'revisions']))], 201);
     }
 
     public function deletePlan(PmOperationPlan $plan): JsonResponse
     {
+        $ids = $plan->roadmapItems()->pluck('id')->all();
         $plan->delete();
+        $this->forgetRoadmapLinks($ids);
         return response()->json(['deleted' => true]);
     }
 

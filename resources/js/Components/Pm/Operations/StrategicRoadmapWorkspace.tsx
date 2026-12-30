@@ -67,10 +67,11 @@ export default function StrategicRoadmapWorkspace() {
   const load = async (silent = false) => {
     if (!silent) setLoading(true); setError('');
     try {
+      // The weekly plan is extra information; the roadmap still works if it cannot be read.
+      const weekReq = pmApi.roadmapWeek().then(({ data }) => setWeek(data)).catch(() => {});
       const [g, p, b] = await Promise.all([pmApi.operationGoals(), pmApi.operationPlans(), pmApi.businesses()]);
       setGoals(g.data.goals); setPlans(p.data.plans); setBusinesses(b.data.businesses);
-      // The weekly plan is extra information; the roadmap still works if it cannot be read.
-      await pmApi.roadmapWeek().then(({ data }) => setWeek(data)).catch(() => {});
+      await weekReq;
     } catch (e: any) { setError(e?.response?.data?.message || 'Unable to load strategic roadmap records.'); }
     finally { setLoading(false); }
   };
