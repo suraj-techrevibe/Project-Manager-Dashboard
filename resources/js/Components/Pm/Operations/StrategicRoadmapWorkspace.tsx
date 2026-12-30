@@ -18,7 +18,7 @@ import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, 
 import RoadmapSortableList from './RoadmapSortableList';
 import { applyOrder } from './applyOrder';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
-import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, shortDate, type Summary } from './progress';
+import { HealthPill, ProgressBar, roadmapGoalSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
 type GoalForm = {
@@ -190,10 +190,6 @@ export default function StrategicRoadmapWorkspace() {
   const tickMilestone = async (p: PmOperationPlan, m: PmRoadmapItem, done: boolean) => {
     try { await pmApi.updateRoadmapItem(p.id, m.id, { status: done ? 'completed' : 'planned' }); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to update task.'); }
-  };
-  const tickTask = async (p: PmOperationPlan, index: number, item: number, text: string, done: boolean) => {
-    try { await pmApi.tickOperationPlan(p.id, { kind: 'task', index, item, text, done }); await load(true); }
-    catch (e: any) { setError(e?.response?.data?.message || 'Unable to tick item.'); await load(true); }
   };
   const [taskView, setTaskView] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem } | null>(null);
   const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) =>
