@@ -53,7 +53,7 @@ export default function SystemPlanningWorkspace() {
       const data = { ...draft, name: draft.name.trim(), structure: draft.structure.filter(x => x.title.trim()) };
       const response = selected ? await pmApi.updateSystemSpecification(selected, data) : await pmApi.createSystemSpecification(data);
       const saved = response.data.specification;
-      setItems(list => selected ? list.map(x => x.id === saved.id ? saved : x) : [saved, ...list]);
+      setItems(list => selected ? list.map(x => x.id === saved.id ? { ...saved, conversion: x.conversion } : x) : [saved, ...list]);
       setPopup(false); setNotice('Specification saved.');
     } catch (e) { setFormError((e as any)?.response?.data?.message || 'Unable to save specification.'); }
     finally { setSaving(false); }
