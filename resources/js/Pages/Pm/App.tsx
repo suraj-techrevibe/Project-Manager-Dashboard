@@ -114,7 +114,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
   // A failed refresh must never wipe projects we already have, and an empty (or failed)
   // result must never trigger an automatic re-fetch — that loop used to burn the
   // /pm/api throttle and blank the Today timeline / Tasks views.
-  const projectsLoaded = useRef(false);
+  const projectsLoadedAt = useRef(0);
   const projectsInFlight = useRef(false);
 
   const loadProjects = useCallback(async () => {
@@ -124,7 +124,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
     try {
       const { data } = await pmApi.projects();
       setProjects(data.projects);
-      projectsLoaded.current = true;
+      projectsLoadedAt.current = Date.now();
     } catch {
       // Keep whatever projects are already on screen; the next tab visit or Sync now retries.
     } finally {
@@ -133,10 +133,20 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
     }
   }, []);
 
-  // Load once per tab visit (and only until the first success) — keyed on `page` alone.
+  // Reload on each visit to a task screen (live projects override the synced counts, so an old copy shows old
+  // statuses and owners). One attempt per visit, and not again within 15 seconds — keyed on `page` alone.
+  const onTaskScreen = page === 'today' || page === 'tasks' || page === 'checklist';
   useEffect(() => {
-    if ((page === 'today' || page === 'tasks' || page === 'checklist') && !projectsLoaded.current) void loadProjects();
+    if (onTaskScreen && Date.now() - projectsLoadedAt.current > 15_000) void loadProjects();
   }, [page, loadProjects]);
+
+  // A background sync ran while a task screen is open: refresh it.
+  useEffect(() => {
+    if (!onTaskScreen) return;
+    const refresh = () => { void loadToday(); void loadProjects(); };
+    window.addEventListener('pm:synced', refresh);
+    return () => window.removeEventListener('pm:synced', refresh);
+  }, [onTaskScreen, loadToday, loadProjects]);
 
   const handleSync = async () => {
     setSyncing(true);

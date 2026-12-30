@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 
 /** The background sync runs every five minutes, so three missed runs means something is wrong. */
@@ -22,12 +22,19 @@ export default function SyncButton({ lastSyncedAt, syncing, failed, onSync }: Pr
   const [polled, setPolled] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
 
-  // Background syncs happen without the page knowing, so ask every minute.
+  const seen = useRef<string | null>(null);
+
+  // Background syncs happen without the page knowing, so ask every minute and tell the page when one has run.
   useEffect(() => {
     const load = () => {
       setNow(Date.now());
       if (document.visibilityState !== 'visible') return;
-      axios.get<{ last_synced_at: string | null }>('/pm/api/sync-status').then(r => setPolled(r.data.last_synced_at)).catch(() => {});
+      axios.get<{ last_synced_at: string | null }>('/pm/api/sync-status').then(r => {
+        const at = r.data.last_synced_at;
+        if (seen.current && at && at !== seen.current) window.dispatchEvent(new CustomEvent('pm:synced'));
+        seen.current = at ?? seen.current;
+        setPolled(at);
+      }).catch(() => {});
     };
     load();
     const id = window.setInterval(load, 60_000);
