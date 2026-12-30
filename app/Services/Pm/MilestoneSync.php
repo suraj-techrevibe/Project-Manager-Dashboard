@@ -5,6 +5,7 @@ namespace App\Services\Pm;
 use App\Models\PmCard;
 use App\Models\PmPlanWorkspace;
 use App\Models\PmRoadmapItem;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Keeps a milestone's status in step with its task. The Taskmandu card wins; before it is sent,
@@ -12,8 +13,13 @@ use App\Models\PmRoadmapItem;
  */
 class MilestoneSync
 {
-    public static function run(): void
+    /** Reads call this on every load; the work is skipped if it already ran in the last 10 seconds. */
+    public static function run(bool $force = false): void
     {
+        if (! $force && ! Cache::add('pm:milestone-sync', 1, 10)) {
+            return;
+        }
+
         $held = collect(PmPlanWorkspace::query()->first()?->data['tasks'] ?? [])
             ->filter(fn ($t) => ! empty($t['roadmap_item_id']))
             ->keyBy(fn ($t) => (int) $t['roadmap_item_id']);

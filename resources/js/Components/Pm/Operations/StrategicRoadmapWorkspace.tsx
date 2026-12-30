@@ -121,6 +121,24 @@ export default function StrategicRoadmapWorkspace() {
     if (!window.confirm(`Delete plan "${p.title}" and all ${count} of its tasks${goalCount > 1 ? `, across ${goalCount} goals` : ''}?`)) return;
     try { await pmApi.deleteOperationPlan(p.id); await load(); } catch (e: any) { setError(e?.response?.data?.message || 'Unable to delete plan.'); }
   };
+  const NEXT: Record<string, { to: string; label: string }[]> = {
+    draft: [{ to: 'submitted_for_approval', label: 'Submit for boss review' }],
+    submitted_for_approval: [{ to: 'approved', label: 'Record approval' }, { to: 'changes_requested', label: 'Request changes' }, { to: 'rejected', label: 'Record rejection' }],
+    changes_requested: [{ to: 'submitted_for_approval', label: 'Re-submit for review' }],
+    approved: [{ to: 'in_progress', label: 'Start execution' }],
+    in_progress: [{ to: 'completed', label: 'Mark completed' }],
+  };
+  const changeStatus = async (p: PmOperationPlan, status: string, label: string) => {
+    let feedback: string | null = null;
+    if (['changes_requested', 'rejected'].includes(status)) { feedback = window.prompt(`${label}: note for the team (optional)`, p.boss_comments ?? ''); if (feedback === null) return; }
+    else if (status === 'archived' && !window.confirm(`Archive plan "${p.title}"? Archived plans cannot be edited.`)) return;
+    try { await pmApi.transitionOperationPlan(p.id, { status, ...(feedback ? { boss_feedback: feedback } : {}) }); await load(true); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Unable to change the plan status.'); }
+  };
+  const copyPlan = async (p: PmOperationPlan) => {
+    try { await pmApi.duplicateOperationPlan(p.id); await load(true); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Unable to duplicate the plan.'); }
+  };
   const tickMilestone = async (p: PmOperationPlan, m: PmRoadmapItem, done: boolean) => {
     try { await pmApi.updateRoadmapItem(p.id, m.id, { status: done ? 'completed' : 'planned' }); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to update task.'); }
@@ -290,6 +308,9 @@ export default function StrategicRoadmapWorkspace() {
           <span className="text-sm font-semibold text-slate-800"><span className="mr-2 inline-block w-3 text-slate-400">{shown?'▾':'▸'}</span>{p.title}</span>
           <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}</span>
         </button>
+        {(NEXT[p.status] ?? []).map(n => <button key={n.to} className={smallClass} onClick={()=>void changeStatus(p, n.to, n.label)}>{n.label}</button>)}
+        {!['archived', 'submitted_for_approval'].includes(p.status) && <button className={smallClass} onClick={()=>void changeStatus(p, 'archived', 'Archive')}>Archive</button>}
+        <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
         <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
       </div>

@@ -188,11 +188,6 @@ class PmOperationWorkspaceController extends Controller
         return response()->json(['plan' => $this->presentPlan($plan->fresh()->load(['business:id,name,slug', 'goal:id,title,description,target_date', 'revisions']))]);
     }
 
-    /**
-     * Ticks one checklist item or milestone. Kept apart from updatePlan so that
-     * reporting progress on a submitted plan does not add a review revision.
-     */
-
     public function roadmapItems(PmOperationPlan $plan): JsonResponse
     {
         MilestoneSync::run();
@@ -272,6 +267,10 @@ class PmOperationWorkspaceController extends Controller
         ];
     }
 
+    /**
+     * Ticks one checklist item or milestone. Kept apart from updatePlan so that
+     * reporting progress on a submitted plan does not add a review revision.
+     */
     public function tickPlan(Request $request, PmOperationPlan $plan): JsonResponse
     {
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be ticked.');
