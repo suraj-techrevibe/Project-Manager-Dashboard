@@ -156,6 +156,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::prefix('system-specifications')->name('system-specifications.')->group(function () {
         Route::get('/', [PmSystemSpecificationController::class, 'index'])->name('index');
         Route::post('/', [PmSystemSpecificationController::class, 'store'])->name('store');
+        Route::post('{specification}/convert', [PmSystemSpecificationController::class, 'convert'])->name('convert');
         Route::patch('{specification}', [PmSystemSpecificationController::class, 'update'])->name('update');
         Route::delete('{specification}', [PmSystemSpecificationController::class, 'destroy'])->name('destroy');
     });
