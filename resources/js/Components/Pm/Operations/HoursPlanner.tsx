@@ -3,14 +3,14 @@ import PopupForm from './PopupForm';
 import { pmApi } from '../../../lib/pmApi';
 import { DEFAULT_NPR_PER_AUD, aud, audRate, averageRate, hoursShort, ownerOf, priceNeeded, suggestHours, taskHours, taskOwner } from '../../../lib/goalBudget';
 import type { Staff } from '../../../lib/pmPlan';
-import type { PmGoalBudget, PmOperationGoal, PmRoadmapItem } from '../../../types/pm';
+import type { PmGoalBudget, PmOperationGoal, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
 const input = 'w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-500';
 type Row = { who: string; hours: string };
 
 /** Play with the money and see the hours it buys. Nothing changes until Save. */
-export default function HoursPlanner({ goal, tasks, people, onClose, onSaved }: {
-  goal: PmOperationGoal; tasks: PmRoadmapItem[]; people: Staff[]; onClose: () => void; onSaved: () => void;
+export default function HoursPlanner({ goal, plans, tasks, people, onClose, onSaved }: {
+  goal: PmOperationGoal; plans: PmOperationPlan[]; tasks: PmRoadmapItem[]; people: Staff[]; onClose: () => void; onSaved: () => void;
 }) {
   const b = goal.budget;
   const paid = people.filter((s) => s.monthly > 0);
@@ -22,6 +22,7 @@ export default function HoursPlanner({ goal, tasks, people, onClose, onSaved }: 
   const [buffer, setBuffer] = useState('10');
   const [edits, setEdits] = useState<Record<number, Row>>({});
   const [saving, setSaving] = useState(false);
+  const [closed, setClosed] = useState<number[]>([]);
   const [error, setError] = useState('');
   const budgetStart = useRef(JSON.stringify([price, margin, other, fx, gstIncluded]));
   const budgetChanged = JSON.stringify([price, margin, other, fx, gstIncluded]) !== budgetStart.current;
@@ -50,6 +51,9 @@ export default function HoursPlanner({ goal, tasks, people, onClose, onSaved }: 
   const open = rows.filter((r) => !r.fixed);
   const suggested = suggestHours(open, labour * (1 - Math.min(100, Math.max(0, Number(buffer) || 0)) / 100) - fixedCost);
   const suggestion = new Map(open.map((r, i) => [r.m.id, suggested[i]]));
+  const groups = plans
+    .map((plan) => ({ plan, list: rows.filter((r) => r.m.plan_id === plan.id).sort((a, b) => a.m.sequence - b.m.sequence) }))
+    .filter((g) => g.list.length);
   const set = (id: number, row: Row) => setEdits((e) => ({ ...e, [id]: row }));
 
   const advice: string[] = [];
@@ -115,11 +119,24 @@ export default function HoursPlanner({ goal, tasks, people, onClose, onSaved }: 
       </span>
     </div>
     {!rows.length && <p className="mt-2 text-sm text-slate-500">No tasks are tagged to this goal yet.</p>}
-    <ul className="mt-2 divide-y divide-slate-100">{rows.map((r) => <li key={r.m.id} className="grid grid-cols-[1fr_auto] items-center gap-2 py-1.5 sm:grid-cols-[minmax(0,1fr)_150px_80px_80px]">
+    <div className="mt-2 space-y-2">{groups.map(({ plan, list }) => {
+      const shown = !closed.includes(plan.id);
+      const hours = list.reduce((n, r) => n + r.hours, 0);
+      const cost = list.reduce((n, r) => n + r.cost, 0);
+      const suggest = list.reduce((n, r) => n + (r.fixed ? r.hours : suggestion.get(r.m.id) ?? 0), 0);
+      return <section key={plan.id} className="rounded-xl border border-slate-200">
+        <button type="button" aria-expanded={shown} onClick={() => setClosed((c) => shown ? [...c, plan.id] : c.filter((id) => id !== plan.id))} className="flex w-full flex-wrap items-baseline justify-between gap-x-3 px-3 py-2 text-left">
+          <span className="text-sm font-semibold text-slate-800"><span className="mr-2 inline-block w-3 text-slate-400">{shown ? '▾' : '▸'}</span>{plan.title}</span>
+          <span className="text-xs tabular-nums text-slate-500">{list.length} task{list.length === 1 ? '' : 's'} · {hoursShort(hours)}h · <b className="text-slate-900">cost {aud(cost)}</b> · suggest {hoursShort(suggest)}h</span>
+        </button>
+        {shown && <ul className="divide-y divide-slate-100 border-t border-slate-100 px-3">{list.map((r) => <li key={r.m.id} className="grid grid-cols-[1fr_auto] items-center gap-2 py-1.5 sm:grid-cols-[minmax(0,1fr)_150px_80px_80px]">
       <span className="col-span-2 text-sm text-slate-800 sm:col-span-1">{r.m.title}{r.fixed && <span className="block text-xs text-slate-400">{r.m.status === 'completed' ? 'Done' : 'In Taskmandu'}{taskOwner(r.m) ? ` · ${taskOwner(r.m)}` : ''}</span>}</span>
       <select aria-label={`Person: ${r.m.title}`} className={input} disabled={r.fixed} value={r.now.who} onChange={(e) => set(r.m.id, { ...r.now, who: e.target.value })}><option value="">Anyone (average)</option>{paid.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
       <input aria-label={`Hours: ${r.m.title}`} type="number" min={0} max={1000} step={0.5} className={input} disabled={r.fixed} value={r.now.hours} onChange={(e) => set(r.m.id, { ...r.now, hours: e.target.value })}/>
       <span className="text-right text-xs tabular-nums text-slate-500">{r.fixed ? aud(r.cost) : `suggest ${hoursShort(suggestion.get(r.m.id) ?? 0)}h`}</span>
-    </li>)}</ul>
+    </li>)}</ul>}
+      </section>;
+    })}</div>
+    {groups.length > 0 && <p className="mt-2 text-right text-sm font-semibold tabular-nums text-slate-900">All plans: {hoursShort(planned)}h · cost {aud(plannedCost)} labour{otherCost > 0 ? ` + ${aud(otherCost)} other = ${aud(plannedCost + otherCost)}` : ''}</p>}
   </PopupForm>;
 }

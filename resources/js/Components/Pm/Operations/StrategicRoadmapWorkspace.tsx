@@ -438,7 +438,7 @@ export default function StrategicRoadmapWorkspace() {
       void load(true); window.dispatchEvent(new Event('pm:operations-imported'));
     }}/>}
     {goalEditor}{planEditor}
-    {planning !== null && goals.some(g => g.id === planning) && <HoursPlanner goal={goals.find(g => g.id === planning)!} tasks={goalTasks(planning, plans)} people={people}
+    {planning !== null && goals.some(g => g.id === planning) && <HoursPlanner goal={goals.find(g => g.id === planning)!} plans={sortedPlans} tasks={goalTasks(planning, plans)} people={people}
       onClose={() => { setPlanning(null); void load(true); }} onSaved={() => { setPlanning(null); void load(true); }}/>}
     {taskView && <MilestoneTaskModal projectId={taskView.milestone.task!.project_id!} taskId={taskView.milestone.task!.task_id!} employees={employees}
       onRemove={() => {
