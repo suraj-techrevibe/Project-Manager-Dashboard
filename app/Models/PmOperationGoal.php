@@ -16,6 +16,7 @@ class PmOperationGoal extends Model
     protected $casts = [
         'target_date' => 'date:Y-m-d',
         'start_date' => 'date:Y-m-d',
+        'budget' => 'array',
     ];
 
     public function business(): BelongsTo

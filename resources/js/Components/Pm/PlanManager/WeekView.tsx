@@ -3,6 +3,7 @@ import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
 import { LABELS, STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Label, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
 import RebalancePanel from './RebalancePanel';
+import GoalBudgetLines from './GoalBudgetLines';
 import { PersonMoney, ProjectMoney } from './Money';
 import { weekMonth } from '../../../lib/pmMoney';
 import { newTask } from './actions';
@@ -222,6 +223,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         {p.status === 'approved' && <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
         {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
       </span></div>
+    <GoalBudgetLines people={ctx.people} />
     <div className="flex flex-wrap items-center gap-2">
       <input type="search" aria-label="Search this week's tasks" placeholder="Search tasks, people, projects…" className={`${inputCls} w-64 max-w-full`} value={q} onChange={(e) => setQ(e.target.value)} />
       <label className="flex items-center gap-1.5 text-xs text-slate-500">Sort<select aria-label="Sort tasks" className={`${inputCls} !py-1.5`} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>

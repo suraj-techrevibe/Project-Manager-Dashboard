@@ -268,7 +268,7 @@ class PmOperationWorkspaceController extends Controller
             'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
             'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
             'success_measure' => $item->success_measure, 'task_details' => $item->task_details, 'task_card_id' => $item->task_card_id,
-            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'project_name' => $item->taskCard->project_name, 'project_id' => $item->taskCard->project_id, 'task_id' => $item->taskCard->task_id, 'url' => $item->taskCard->url] : null,
+            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'estimated_hours' => (float) $item->taskCard->estimated_hours, 'project_name' => $item->taskCard->project_name, 'project_id' => $item->taskCard->project_id, 'task_id' => $item->taskCard->task_id, 'url' => $item->taskCard->url] : null,
         ];
     }
 
@@ -396,6 +396,12 @@ class PmOperationWorkspaceController extends Controller
             'priority' => ['sometimes', Rule::in(self::PRIORITIES)],
             'status' => ['sometimes', Rule::in(self::GOAL_STATUSES)],
             'source_notes' => 'sometimes|nullable|string|max:10000',
+            'budget' => 'sometimes|nullable|array:price,gst_included,margin_pct,other_costs,npr_per_aud',
+            'budget.price' => 'required_with:budget|numeric|min:0|max:100000000',
+            'budget.gst_included' => 'required_with:budget|boolean',
+            'budget.margin_pct' => 'required_with:budget|numeric|min:0|max:100',
+            'budget.other_costs' => 'nullable|numeric|min:0|max:100000000',
+            'budget.npr_per_aud' => 'required_with:budget|numeric|gt:0|max:10000',
         ];
         $data = $request->validate($rules);
         if (isset($data['title'])) $data['title'] = trim($data['title']);
@@ -495,7 +501,7 @@ class PmOperationWorkspaceController extends Controller
             'title' => $goal->title, 'description' => $goal->description, 'goal_type' => $goal->goal_type,
             'target_date' => $date, 'start_date' => $goal->start_date?->toDateString(),
             'priority' => $goal->priority, 'effective_priority' => $effective, 'status' => $goal->status,
-            'source_notes' => $goal->source_notes, 'created_at' => $goal->created_at?->toIso8601String(),
+            'source_notes' => $goal->source_notes, 'budget' => $goal->budget, 'created_at' => $goal->created_at?->toIso8601String(),
             'updated_at' => $goal->updated_at?->toIso8601String(),
         ];
     }

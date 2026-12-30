@@ -8,6 +8,9 @@ import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPla
 import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import MilestoneTaskFields from './MilestoneTaskFields';
 import MilestoneTaskModal from './MilestoneTaskModal';
+import GoalBudget from './GoalBudget';
+import { DEFAULT_NPR_PER_AUD, aud, goalMoney, goalTasks, hoursShort, taskHours } from '../../../lib/goalBudget';
+import { mergePeople, type Staff } from '../../../lib/pmPlan';
 import { blankSubtask } from '../../../lib/briefHeuristics';
 import { matchByName } from '../../../lib/planImport';
 import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
@@ -19,13 +22,14 @@ type GoalForm = {
   title: string; business_id: string; description: string; goal_type: PmOperationGoalInput['goal_type'];
   start_date: string; target_date: string; priority: PmOperationGoalInput['priority'];
   status: PmOperationGoalInput['status']; source_notes: string;
+  price: string; gst_included: boolean; margin_pct: string; other_costs: string; npr_per_aud: string;
 };
 type PlanForm = {
   title: string; business_id: string; goal_id: string; goal_ids: string[]; start_date: string; target_date: string;
   priority: PmOperationPlan['priority']; objective: string; background: string; proposed_approach: string;
   expected_outcomes: string; risks: string;
 };
-const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '' });
+const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '', price: '', gst_included: true, margin_pct: '', other_costs: '', npr_per_aud: String(DEFAULT_NPR_PER_AUD) });
 const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '' });
 type MilestoneForm = { plan: PmOperationPlan; id: number | null; title: string; goal_id: string; target_date: string; status: PmRoadmapItem['status']; success_measure: string; description: string; task: PmMilestoneTask };
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900';
@@ -53,6 +57,8 @@ export default function StrategicRoadmapWorkspace() {
   const [filters, setFilters] = useState(NO_FILTERS);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
+  const [savedStaff, setSavedStaff] = useState<Staff[]>([]);
+  const people = useMemo(() => mergePeople(savedStaff, employees), [savedStaff, employees]);
   const [week, setWeek] = useState<RoadmapWeek>({ weeks: [], starts: [], items: {} });
   const [weekPick, setWeekPick] = useState('new');
   const [bulk, setBulk] = useState<number[] | null>(null);
@@ -71,6 +77,8 @@ export default function StrategicRoadmapWorkspace() {
       setGoals(g.data.goals); setPlans(p.data.plans); setBusinesses(b.data.businesses);
       // The weekly plan is extra information; the roadmap still works if it cannot be read.
       await pmApi.roadmapWeek().then(({ data }) => setWeek(data)).catch(() => {});
+      // Staff costs live in the Plan manager; only goal budgets need them.
+      if (g.data.goals.some(x => x.budget)) await pmApi.planManager().then(({ data }) => setSavedStaff(data.doc?.staff ?? [])).catch(() => setError('Unable to load staff costs, so budget figures are incomplete.'));
     } catch (e: any) { setError(e?.response?.data?.message || 'Unable to load strategic roadmap records.'); }
     finally { setLoading(false); }
   };
@@ -82,8 +90,11 @@ export default function StrategicRoadmapWorkspace() {
 
   const saveGoal = async () => {
     if (!goalForm?.title.trim()) return setFormError('Enter a goal title.');
+    const { price, gst_included, margin_pct, other_costs, npr_per_aud, ...fields } = goalForm;
+    if (price !== '' && (margin_pct === '' || !(Number(npr_per_aud) > 0))) return setFormError('To save a budget, enter the target margin and the exchange rate.');
     setSaving(true); setFormError('');
-    const payload: PmOperationGoalInput = { ...goalForm, title: goalForm.title.trim(), business_id: goalForm.business_id ? Number(goalForm.business_id) : null, start_date: goalForm.start_date || null, target_date: goalForm.target_date || null };
+    const budget = price === '' ? null : { price: Number(price), gst_included, margin_pct: Number(margin_pct), other_costs: other_costs === '' ? null : Number(other_costs), npr_per_aud: Number(npr_per_aud) };
+    const payload: PmOperationGoalInput = { ...fields, budget, title: goalForm.title.trim(), business_id: goalForm.business_id ? Number(goalForm.business_id) : null, start_date: goalForm.start_date || null, target_date: goalForm.target_date || null };
     try {
       if (editingGoal) await pmApi.updateOperationGoal(editingGoal, payload);
       else await pmApi.createOperationGoal(payload);
@@ -92,7 +103,7 @@ export default function StrategicRoadmapWorkspace() {
     finally { setSaving(false); }
   };
   const editGoal = (g: PmOperationGoal) => {
-    setEditingGoal(g.id); openForm(setGoalForm, { title:g.title, business_id:g.business_id ? String(g.business_id) : '', description:g.description || '', goal_type:g.goal_type, start_date:g.start_date || '', target_date:g.target_date || '', priority:g.priority, status:g.status, source_notes:g.source_notes || '' });
+    setEditingGoal(g.id); openForm(setGoalForm, { title:g.title, business_id:g.business_id ? String(g.business_id) : '', description:g.description || '', goal_type:g.goal_type, start_date:g.start_date || '', target_date:g.target_date || '', priority:g.priority, status:g.status, source_notes:g.source_notes || '', price:g.budget ? String(g.budget.price) : '', gst_included:g.budget?.gst_included ?? true, margin_pct:g.budget ? String(g.budget.margin_pct) : '', other_costs:g.budget?.other_costs != null ? String(g.budget.other_costs) : '', npr_per_aud:String(g.budget?.npr_per_aud ?? DEFAULT_NPR_PER_AUD) });
   };
   const removeGoal = async (g: PmOperationGoal) => {
     if (!window.confirm(`Delete goal "${g.title}"? Linked goals may be protected by the server.`)) return;
@@ -167,6 +178,14 @@ export default function StrategicRoadmapWorkspace() {
       <select className={inputClass} value={goalForm.status} onChange={e=>setGoalForm({...goalForm,status:e.target.value as GoalForm['status']})}><option value="active">Active</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
       <textarea className={inputClass+' md:col-span-2'} rows={3} placeholder="Description / intended business outcome" value={goalForm.description} onChange={e=>setGoalForm({...goalForm,description:e.target.value})}/>
       <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Research notes / success measures" value={goalForm.source_notes} onChange={e=>setGoalForm({...goalForm,source_notes:e.target.value})}/>
+      <fieldset className="grid gap-3 rounded-lg border border-slate-200 p-3 md:col-span-2 md:grid-cols-2">
+        <legend className="px-1 text-xs font-semibold text-slate-700">Budget (optional)</legend>
+        <label className="text-xs text-slate-600">Price (A$)<input type="number" min={0} step="0.01" className={inputClass} value={goalForm.price} onChange={e=>setGoalForm({...goalForm,price:e.target.value})}/></label>
+        <label className="text-xs text-slate-600">Target margin (%)<input type="number" min={0} max={100} step="0.1" placeholder="e.g. 40" className={inputClass} value={goalForm.margin_pct} onChange={e=>setGoalForm({...goalForm,margin_pct:e.target.value})}/></label>
+        <label className="text-xs text-slate-600">Other costs (A$): resources, office, tax<input type="number" min={0} step="0.01" className={inputClass} value={goalForm.other_costs} onChange={e=>setGoalForm({...goalForm,other_costs:e.target.value})}/></label>
+        <label className="text-xs text-slate-600">NPR per A$1 (97.4 on 30 Dec 2026)<input type="number" min={0} step="0.01" className={inputClass} value={goalForm.npr_per_aud} onChange={e=>setGoalForm({...goalForm,npr_per_aud:e.target.value})}/></label>
+        <label className="flex items-center gap-2 text-xs text-slate-600 md:col-span-2"><input type="checkbox" checked={goalForm.gst_included} onChange={e=>setGoalForm({...goalForm,gst_included:e.target.checked})}/>Price includes GST</label>
+      </fieldset>
     </div>
   </PopupForm>;
 
@@ -284,11 +303,12 @@ export default function StrategicRoadmapWorkspace() {
     const nextId = order.find(m => !isClosed(m))?.id;
     const locked = ['archived', 'rejected'].includes(p.status);
     const done = milestones.filter(m => m.status === 'completed').length;
+    const planCost = goal?.budget ? goalMoney(goal.budget, milestones.filter(m => m.status !== 'cancelled'), people) : null;
     return <div key={p.id} className="rounded-xl border border-slate-200">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <button type="button" aria-expanded={shown} onClick={()=>toggle(key)} className="min-w-0 flex-1 text-left">
           <span className="text-sm font-semibold text-slate-800"><span className="mr-2 inline-block w-3 text-slate-400">{shown?'▾':'▸'}</span>{p.title}</span>
-          <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}</span>
+          <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
         </button>
         <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
@@ -303,6 +323,7 @@ export default function StrategicRoadmapWorkspace() {
           {week.items[m.id] && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}
           {dueOf(m) && <span className={`shrink-0 text-xs ${!isClosed(m) && dueOf(m) < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(dueOf(m))}</span>}
           {m.task_details?.owner_name && <span className="shrink-0 text-xs text-slate-500">{m.task_details.owner_name}</span>}
+          {taskHours(m) > 0 && <span className="shrink-0 text-xs tabular-nums text-slate-500">{hoursShort(taskHours(m))}h</span>}
           {m.task
             ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
             : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
@@ -411,6 +432,7 @@ export default function StrategicRoadmapWorkspace() {
             {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
             {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
             <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
+            {g.budget && <GoalBudget budget={g.budget} money={goalMoney(g.budget, goalTasks(g.id, plans), people)}/>}
             <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button></div>
             {groupsFor(g.id).map(x => planGroup(x.p, x.milestones, x.tasks, g))}
             {!groupsFor(g.id).length && <p className="text-xs text-slate-500">No plan yet. Add one with “+ New plan”, or tag a task to this goal.</p>}
