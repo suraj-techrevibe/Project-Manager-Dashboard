@@ -222,7 +222,11 @@ class PmPlanManagerController extends Controller
                     'title' => trim(($s['phase'] ?? '').': '.($s['title'] ?: ($s['phase'] ?? ''))),
                     'assignee_employee_id' => $person['employee_id'],
                     'due_date' => $due,
+                    'existing_subtask_id' => $s['tmsid'] ?? null,
+                    'follow_owner' => true,
                 ])->values()->all(),
+                // Subtasks this task was linked to before and no longer has.
+                'removed_subtask_ids' => empty($task['tmid']) ? [] : array_values(array_diff($task['tm_subs'] ?? [], array_filter(array_column($task['subs'], 'tmsid')))),
             ];
             $map[] = $index;
         }
@@ -230,6 +234,14 @@ class PmPlanManagerController extends Controller
         if ($payload) {
             try {
                 $publication = $publisher->publishTickets($payload, \App\Support\PmAssignedBy::name($request, 'PM'), (bool) $request->boolean('update'));
+                // Read the sent tasks back, so subtask ids are known and other screens show the change now.
+                // A failure here must not turn a successful send into a reported failure.
+                try {
+                    collect($publication['results'])->where('ok', true)->map(fn ($r) => $payload[$r['index']]['project_id'] ?? null)
+                        ->filter()->unique()->each(fn ($pid) => $sync->refreshProject((string) $pid));
+                } catch (Throwable $e) {
+                    report($e);
+                }
                 foreach ($publication['results'] as $result) {
                     $index = $map[$result['index']];
                     $task = &$doc['tasks'][$index];
@@ -237,10 +249,11 @@ class PmPlanManagerController extends Controller
                         $task['tmid'] = $result['task_id'] ?? null;
                         $task['sent_at'] = now()->toIso8601String();
                         $task['send_error'] = null;
+                        $this->linkSubtasks($task);
                     } else {
                         $task['send_error'] = $result['error'] ?? 'Taskmandu refused this task.';
                     }
-                    $results[] = ['task_id' => $task['id'], 'ok' => ! empty($result['ok']), 'error' => $result['error'] ?? null, 'action' => $result['action'] ?? null, 'status' => $result['status'] ?? null];
+                    $results[] = ['task_id' => $task['id'], 'ok' => ! empty($result['ok']), 'error' => $result['error'] ?? null, 'action' => $result['action'] ?? null, 'status' => $result['status'] ?? null, 'kept' => $result['subtasks_kept'] ?? []];
                     unset($task);
                 }
             } catch (Throwable $e) {
@@ -253,6 +266,39 @@ class PmPlanManagerController extends Controller
         $row->update(['data' => $doc, 'revision' => $row->revision + 1]);
 
         return response()->json(['results' => $results] + $this->present($row->fresh()));
+    }
+
+    /** Remember which Taskmandu subtask each plan subtask is, so a later rename or removal reaches the right one. */
+    private function linkSubtasks(array &$task): void
+    {
+        $remote = \App\Models\PmSubtask::query()->where('task_id', (string) ($task['tmid'] ?? ''))->orderBy('id')->get(['subtask_id', 'title']);
+        if ($remote->isEmpty()) {
+            return;
+        }
+        $norm = fn ($s) => mb_strtolower(trim((string) $s));
+        $free = $remote->keyBy(fn ($r) => (string) $r->subtask_id);
+        foreach ($task['subs'] as &$s) {
+            if (! empty($s['tmsid']) && $free->has($s['tmsid'])) {
+                $free->forget($s['tmsid']);
+            } else {
+                unset($s['tmsid']);
+            }
+        }
+        unset($s);
+        foreach ($task['subs'] as &$s) {
+            if (! empty($s['tmsid'])) {
+                continue;
+            }
+            $title = $s['title'] ?: ($s['phase'] ?? '');
+            $names = [$norm(($s['phase'] ?? '').': '.$title), $norm($title)];
+            $hit = $free->first(fn ($r) => in_array($norm($r->title), $names, true));
+            if ($hit) {
+                $s['tmsid'] = (string) $hit->subtask_id;
+                $free->forget($s['tmsid']);
+            }
+        }
+        unset($s);
+        $task['tm_subs'] = array_values(array_filter(array_column($task['subs'], 'tmsid')));
     }
 
     /** Staff typed in by hand have ids like "c:3". Any other id is a Taskmandu employee id. */
@@ -328,7 +374,7 @@ class PmPlanManagerController extends Controller
         $qa = \App\Models\PmQaTaskReview::query()->whereIn('task_id', $ids)->get()->keyBy(fn ($r) => (string) $r->task_id);
 
         return PmCard::query()->whereIn('task_id', $ids)->get()->mapWithKeys(fn (PmCard $c) => [
-            (string) $c->task_id => ['title' => (string) $c->title, 'desc' => (string) ($c->description ?? ''), 'pri' => $c->priority, 'subs' => ($subs[(string) $c->task_id] ?? collect())->map(fn ($u) => ['title' => (string) $u->title, 'done' => $u->status === 'Completed'])->values()->all(), 'status' => $this->shownStatus($c), 'review' => strtoupper((string) $c->review_status), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0),
+            (string) $c->task_id => ['title' => (string) $c->title, 'desc' => (string) ($c->description ?? ''), 'pri' => $c->priority, 'subs' => ($subs[(string) $c->task_id] ?? collect())->map(fn ($u) => ['id' => (string) $u->subtask_id, 'title' => (string) $u->title, 'done' => $u->status === 'Completed'])->values()->all(), 'status' => $this->shownStatus($c), 'review' => strtoupper((string) $c->review_status), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0),
                 'qa' => ($r = $qa->get((string) $c->task_id)) && filled($r->qa_remarks) ? ['code' => $r->qa_code, 'stage' => $r->qa_stage, 'remarks' => $r->qa_remarks, 'at' => $r->updated_at?->toIso8601String()] : null],
         ])->all();
     }

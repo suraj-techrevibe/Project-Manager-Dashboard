@@ -265,8 +265,83 @@ public function mongoIdFor(string $idOrCode): string
     public function getProjectTask(string $projectId,string $taskId):array{$project=$this->client->get("/projects/{$projectId}")['data']??[];foreach($project['tasks']??[] as $task){if(($task['_id']??null)===$taskId)return $task;}throw new RuntimeException('Taskmandu project task was not found.');}
     public function updateProjectSubTask(string $projectId,string $taskId,string $subTaskId,string $title,string $assigneeEmployeeId):array{return $this->client->patch("/projects/{$projectId}/tasks/{$taskId}/subtasks/{$subTaskId}",['title'=>$title,'assignedToId'=>[$assigneeEmployeeId]]);}
     public function deleteProjectSubTask(string $projectId,string $taskId,string $subTaskId):array{return $this->client->delete("/projects/{$projectId}/tasks/{$taskId}/subtasks/{$subTaskId}");}
-    /** Adds the subtasks that are missing. Never deletes and never changes the assignees of an existing subtask: people may have added or reassigned them in Taskmandu. */
-    public function syncProjectTaskSubtasks(string $projectId,string $taskId,array $desired,string $assignedByName,?array $known=null):array{$task=$known??$this->getProjectTask($projectId,$taskId);$byTitle=collect($task['subTasks']??[])->keyBy(fn($s)=>mb_strtolower(trim((string)($s['title']??''))));$created=0;$matched=0;foreach($desired as $sub){$title=trim($sub['title']);if($byTitle->has(mb_strtolower($title))){$matched++;continue;}$this->createSubTask($projectId,$taskId,$title,$sub['assignee_employee_id'],$assignedByName);$byTitle->put(mb_strtolower($title),true);$created++;}return ['created'=>$created,'updated'=>$matched,'total'=>$created+$matched];}
+    /**
+     * Bring a task's subtasks in Taskmandu in line with what the caller holds.
+     *
+     * A subtask is matched by its Taskmandu id when the caller knows it, otherwise by title. A matched subtask is
+     * renamed only when matched by id. Its assignee changes only when the caller asks (`follow_owner`) and it was
+     * still on the task's previous owner, so a subtask someone reassigned in Taskmandu is left alone.
+     * Only ids listed in $removed are ever deleted, and never a completed or commented one.
+     *
+     * $known must be the task as it was BEFORE the parent task was updated.
+     */
+    public function syncProjectTaskSubtasks(string $projectId,string $taskId,array $desired,string $assignedByName,?array $known=null,array $removed=[]):array
+    {
+        $task = $known ?? $this->getProjectTask($projectId, $taskId);
+        $ids = fn ($list) => collect((array) $list)->map(fn ($a) => is_array($a) ? (string) ($a['_id'] ?? '') : (string) $a)->filter()->sort()->values()->all();
+        $norm = fn ($title) => mb_strtolower(trim((string) $title));
+        // Plan subtasks are sent as "Build: title"; one written in Taskmandu without the prefix is the same subtask.
+        $same = fn ($theirs, $ours) => $norm($theirs) === $norm($ours) || 'build: '.$norm($theirs) === $norm($ours);
+        $existing = collect($task['subTasks'] ?? [])->filter(fn ($s) => filled($s['_id'] ?? null))->keyBy(fn ($s) => (string) $s['_id']);
+        $owners = $ids($task['assignedToId'] ?? []);
+
+        // Id matches are claimed first, so a new subtask with the same title can't take one over.
+        $claimed = collect($desired)->pluck('existing_subtask_id')->filter()->map(fn ($id) => (string) $id)->filter(fn ($id) => $existing->has($id))->flip()->all();
+        $created = 0;
+        $matched = 0;
+        $createdTitles = [];
+
+        foreach ($desired as $want) {
+            $title = trim($want['title']);
+            $id = (string) ($want['existing_subtask_id'] ?? '');
+            $byId = $id !== '' && $existing->has($id);
+            $current = $byId ? $existing->get($id) : $existing->first(fn ($s) => ! isset($claimed[(string) $s['_id']]) && $same($s['title'] ?? '', $title));
+
+            if (! $current) {
+                if (isset($createdTitles[$norm($title)])) {
+                    continue;
+                }
+                $this->createSubTask($projectId, $taskId, $title, $want['assignee_employee_id'], $assignedByName);
+                $createdTitles[$norm($title)] = true;
+                $created++;
+
+                continue;
+            }
+
+            $claimed[(string) $current['_id']] = true;
+            $matched++;
+            $patch = [];
+            if ($byId && ! $same($current['title'] ?? '', $title)) {
+                $patch['title'] = $title;
+            }
+            $have = $ids($current['assignedToId'] ?? []);
+            $wanted = (string) $want['assignee_employee_id'];
+            if (! empty($want['follow_owner']) && $have !== [] && $have === $owners && ! in_array($wanted, $have, true)) {
+                $patch['assignedToId'] = [$wanted];
+            }
+            if ($patch) {
+                $this->client->patch("/projects/{$projectId}/tasks/{$taskId}/subtasks/{$current['_id']}", $patch);
+            }
+        }
+
+        $deleted = 0;
+        $kept = [];
+        foreach (array_map('strval', $removed) as $id) {
+            $sub = $existing->get($id);
+            if (! $sub || isset($claimed[$id])) {
+                continue;
+            }
+            if (($sub['status'] ?? null) === 'Completed' || ! empty($sub['comments'])) {
+                $kept[] = (string) ($sub['title'] ?? '');
+
+                continue;
+            }
+            $this->deleteProjectSubTask($projectId, $taskId, $id);
+            $deleted++;
+        }
+
+        return ['created'=>$created,'updated'=>$matched,'total'=>$created+$matched,'removed'=>$deleted,'kept'=>$kept];
+    }
     private function track(PmCard $card,bool $existed,?string $oldStatus,int $oldComments=0):void{if(!$this->baseline)return;if(!$existed)PmActivity::record('created',$card);else{if($oldStatus!==$card->status)PmActivity::record('status_change',$card,['from'=>$oldStatus,'to'=>$card->status]);if((int)$card->comments_count>$oldComments)PmActivity::record('comment',$card,['count'=>(int)$card->comments_count-$oldComments]);}}
     /**
      * Convert one final meeting Work Item into the normal Project -> Tasks structure.

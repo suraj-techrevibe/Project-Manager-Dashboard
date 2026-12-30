@@ -71,6 +71,7 @@ class PmPlanManagerTest extends TestCase
         $sync = \Mockery::mock(TaskmanduSync::class); $sync->shouldReceive('run')->once();
         $sync->shouldReceive('listProjects')->once()->andReturn([]);
         $sync->shouldReceive('createProject')->once()->with('Loose', '')->andThrow(new \RuntimeException('no permission'));
+        $sync->shouldReceive('refreshProject')->once()->with('aaaaaaaaaaaaaaaaaaaaaaaa');
         $publisher = \Mockery::mock(PmMeetingTicketController::class);
         $publisher->shouldReceive('publishTickets')->once()->withArgs(function (array $tickets, string $by, bool $update) {
             $t = $tickets[0];
@@ -127,6 +128,7 @@ class PmPlanManagerTest extends TestCase
         $sync = \Mockery::mock(TaskmanduSync::class); $sync->shouldReceive('run')->once();
         $sync->shouldReceive('listProjects')->once()->andReturn([['_id' => 'zzzz', 'name' => 'Other']]);
         $sync->shouldReceive('createProject')->once()->with('Loose', '')->andReturn('bbbbbbbbbbbbbbbbbbbbbbbb');
+        $sync->shouldReceive('refreshProject')->once()->with('bbbbbbbbbbbbbbbbbbbbbbbb');
         $publisher = \Mockery::mock(PmMeetingTicketController::class);
         $publisher->shouldReceive('publishTickets')->once()->withArgs(fn (array $t) => $t[0]['project_id'] === 'bbbbbbbbbbbbbbbbbbbbbbbb')->andReturn(['results' => [['index' => 0, 'ok' => true, 'task_id' => 'tm9', 'action' => 'created']]]);
         $this->app->instance(TaskmanduSync::class, $sync);

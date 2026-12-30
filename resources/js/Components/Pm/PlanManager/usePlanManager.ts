@@ -7,7 +7,7 @@ import type { TeamCal } from '../../../lib/pmPlan';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'conflict';
 export type SyncState = 'idle' | 'pending' | 'syncing' | 'synced' | 'error';
-export type SendResult = { task_id: number; ok: boolean; error: string | null; action?: string | null; status?: string | null };
+export type SendResult = { task_id: number; ok: boolean; error: string | null; action?: string | null; status?: string | null; kept?: string[] };
 
 function errorText(e: any, fallback: string): string {
   return e?.response?.data?.message || e?.response?.data?.error || fallback;
@@ -162,7 +162,7 @@ export function usePlanManager() {
       const incoming = data.doc ? normalizeDoc(data.doc) : docRef.current; let next = incoming;
       if (dirty.current && docRef.current && incoming) { // keep anything typed while the request was running; take only the Taskmandu link fields from the server
         next = JSON.parse(JSON.stringify(docRef.current)) as Doc; const byId = new Map(incoming.tasks.map((x) => [x.id, x]));
-        next.tasks.forEach((x) => { const s = byId.get(x.id); if (s) { x.tmid = s.tmid; x.sent_at = s.sent_at; x.send_error = s.send_error; } });
+        next.tasks.forEach((x) => { const s = byId.get(x.id); if (s) { x.tmid = s.tmid; x.sent_at = s.sent_at; x.send_error = s.send_error; x.tm_subs = s.tm_subs; x.subs.forEach((u) => { const id = s.subs.find((y) => y.id === u.id)?.tmsid; if (id) u.tmsid = id; }); } });
       }
       docRef.current = next; revision.current = data.revision; setDoc(next ?? null); setLive(data.live ?? {}); setMatches(data.matches ?? {});
       results.push(...data.results);

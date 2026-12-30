@@ -9,7 +9,7 @@ export default function BacklogView({ api, ctx, go }: Props) {
   const { doc } = ctx; const [hidden, setHidden] = useState(false); const [drafts, setDrafts] = useState<number[]>([]); const onDraft = (id: number, open: boolean) => setDrafts((l) => (open ? [...l, id] : l.filter((x) => x !== id))); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const send = async (ids: number[], update: boolean) => {
     setBusy(true); setMsg(null);
-    try { const r = await api.send(ids, update); const bad = r.filter((x) => !x.ok); const ok = r.length - bad.length; setMsg(`${ok} task${ok === 1 ? '' : 's'} ${update ? 'updated' : 'sent'} to Taskmandu${bad.length ? `. ${bad.length} not sent: ${bad.map((b) => b.error).filter(Boolean).slice(0, 3).join(' ')}` : '.'}`); }
+    try { const r = await api.send(ids, update); const bad = r.filter((x) => !x.ok); const ok = r.length - bad.length; const kept = r.flatMap((x) => x.kept ?? []); setMsg(`${ok} task${ok === 1 ? '' : 's'} ${update ? 'updated' : 'sent'} to Taskmandu${bad.length ? `. ${bad.length} not sent: ${bad.map((b) => b.error).filter(Boolean).slice(0, 3).join(' ')}` : '.'}${kept.length ? ` Kept in Taskmandu because they are completed or have comments: ${kept.join(', ')}.` : ''}`); }
     catch (e: any) { setMsg(e?.response?.data?.message || e?.message || 'Could not reach Taskmandu.'); } finally { setBusy(false); }
   };
   const bl = doc.tasks.filter((t) => shown(ctx, t) === 'backlog' || (hidden && t.st === 'cancelled'));

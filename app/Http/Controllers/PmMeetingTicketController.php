@@ -163,7 +163,7 @@ class PmMeetingTicketController extends Controller
                 // Keep everyone already on the task when the owner is one of them; only a different owner replaces the list.
                 $have=array_map(fn($a)=>is_array($a)?(string)($a['_id']??''):(string)$a,(array)($task['assignedToId']??[]));
                 $res=$this->taskmandu->updateProjectTask($projectId,$taskId,$ticket['title'],$desc,in_array((string)$assigneeId,$have,true)?$have:$assigneeId,$assignedBy,$due,$extra);
-                $subSync=$this->taskmandu->syncProjectTaskSubtasks($projectId,$taskId,$subtasks,$assignedBy,$task);
+                $subSync=$this->taskmandu->syncProjectTaskSubtasks($projectId,$taskId,$subtasks,$assignedBy,$task,$ticket['removed_subtask_ids']??[]);
                 $projectName=$existing->project_name??$ticket['project_name']??null; $updatedTasks=$res['data']['tasks']??[]; $task=collect($updatedTasks)->firstWhere('_id',$taskId)??$this->taskmandu->getProjectTask($projectId,$taskId); $subtasksCount=count($subtasks);
                 $url=rtrim((string)config('services.taskmandu.frontend_url'),'/')."/projects/{$projectId}";
             } else {
@@ -171,7 +171,7 @@ class PmMeetingTicketController extends Controller
             }
             $attrs=['title'=>$ticket['title'],'description'=>$task['description']??$description,'assignee'=>$employees[$assigneeId]??$assigneeId,'status'=>$task['status']??$existing->status??'Assigned','priority'=>$task['priority']??$priority,'due_at'=>$task['dueDate']??$due,'estimated_hours'=>$task['estimatedHours']??$hours,'tags'=>$task['tags']??($level?[$level]:[]),'subtasks_count'=>$subtasksCount,'project_id'=>$projectId,'project_name'=>$projectName,'task_id'=>$taskId,'assigned_by'=>$assignedBy?:null,'url'=>$url,'last_activity_at'=>now()];
             $existing->fill($attrs)->save(); PmActivity::record('updated',$existing,['project'=>$projectName,'subtasks_created'=>$subSync['created']??0,'subtasks_updated'=>$subSync['updated']??0]);
-            return ['ok'=>true,'action'=>'updated','task_id'=>$taskId,'card_id'=>$existing->id,'fields_fallback'=>false,'subtasks_created'=>$subSync['created']??0,'subtasks_updated'=>$subSync['updated']??0];
+            return ['ok'=>true,'action'=>'updated','subtasks_kept'=>$subSync['kept']??[],'task_id'=>$taskId,'card_id'=>$existing->id,'fields_fallback'=>false,'subtasks_created'=>$subSync['created']??0,'subtasks_updated'=>$subSync['updated']??0];
         }
 
         if($projectId){$res=$this->taskmandu->createProjectTask($projectId,$ticket['title'],$description,$assigneeId,$assignedBy,$due,$extra,$fallback);$task=$res['task'];$taskId=$task['_id']??null;$projectName=$res['project']['name']??($ticket['project_name']??null);$externalId=$taskId?"project:{$projectId}:task:{$taskId}":null;$url=rtrim((string)config('services.taskmandu.frontend_url'),'/')."/projects/{$projectId}";}else{$res=$this->taskmandu->createTask($ticket['title'],$description,$assigneeId,$due,$extra,$fallback);$task=$res['data'];$taskId=$task['_id']??null;$projectName=null;$externalId=$taskId?"task:{$taskId}":null;$url=$taskId?rtrim((string)config('services.taskmandu.frontend_url'),'/')."/tasks/{$taskId}":null;}

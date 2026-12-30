@@ -18,10 +18,10 @@ export const LABELS: { key: Label; name: string; cls: string }[] = [
 ];
 export const labelOf = (t: { label?: Label }, p?: { label?: Label }): Label => t.label ?? p?.label ?? 'regular';
 
-export type Sub = { id: number; phase: string; title: string; hrs: number; act: number | '' };
+export type Sub = { id: number; phase: string; title: string; hrs: number; act: number | ''; tmsid?: string };
 export type Task = {
   id: number; pid: number; title: string; desc: string; who: string; due: string; pri: string; st: TaskState; doneOn: string;
-  subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null; tm_seen?: string;
+  subs: Sub[]; remaining_hours?: number; imported?: boolean; tmid?: string | null; sent_at?: string | null; send_error?: string | null; tm_seen?: string; tm_subs?: string[];
   /** Due date given by Close week. Kept against the Taskmandu pull until Taskmandu has the same date. */
   carry_due?: string;
   label?: Label;
@@ -44,7 +44,7 @@ export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
-export type Live = { qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
+export type Live = { qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { id?: string; title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
 export type ExtCard = { task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; review?: string | null; priority: string | null; url: string | null };
@@ -248,11 +248,27 @@ export function archiveFinished(doc: Doc, live: Record<string, Live>): boolean {
 }
 
 /** Taskmandu is the source of truth: for every task already linked to it, take title, description, due date, priority, owner and subtasks from Taskmandu whenever they changed there since the last look (and once, the first time). Returns true when anything changed. */
+/** Give plan subtasks their Taskmandu ids (matched by title) without touching anything else. */
+function linkSubs(t: Task, remote: { id?: string; title: string }[]): boolean {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const used = new Set(t.subs.map((s) => s.tmsid).filter(Boolean));
+  let changed = false;
+  t.subs.forEach((s) => {
+    if (s.tmsid) return;
+    const title = s.title || s.phase;
+    const hit = remote.find((r) => r.id && !used.has(r.id) && [norm(`${s.phase}: ${title}`), norm(title)].includes(norm(r.title)));
+    if (!hit?.id) return;
+    s.tmsid = hit.id; used.add(hit.id); changed = true;
+    t.tm_subs = [...new Set([...(t.tm_subs ?? []), hit.id])];
+  });
+  return changed;
+}
 export function adoptLive(doc: Doc, live: Record<string, Live>, people: Staff[]): boolean {
   let changed = false;
   doc.tasks.forEach((t) => {
     const l = t.tmid ? live[t.tmid] : undefined;
     if (!l || l.title === undefined) return;
+    if (linkSubs(t, l.subs ?? [])) changed = true;
     const seen = JSON.stringify([l.title, l.desc ?? '', l.due, l.pri ?? '', l.assignee ?? '', (l.subs ?? []).map((u) => u.title)]);
     if (t.tm_seen === seen) return;
     t.tm_seen = seen; changed = true;
@@ -269,9 +285,10 @@ export function adoptLive(doc: Doc, live: Record<string, Live>, people: Staff[])
       const old = t.subs;
       t.subs = l.subs.map((u, i) => {
         const m = u.title.match(/^([^:]{1,20}):\s*(.*)$/); const phase = m && (PHASES as readonly string[]).includes(m[1].trim()) ? m[1].trim() : 'Build'; const title = m && (PHASES as readonly string[]).includes(m[1].trim()) ? m[2] : u.title;
-        const prev = old.find((o) => o.phase === phase && (o.title === title || (!o.title && title === phase))) ?? old[i];
-        return { id: prev?.id ?? doc.nid++, phase, title: title === phase ? '' : title, hrs: prev?.hrs ?? 0, act: prev?.act ?? '' } as Sub;
+        const prev = (u.id ? old.find((o) => o.tmsid === u.id) : undefined) ?? old.find((o) => o.phase === phase && (o.title === title || (!o.title && title === phase))) ?? old[i];
+        return { id: prev?.id ?? doc.nid++, phase, title: title === phase ? '' : title, hrs: prev?.hrs ?? 0, act: prev?.act ?? '', ...(u.id ? { tmsid: u.id } : {}) } as Sub;
       });
+      t.tm_subs = l.subs.flatMap((u) => (u.id ? [u.id] : []));
     }
   });
   return changed;
