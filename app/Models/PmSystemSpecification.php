@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PmSystemSpecification extends Model
 {
@@ -13,6 +14,11 @@ class PmSystemSpecification extends Model
     public function business(): BelongsTo
     {
         return $this->belongsTo(PmBusiness::class, 'business_id');
+    }
+
+    public function conversion(): HasOne
+    {
+        return $this->hasOne(PmSystemSpecificationConversion::class, 'specification_id');
     }
 
     protected $casts = [

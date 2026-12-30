@@ -88,8 +88,9 @@ type P = { project: Project };
 
 export type SystemSpecificationItem = { title: string; description?: string; requirements?: string };
 export type SystemSpecificationReference = { title?: string; url: string; notes?: string };
-export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; updated_at: string };
-export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'business' | 'updated_at'>;
+export type SystemSpecificationConversion = { id: number; goal_id: number; plan_id: number; created_at: string | null };
+export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; conversion?: SystemSpecificationConversion | null; updated_at: string };
+export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'business' | 'conversion' | 'updated_at'>;
 
 export type RoadmapWeek = { weeks: { id: number; name: string; start: string }[]; starts: string[]; items: Record<string, { week: string | null; sent: boolean }> };
 
@@ -184,6 +185,7 @@ export const pmApi = {
   // Independent system planning specifications (separate from legacy goals/plans).
   systemSpecifications: () => api.get<{ specifications: SystemSpecification[] }>('/system-specifications'),
   createSystemSpecification: (data: SystemSpecificationInput) => api.post<{ specification: SystemSpecification }>('/system-specifications', data),
+  convertSystemSpecification: (id: number, data: { goal: Record<string, unknown>; plan: Record<string, unknown>; milestones: Record<string, unknown>[]; open_questions?: string[] }) => api.post<{ conversion: SystemSpecificationConversion; goal: { id: number; title: string }; plan: { id: number; title: string }; milestones_created: number }>(`/system-specifications/${id}/convert`, data),
   updateSystemSpecification: (id: number, data: SystemSpecificationInput) => api.patch<{ specification: SystemSpecification }>(`/system-specifications/${id}`, data),
   deleteSystemSpecification: (id: number) => api.delete<{ deleted: boolean }>(`/system-specifications/${id}`),
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PopupForm from './PopupForm';
 import PasteFill from './PasteFill';
+import SystemSpecificationConversionModal from './SystemSpecificationConversionModal';
 import { SYSTEM_TEMPLATE, fillSystemForm } from '../../../lib/planImport';
 import { pmApi, type SystemSpecification, type SystemSpecificationInput, type SystemSpecificationItem, type SystemSpecificationReference } from '../../../lib/pmApi';
 import type { PmBusiness } from '../../../types/pm';
@@ -20,6 +21,7 @@ export default function SystemPlanningWorkspace() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [popup, setPopup] = useState(false);
+  const [converting, setConverting] = useState<SystemSpecification | null>(null);
   const [formError, setFormError] = useState('');
   const initial = useRef('');
   const show = (data: SystemSpecificationInput) => { initial.current = JSON.stringify(data); setDraft(data); setIdea(''); setReference({ title: '', url: '', notes: '' }); setFormError(''); setNotice(''); setError(''); setPopup(true); };
@@ -51,7 +53,7 @@ export default function SystemPlanningWorkspace() {
       const data = { ...draft, name: draft.name.trim(), structure: draft.structure.filter(x => x.title.trim()) };
       const response = selected ? await pmApi.updateSystemSpecification(selected, data) : await pmApi.createSystemSpecification(data);
       const saved = response.data.specification;
-      setItems(list => selected ? list.map(x => x.id === saved.id ? saved : x) : [saved, ...list]);
+      setItems(list => selected ? list.map(x => x.id === saved.id ? { ...saved, conversion: x.conversion } : x) : [saved, ...list]);
       setPopup(false); setNotice('Specification saved.');
     } catch (e) { setFormError((e as any)?.response?.data?.message || 'Unable to save specification.'); }
     finally { setSaving(false); }
@@ -79,10 +81,19 @@ export default function SystemPlanningWorkspace() {
       {!items.length && <p className="px-4 py-5 text-sm text-slate-500">No systems planned yet.</p>}
       <ul className="divide-y divide-slate-100">{items.map(item => <li key={item.id} className="flex items-center gap-2 px-4 py-2.5">
         <button type="button" className="min-w-0 flex-1 text-left" onClick={() => edit(item)}><span className="block truncate text-sm font-medium">{item.name}</span><span className="text-xs text-slate-500">{item.system_type === 'website' ? 'Website' : 'Admin dashboard'} · {(item.structure || []).length} {item.system_type === 'website' ? 'pages' : 'screens'}</span></button>
+        {item.conversion
+          ? <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">Converted · Goal #{item.conversion.goal_id} / Plan #{item.conversion.plan_id}</span>
+          : <button type="button" className="rounded-md bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white" onClick={() => setConverting(item)}>Convert to Goals &amp; Plans</button>}
         <button type="button" className="text-xs font-medium text-slate-600" onClick={() => edit(item)}>Edit</button>
         <button type="button" className="text-xs text-rose-600" onClick={() => void remove(item)}>Delete</button>
       </li>)}</ul>
     </section>}
+    {converting && <SystemSpecificationConversionModal specification={converting} onClose={() => setConverting(null)} onConverted={({ conversion, goal, plan, milestones_created }) => {
+      setItems(list => list.map(item => item.id === converting.id ? { ...item, conversion } : item));
+      setConverting(null);
+      setNotice(`Created “${goal.title}” with plan “${plan.title}” and ${milestones_created} roadmap task(s). Open Goals & Plans to review the draft and approve it before assigning work.`);
+      window.dispatchEvent(new Event('pm:operations-imported'));
+    }}/>}
     {popup && <PopupForm title={selected ? 'System specification' : 'New system'} dirty={JSON.stringify(draft) !== initial.current || !!idea || !!reference.url} saving={saving} saveLabel="Save specification" error={formError} onSave={() => void save()} onClose={() => setPopup(false)}
       extra={<button type="button" className={secondary} onClick={exportSpec}>Export .txt</button>}>
       {/* Enter in a text box must not save and close this long form. */}

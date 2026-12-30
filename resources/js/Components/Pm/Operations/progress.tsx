@@ -9,10 +9,17 @@ const AT_RISK_GAP = 10;
 const OFF_TRACK_GAP = 25;
 
 /** A task with no saved checklist uses its description lines, or its title. Must match checklistOf() in the controller. */
-export function checklistOf(task: PmOperationTask): PmOperationCheck[] {
-  if (task.checklist?.length) return task.checklist;
-  const lines = (task.description ?? '').split(/\r\n|\r|\n/).map((l) => l.trim().replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
-  return (lines.length ? lines : [task.title.trim()]).map((text) => ({ text, done: false }));
+export function checklistOf(task: PmOperationTask | null | undefined): PmOperationCheck[] {
+  if (!task || typeof task !== 'object') return [];
+  if (Array.isArray(task.checklist) && task.checklist.length) {
+    return task.checklist
+      .filter((item): item is PmOperationCheck => Boolean(item) && typeof item.text === 'string')
+      .map((item) => ({ text: item.text, done: Boolean(item.done) }));
+  }
+  const lines = (typeof task.description === 'string' ? task.description : '')
+    .split(/\r\n|\r|\n/).map((l) => l.trim().replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+  const title = typeof task.title === 'string' ? task.title.trim() : '';
+  return (lines.length ? lines : (title ? [title] : [])).map((text) => ({ text, done: false }));
 }
 
 /** Keeps a line's tick while the checklist box is being edited. */
@@ -26,9 +33,10 @@ const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.par
 
 /** A plan with tasks counts checklist items; a plan with only milestones counts those. */
 function counts(plan: PmOperationPlan): boolean[] {
-  return plan.proposed_tasks.length
-    ? plan.proposed_tasks.flatMap((t) => checklistOf(t).map((c) => c.done))
-    : plan.timeline.map((m) => Boolean(m.done));
+  const tasks = Array.isArray(plan.proposed_tasks) ? plan.proposed_tasks : [];
+  return tasks.length
+    ? tasks.flatMap((task) => checklistOf(task).map((check) => check.done))
+    : (Array.isArray(plan.timeline) ? plan.timeline : []).map((m) => Boolean(m?.done));
 }
 
 function summarise(ticks: boolean[], start: string | null, target: string | null, lateTasks: number, closed: 'done' | 'cancelled' | null): Summary {
@@ -53,7 +61,8 @@ function summarise(ticks: boolean[], start: string | null, target: string | null
   return make(used - percent > AT_RISK_GAP ? 'at_risk' : 'on_track', reason);
 }
 
-const late = (plan: PmOperationPlan) => plan.proposed_tasks.filter((t) => t.due_date && t.due_date < localToday() && checklistOf(t).some((c) => !c.done)).length;
+const late = (plan: PmOperationPlan) => (Array.isArray(plan.proposed_tasks) ? plan.proposed_tasks : [])
+  .filter((task) => Boolean(task?.due_date) && (task.due_date as string) < localToday() && checklistOf(task).some((check) => !check.done)).length;
 
 export function planSummary(plan: PmOperationPlan, goal: PmOperationGoal | null): Summary {
   const dates = plan.timeline.map((m) => m.date).filter(Boolean).sort() as string[];
@@ -95,7 +104,8 @@ export function ProgressBar({ summary }: { summary: Summary }) {
 
 const liveItems = (plan: PmOperationPlan) => (plan.roadmap_items ?? []).filter((m) => m.status !== 'cancelled');
 const lateItems = (items: PmRoadmapItem[]) => items.filter((m) => m.status !== 'completed' && m.target_date && m.target_date < localToday()).length;
-const taskTicks = (plan: PmOperationPlan) => plan.proposed_tasks.flatMap((t) => checklistOf(t).map((c) => c.done));
+const taskTicks = (plan: PmOperationPlan) => (Array.isArray(plan.proposed_tasks) ? plan.proposed_tasks : [])
+  .flatMap((task) => checklistOf(task).map((check) => check.done));
 
 /** Work that has not started yet is neither on track nor late. */
 function upcoming(summary: Summary, start: string | null): Summary {
