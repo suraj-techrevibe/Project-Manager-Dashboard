@@ -4,7 +4,7 @@ import { pmApi, type RoadmapWeek } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
 import PasteFill from './PasteFill';
 import PlanImportModal from './PlanImportModal';
-import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPlanForm, fillMilestoneForm } from '../../../lib/planImport';
+import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPlanForm, fillMilestoneForm, resolveTaskIds } from '../../../lib/planImport';
 import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import MilestoneTaskFields from './MilestoneTaskFields';
 import MilestoneTaskModal from './MilestoneTaskModal';
@@ -23,10 +23,10 @@ type GoalForm = {
 type PlanForm = {
   title: string; business_id: string; goal_id: string; goal_ids: string[]; start_date: string; target_date: string;
   priority: PmOperationPlan['priority']; objective: string; background: string; proposed_approach: string;
-  expected_outcomes: string; risks: string;
+  expected_outcomes: string; risks: string; resource_requirements: string;
 };
 const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '' });
-const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '' });
+const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '', resource_requirements: '' });
 type MilestoneForm = { plan: PmOperationPlan; id: number | null; title: string; goal_id: string; target_date: string; status: PmRoadmapItem['status']; success_measure: string; description: string; task: PmMilestoneTask };
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900';
 const buttonClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
@@ -105,7 +105,7 @@ export default function StrategicRoadmapWorkspace() {
     if (!planForm?.title.trim()) return setFormError('Enter a plan title.');
     setSaving(true); setFormError('');
     const existing = editingPlan ? plans.find(p => p.id === editingPlan) : undefined;
-    const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, goal_ids: planForm.goal_ids.map(Number), start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: existing?.proposed_tasks || [], timeline: existing?.timeline || [], resource_requirements: existing?.resource_requirements || null, additional_notes: existing?.additional_notes || null } as any;
+    const payload = { ...planForm, title: planForm.title.trim(), business_id: planForm.business_id ? Number(planForm.business_id) : null, goal_id: planForm.goal_id ? Number(planForm.goal_id) : null, goal_ids: planForm.goal_ids.map(Number), start_date: planForm.start_date || null, target_date: planForm.target_date || null, proposed_tasks: existing?.proposed_tasks || [], timeline: existing?.timeline || [], resource_requirements: planForm.resource_requirements.trim() || null, additional_notes: existing?.additional_notes || null } as any;
     try {
       if (editingPlan) await pmApi.updateOperationPlan(editingPlan, payload);
       else await pmApi.createOperationPlan(payload);
@@ -114,7 +114,7 @@ export default function StrategicRoadmapWorkspace() {
     finally { setSaving(false); }
   };
   const editPlan = (p: PmOperationPlan) => {
-    setEditingPlan(p.id); openForm(setPlanForm, { title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
+    setEditingPlan(p.id); openForm(setPlanForm, { title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '', resource_requirements:p.resource_requirements || '' });
   };
   const removePlan = async (p: PmOperationPlan) => {
     const count = p.roadmap_items?.length ?? 0;
@@ -159,7 +159,7 @@ export default function StrategicRoadmapWorkspace() {
     const { plan, id, title, goal_id, target_date, status, success_measure, description, task } = milestoneForm;
     if (!title.trim()) return setFormError('Enter a task title.');
     const due = task.due_date || target_date || null;
-    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: due, status, success_measure: success_measure || null, description: description || null, task_details: { ...task, due_date: due, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
+    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: due, status, success_measure: success_measure || null, description: description || null, task_details: { ...resolveTaskIds(task, employees, taskProjects), due_date: due, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
     setSaving(true); setFormError('');
     try {
       if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
@@ -204,6 +204,7 @@ export default function StrategicRoadmapWorkspace() {
       <textarea className={inputClass+' md:col-span-2'} rows={3} placeholder="Proposed approach" value={planForm.proposed_approach} onChange={e=>setPlanForm({...planForm,proposed_approach:e.target.value})}/>
       <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Expected outcomes" value={planForm.expected_outcomes} onChange={e=>setPlanForm({...planForm,expected_outcomes:e.target.value})}/>
       <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Risks and dependencies" value={planForm.risks} onChange={e=>setPlanForm({...planForm,risks:e.target.value})}/>
+      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Resources (people, tools, budget)" value={planForm.resource_requirements} onChange={e=>setPlanForm({...planForm,resource_requirements:e.target.value})}/>
     </div>
   </PopupForm>;
 
@@ -380,7 +381,7 @@ export default function StrategicRoadmapWorkspace() {
       }}/>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {importNote && <p role="status" className={`whitespace-pre-line rounded-lg p-3 text-sm ${importNote.ok ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{importNote.text}</p>}
-    {importOpen && <PlanImportModal businesses={businesses} onClose={() => setImportOpen(false)} onDone={({ summary, failures }) => {
+    {importOpen && <PlanImportModal businesses={businesses} employees={employees} projects={taskProjects} onClose={() => setImportOpen(false)} onDone={({ summary, failures }) => {
       setImportOpen(false);
       setImportNote({ ok: !failures.length, text: failures.length ? `${summary}\nThese were NOT created. Fix them and add them with the normal forms, do not re-import the whole template (it would duplicate what was created):\n- ${failures.join('\n- ')}` : summary });
       void load(true); window.dispatchEvent(new Event('pm:operations-imported'));

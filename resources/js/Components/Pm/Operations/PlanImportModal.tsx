@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import PopupForm from './PopupForm';
 import { copyText } from './PasteFill';
 import { pmApi } from '../../../lib/pmApi';
-import { IMPORT_TEMPLATE, buildAiPrompt, findBusiness, importCounts, parseImport, type ImportGoal, type ImportPlan } from '../../../lib/planImport';
-import type { PmBusiness, PmOperationPlanInput } from '../../../types/pm';
+import { IMPORT_TEMPLATE, buildAiPrompt, findBusiness, importCounts, parseImport, resolveTaskIds, type ImportGoal, type ImportPlan } from '../../../lib/planImport';
+import type { Employee, PmBusiness, PmOperationPlanInput, Project } from '../../../types/pm';
 
 const btn = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
 const errText = (e: any) => e?.response?.data?.message || e?.message || 'failed';
@@ -12,7 +12,7 @@ const errText = (e: any) => e?.response?.data?.message || e?.message || 'failed'
  * Creates goals, plans, tasks and system designs from one filled template.
  * Plan tasks are the plan's own task lists (the same ones the plan editor shows), not Taskmandu tickets.
  */
-export default function PlanImportModal({ businesses, onClose, onDone }: { businesses: PmBusiness[]; onClose: () => void; onDone: (r: { summary: string; failures: string[] }) => void }) {
+export default function PlanImportModal({ businesses, employees = [], projects = [], onClose, onDone }: { businesses: PmBusiness[]; employees?: Employee[]; projects?: Project[]; onClose: () => void; onDone: (r: { summary: string; failures: string[] }) => void }) {
   const [text, setText] = useState(IMPORT_TEMPLATE);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -59,7 +59,7 @@ export default function PlanImportModal({ businesses, onClose, onDone }: { busin
         const r = await pmApi.createOperationPlan(payload);
         made.plans++; made.tasks += p.tasks.length;
         for (const [i, m] of p.milestones.entries()) {
-          try { await pmApi.createRoadmapItem(r.data.plan.id, { title: m.title, goal_id: goalId, target_date: m.target_date, status: m.status, success_measure: m.success_measure, description: m.description ?? null, task_details: m.task_details, item_type: 'milestone', sequence: i }); made.milestones++; }
+          try { await pmApi.createRoadmapItem(r.data.plan.id, { title: m.title, goal_id: goalId, target_date: m.target_date, status: m.status, success_measure: m.success_measure, description: m.description ?? null, task_details: resolveTaskIds(m.task_details, employees, projects), item_type: 'milestone', sequence: i }); made.milestones++; }
           catch (e) { failures.push(`Task "${m.title}" in plan "${p.title}": ${errText(e)}`); }
         }
       } catch (e) { failures.push(`Plan "${p.title}": ${errText(e)}`); }

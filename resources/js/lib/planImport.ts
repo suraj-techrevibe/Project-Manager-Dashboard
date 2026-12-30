@@ -3,7 +3,7 @@
  * One template creates goals, plans, milestones, tasks and system designs at once; the same field
  * labels fill any single form. Nothing here talks to the server: it only turns text into data.
  */
-import type { PmBusiness, PmMilestoneSubtask, PmMilestoneTask, PmOperationGoalType, PmOperationPriority, TaskPriority } from '../types/pm';
+import type { Employee, Project, PmBusiness, PmMilestoneSubtask, PmMilestoneTask, PmOperationGoalType, PmOperationPriority, TaskPriority } from '../types/pm';
 
 export const GOAL_TYPES: PmOperationGoalType[] = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
 export const PRIORITIES: PmOperationPriority[] = ['auto', 'urgent', 'high', 'medium', 'low'];
@@ -110,6 +110,8 @@ Outcomes:
 <expected results>
 Risks:
 <risks and dependencies>
+Resources:
+<people, tools, budget>
 `;
 
 export const MILESTONE_TEMPLATE = `Title: <task title>
@@ -255,6 +257,19 @@ export function matchByName<T extends { name: string }>(list: T[], name: string 
   if (exact) return exact;
   const close = list.filter(x => x.name.toLowerCase().includes(n));
   return close.length === 1 ? close[0] : undefined;
+}
+
+/** Pasted text only carries names. Look up the Taskmandu staff and project ids, so the saved task is linked, not just labelled. */
+export function resolveTaskIds(task: PmMilestoneTask, employees: Employee[], projects: Project[]): PmMilestoneTask {
+  const out: PmMilestoneTask = { ...task };
+  if (!out.owner_id && out.owner_name) { const e = matchByName(employees, out.owner_name); if (e) { out.owner_id = e.employeeId; out.owner_name = e.name; } }
+  if (!out.project_id && out.project_name) { const pr = matchByName(projects, out.project_name); if (pr) { out.project_id = pr._id; out.project_name = pr.name; } }
+  if (out.subtasks) out.subtasks = out.subtasks.map(st => {
+    if (st.owner_id || !st.owner_name) return st;
+    const e = matchByName(employees, st.owner_name);
+    return e ? { ...st, owner_id: e.employeeId, owner_name: e.name } : st;
+  });
+  return out;
 }
 
 function subtasksOf(s: string, warn: string[]): PmMilestoneSubtask[] {
@@ -421,7 +436,7 @@ export function fillGoalForm(text: string, businesses: PmBusiness[]) {
 }
 
 export function fillPlanForm(text: string, businesses: PmBusiness[], goals: { id: number; title: string }[]) {
-  const w: string[] = []; const f = formFields(text, ['title', 'business', 'goal', 'priority', 'start', 'target', 'objective', 'background', 'approach', 'outcomes', 'risks']);
+  const w: string[] = []; const f = formFields(text, ['title', 'business', 'goal', 'priority', 'start', 'target', 'objective', 'background', 'approach', 'outcomes', 'risks', 'resources']);
   const patch: Record<string, string | string[]> = {};
   if (f.title) patch.title = cap(f.title, 200);
   if (f.business) { const b = findBusiness(f.business, businesses); if (b) patch.business_id = String(b.id); else w.push(`Business "${f.business}" was not found.`); }
@@ -430,7 +445,7 @@ export function fillPlanForm(text: string, businesses: PmBusiness[], goals: { id
   const s = dateValue(f.start, 'Start', w); const t = dateValue(f.target, 'Target', w);
   if (s) patch.start_date = s; if (t) patch.target_date = t;
   if (f.objective) patch.objective = f.objective; if (f.background) patch.background = f.background; if (f.approach) patch.proposed_approach = f.approach;
-  if (f.outcomes) patch.expected_outcomes = f.outcomes; if (f.risks) patch.risks = f.risks;
+  if (f.outcomes) patch.expected_outcomes = f.outcomes; if (f.risks) patch.risks = f.risks; if (f.resources) patch.resource_requirements = cap(f.resources, 20000);
   return { patch, filled: Object.keys(patch), warnings: w };
 }
 
