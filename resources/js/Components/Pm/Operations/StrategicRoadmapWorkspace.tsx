@@ -7,6 +7,7 @@ import PlanImportModal from './PlanImportModal';
 import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPlanForm, fillMilestoneForm } from '../../../lib/planImport';
 import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import MilestoneTaskFields from './MilestoneTaskFields';
+import MilestoneTaskModal from './MilestoneTaskModal';
 import { blankSubtask } from '../../../lib/briefHeuristics';
 import { matchByName } from '../../../lib/planImport';
 import MilestoneList, { NO_FILTERS, applyFilters, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
@@ -126,7 +127,10 @@ export default function StrategicRoadmapWorkspace() {
     try { await pmApi.tickOperationPlan(p.id, { kind: 'task', index, item, text, done }); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to tick item.'); await load(true); }
   };
-  const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) => openForm<MilestoneForm>(setMilestoneForm, {
+  const [taskView, setTaskView] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem } | null>(null);
+  const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) =>
+    m?.task?.project_id && m.task.task_id ? setTaskView({ plan, milestone: m }) : editSettings(plan, m, goalId);
+  const editSettings = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) => openForm<MilestoneForm>(setMilestoneForm, {
     plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : goalId ? String(goalId) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '', description: m?.description ?? '', task: m?.task_details ?? {},
   });
   const saveMilestone = async () => {
@@ -348,6 +352,8 @@ export default function StrategicRoadmapWorkspace() {
       void load(true); window.dispatchEvent(new Event('pm:operations-imported'));
     }}/>}
     {goalEditor}{planEditor}
+    {taskView && <MilestoneTaskModal projectId={taskView.milestone.task!.project_id!} taskId={taskView.milestone.task!.task_id!} employees={employees}
+      onSettings={() => { editSettings(taskView.plan, taskView.milestone); setTaskView(null); }} onClose={() => { setTaskView(null); void load(true); }}/>}
     {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit milestone' : 'New milestone'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save milestone" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
       extra={milestoneForm.id ? <button type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50" onClick={() => void removeMilestone()}>Delete</button> : undefined}>
       <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
