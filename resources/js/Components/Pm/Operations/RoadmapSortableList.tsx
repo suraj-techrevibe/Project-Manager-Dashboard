@@ -1,4 +1,4 @@
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { ReactNode } from 'react';
@@ -33,12 +33,20 @@ function SortableRow({ id, disabled, first, last, onMove, rowClassName, children
 }
 
 /** Reusable drag ordering for roadmap goals and plans. Hidden rows keep their relative positions on the server. */
-export default function RoadmapSortableList<T,>({ items, getId, disabled = false, rowClassName, onReorder, render }: {
+/** Rows are tall, so closestCenter picks the wrong neighbour. Use the pointer position first and fall back to the nearest centre. */
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : closestCenter(args);
+};
+
+export default function RoadmapSortableList<T,>({ items, getId, disabled = false, rowClassName, onReorder, onDragState, render }: {
   items: T[];
   getId: (item: T) => number;
   disabled?: boolean;
   rowClassName?: string;
   onReorder: (ids: number[]) => void;
+  /** Tells the parent a drag started or ended, so it can collapse tall rows while dragging. */
+  onDragState?: (active: boolean) => void;
   render: (item: T, index: number) => ReactNode;
 }) {
   const sensors = useSensors(
@@ -50,11 +58,20 @@ export default function RoadmapSortableList<T,>({ items, getId, disabled = false
     if (to >= 0 && to < ids.length && from !== to) onReorder(arrayMove(ids, from, to));
   };
   const end = ({ active, over }: DragEndEvent) => {
+    onDragState?.(false);
     if (!over) return;
     move(ids.indexOf(Number(active.id)), ids.indexOf(Number(over.id)));
   };
 
-  return <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}>
+  return <DndContext
+    sensors={sensors}
+    collisionDetection={collision}
+    // Rows collapse when a drag starts, so their positions must be measured again while dragging.
+    measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+    onDragStart={() => onDragState?.(true)}
+    onDragCancel={() => onDragState?.(false)}
+    onDragEnd={end}
+  >
     <SortableContext items={ids} strategy={verticalListSortingStrategy}>
       {items.map((item, index) => <SortableRow
         key={getId(item)}

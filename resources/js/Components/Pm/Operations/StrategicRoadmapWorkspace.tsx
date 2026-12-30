@@ -63,6 +63,8 @@ export default function StrategicRoadmapWorkspace() {
   const openForm = <T,>(set: (form: T) => void, form: T) => { initialForm.current = JSON.stringify(form); setFormError(''); set(form); };
   const dirty = (form: unknown) => JSON.stringify(form) !== initialForm.current;
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  /** While a goal or plan is dragged, tall rows are collapsed so the drop target is easy to hit. */
+  const [dragging, setDragging] = useState<'goal' | 'plan' | null>(null);
   const toggle = (key: string) => setOpen(v => ({ ...v, [key]: !v[key] }));
 
   const load = async (silent = false) => {
@@ -345,7 +347,7 @@ export default function StrategicRoadmapWorkspace() {
 
   const planGroup = (p: PmOperationPlan, milestones: PmRoadmapItem[], tasks: PmOperationPlan['proposed_tasks'], goal: PmOperationGoal | null) => {
     const key = `${goal?.id ?? 'none'}:${p.id}`;
-    const shown = !open[key];
+    const shown = !open[key] && dragging !== 'plan';
     const visible = applyFilters(milestones, filters, today);
     if (narrowed && !visible.length) return null;
     const order = milestonesOf(p);
@@ -482,9 +484,10 @@ export default function StrategicRoadmapWorkspace() {
           disabled={narrowed || selecting}
           rowClassName="border-b border-slate-100 px-4 py-2.5 last:border-0"
           onReorder={ids => void reorderGoals(ids)}
+          onDragState={a => setDragging(a ? 'goal' : null)}
           render={({ g, summary }) => {
             const goalPlans = groupsFor(g.id);
-            const expanded = narrowed || selecting || !!open['g'+g.id];
+            const expanded = dragging !== 'goal' && (narrowed || selecting || !!open['g'+g.id]);
             return <div>
               <Row open={expanded} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
               {expanded && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
@@ -503,6 +506,7 @@ export default function StrategicRoadmapWorkspace() {
                       disabled={narrowed || selecting}
                       rowClassName="py-1"
                       onReorder={ids => void reorderPlans(ids)}
+                      onDragState={a => setDragging(a ? 'plan' : null)}
                       render={item => planGroup(item.p, item.milestones, item.tasks, g)}
                     />
                   : <p className="text-xs text-slate-500">No plan yet. Use “+ New plan” to create the first plan for this goal.</p>}
@@ -520,6 +524,7 @@ export default function StrategicRoadmapWorkspace() {
           disabled={narrowed || selecting}
           rowClassName="py-1"
           onReorder={ids => void reorderPlans(ids)}
+          onDragState={a => setDragging(a ? 'plan' : null)}
           render={item => planGroup(item.p, item.milestones, item.tasks, null)}
         />
       </section>}
