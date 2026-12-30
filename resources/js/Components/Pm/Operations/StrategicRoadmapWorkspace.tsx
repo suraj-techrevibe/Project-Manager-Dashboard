@@ -282,7 +282,7 @@ export default function StrategicRoadmapWorkspace() {
         <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex flex-wrap items-start gap-2 text-sm">
           {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
           <span className="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>
-          <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
+          <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} disabled={!!m.task} title={m.task ? `Follows the task (${m.task.status})` : undefined} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
           <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
           {m.id === nextId && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Next</span>}
           {week.items[m.id] && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}

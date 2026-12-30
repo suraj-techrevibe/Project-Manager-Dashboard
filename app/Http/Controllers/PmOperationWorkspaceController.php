@@ -7,6 +7,7 @@ use App\Models\PmOperationGoal;
 use App\Models\PmOperationPlan;
 use App\Models\PmOperationPlanRevision;
 use App\Models\PmRoadmapItem;
+use App\Services\Pm\MilestoneSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -95,6 +96,7 @@ class PmOperationWorkspaceController extends Controller
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d',
         ]);
+        MilestoneSync::run();
         $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard']);
         if (!empty($filters['q'])) {
             $term = trim($filters['q']);
@@ -193,6 +195,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function roadmapItems(PmOperationPlan $plan): JsonResponse
     {
+        MilestoneSync::run();
         return response()->json(['items' => $plan->roadmapItems()->with('taskCard')->orderBy('sequence')->orderBy('id')->get()->map(fn (PmRoadmapItem $item) => $this->presentRoadmapItem($item))]);
     }
 

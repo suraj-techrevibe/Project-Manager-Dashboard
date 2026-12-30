@@ -102,6 +102,25 @@ class PmOperationWorkspaceTest extends TestCase
         $this->patchJson("/pm/api/operation/plans/{$plan}/roadmap-items/{$item}", ['task_details' => ['priority' => 'urgent']])->assertStatus(422);
     }
 
+    public function test_milestone_status_follows_its_task(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $plan = $this->postJson('/pm/api/operation/plans', ['title' => 'V1'])->json('plan.id');
+        $card = \App\Models\PmCard::create(['title' => 'Build', 'task_id' => 'T1', 'status' => 'In Progress']);
+        $item = $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'Linked', 'task_card_id' => $card->id])->json('item.id');
+        $hand = $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'By hand', 'status' => 'completed'])->json('item.id');
+        $status = fn (int $id) => collect($this->getJson("/pm/api/operation/plans/{$plan}/roadmap-items")->json('items'))->firstWhere('id', $id)['status'];
+
+        $this->assertSame('in_progress', $status($item));
+        $card->update(['status' => 'Completed', 'review_status' => 'PENDING']);
+        $this->assertSame('in_progress', $status($item));
+        $card->update(['review_status' => 'APPROVED']);
+        $this->assertSame('completed', $status($item));
+        $card->update(['status' => 'Assigned', 'review_status' => 'CHANGES_REQUESTED']);
+        $this->assertSame('planned', $status($item));
+        $this->assertSame('completed', $status($hand));
+    }
+
     public function test_plan_status_transitions_reject_invalid_changes(): void
     {
         $user = User::factory()->create();
