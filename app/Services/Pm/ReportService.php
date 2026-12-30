@@ -29,7 +29,6 @@ use RuntimeException;
  */
 class ReportService
 {
-    private const OPEN_EXCLUDED = ['Completed', 'Cancelled'];
 
     /** Tasks blocked/overdue this many days or more get a line in the daily "needs attention". */
     private const AGEING_DAYS = 3;
@@ -76,7 +75,7 @@ class ReportService
         $cards = PmCard::query()->get();
         $executive = $this->executiveSnapshot($cards, now());
         $byId = $cards->keyBy('id');
-        $open = $cards->reject(fn ($c) => in_array($c->status, self::OPEN_EXCLUDED, true));
+        $open = $cards->filter(fn ($c) => $c->isOpen());
 
         // ---- What changed --------------------------------------------
         [$completed, $moved, $newlyBlocked, $unblocked] = $this->classify($activities, $byId);
@@ -84,7 +83,7 @@ class ReportService
         // Finished before status history existed (or between syncs): fall back to last activity that day.
         $tracked = PmActivity::query()->where('type', 'status_change')->pluck('card_id')->filter()->unique()->flip();
         foreach ($cards as $c) {
-            if ($c->status === 'Completed' && ! $tracked->has($c->id) && ! $completed->has($c->id)
+            if ($c->isDone() && ! $tracked->has($c->id) && ! $completed->has($c->id)
                 && $c->last_activity_at && $c->last_activity_at->between($day, $dayEnd)) {
                 $completed->put($c->id, $this->item($c));
             }
@@ -113,7 +112,7 @@ class ReportService
             'open' => $open->count(),
             'in_progress' => $open->where('status', 'In Progress')->count(),
             'blocked' => $open->where('status', 'Blocked')->count(),
-            'overdue' => $open->filter(fn ($c) => $c->due_at && $c->due_at->lt($day))->count(),
+            'overdue' => $open->filter(fn ($c) => $c->due_at && $c->due_at->lt($day) && ! FlagService::awaitingQa($c))->count(),
         ];
         $prev = PmReport::query()->where('kind', 'daily')->where('report_date', '<', $day->toDateString())
             ->orderByDesc('report_date')->first()?->content['board'] ?? null;
@@ -246,14 +245,14 @@ class ReportService
         $cards = PmCard::query()->get();
         $executive = $this->executiveSnapshot($cards, now());
         $byId = $cards->keyBy('id');
-        $open = $cards->reject(fn ($c) => in_array($c->status, self::OPEN_EXCLUDED, true));
+        $open = $cards->filter(fn ($c) => $c->isOpen());
 
         [$completed] = $this->classify($activities, $byId);
         [$prevCompleted] = $this->classify($prevActivities, $byId);
 
         $tracked = PmActivity::query()->where('type', 'status_change')->pluck('card_id')->filter()->unique()->flip();
         foreach ($cards as $c) {
-            if ($c->status === 'Completed' && ! $tracked->has($c->id) && ! $completed->has($c->id)
+            if ($c->isDone() && ! $tracked->has($c->id) && ! $completed->has($c->id)
                 && $c->last_activity_at && $c->last_activity_at->between($start, $end)) {
                 $completed->put($c->id, $this->item($c));
             }
@@ -309,7 +308,7 @@ class ReportService
 
         foreach ($projectGroups as $projectId => $projectCards) {
             $projectName = $projectCards->first()->project_name ?: 'Unnamed project';
-            $projectOpen = $projectCards->reject(fn ($card) => in_array($card->status, self::OPEN_EXCLUDED, true));
+            $projectOpen = $projectCards->filter(fn ($card) => $card->isOpen());
             $projectCompleted = $completed->values()->filter(fn ($item) => (string) ($item['project_id'] ?? '') === (string) $projectId)->values();
             $reviewRows = $qaReviews->filter(fn ($rows, $key) => str_starts_with($key, (string) $projectId.':'))->flatten();
             $subtaskRows = $subtaskGroups->filter(fn ($rows, $key) => str_starts_with($key, (string) $projectId.':'))->flatten();
@@ -321,7 +320,7 @@ class ReportService
                 'open' => $projectOpen->count(),
                 'in_progress' => $projectOpen->where('status', 'In Progress')->count(),
                 'blocked' => $projectOpen->where('status', 'Blocked')->count(),
-                'overdue' => $projectOpen->filter(fn ($card) => $card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()))->count(),
+                'overdue' => $projectOpen->filter(fn ($card) => $card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()) && ! FlagService::awaitingQa($card))->count(),
                 'subtasks_total' => $subtaskRows->reject(fn ($subtask) => $subtask->status === 'Cancelled')->count(),
                 'subtasks_completed' => $subtaskRows->where('status', 'Completed')->count(),
             ];
@@ -405,10 +404,10 @@ class ReportService
     private function executiveSnapshot(Collection $cards, Carbon $asOf): array
     {
         $active = $cards->reject(fn ($card) => in_array($card->status, ['Cancelled'], true));
-        $completed = $active->where('status', 'Completed')->count();
-        $open = $active->reject(fn ($card) => $card->status === 'Completed');
+        $completed = $active->filter(fn ($card) => $card->isDone())->count();
+        $open = $active->filter(fn ($card) => $card->isOpen());
         $blocked = $open->where('status', 'Blocked')->count();
-        $overdue = $open->filter(fn ($card) => $card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()))->count();
+        $overdue = $open->filter(fn ($card) => $card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()) && ! FlagService::awaitingQa($card))->count();
         $unassigned = $open->filter(fn ($card) => ! filled($card->assignee))->count();
 
         $subtasks = \App\Models\PmSubtask::query()->get();
@@ -417,16 +416,16 @@ class ReportService
             ->map(function ($items, $projectId) use ($subtasks, $qa, $asOf) {
                 $first = $items->first();
                 $live = $items->reject(fn ($card) => in_array($card->status, ['Cancelled'], true));
-                $done = $live->where('status', 'Completed')->count();
-                $open = $live->reject(fn ($card) => $card->status === 'Completed');
+                $done = $live->filter(fn ($card) => $card->isDone())->count();
+                $open = $live->filter(fn ($card) => $card->isOpen());
                 $blockedCount = $open->where('status', 'Blocked')->count();
-                $overdueCount = $open->filter(fn ($card) => $card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()))->count();
+                $overdueCount = $open->filter(fn ($card) => $card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()) && ! FlagService::awaitingQa($card))->count();
                 $unassignedCount = $open->filter(fn ($card) => ! filled($card->assignee))->count();
                 $projectSubtasks = $subtasks->where('project_id', (string) $projectId)
                     ->reject(fn ($subtask) => $subtask->status === 'Cancelled');
                 $projectQa = $qa->where('project_id', (string) $projectId);
                 $total = $live->count();
-                $risk = $open->filter(fn ($card) => $card->status === 'Blocked' || ($card->due_at && $card->due_at->lt($asOf->copy()->startOfDay())))->count();
+                $risk = $open->filter(fn ($card) => $card->status === 'Blocked' || ($card->due_at && $card->due_at->lt($asOf->copy()->startOfDay()) && ! FlagService::awaitingQa($card)))->count();
                 $health = $risk > 0 ? 'At risk' : ($unassignedCount > 0 ? 'Watch' : 'On track');
 
                 return [
@@ -465,7 +464,7 @@ class ReportService
                 }
             }
         };
-        foreach ($cards as $card) $add($card->assignee, (string) $card->status, $card->due_at);
+        foreach ($cards as $card) $add($card->assignee, $card->effectiveStatus(), FlagService::awaitingQa($card) ? null : $card->due_at);
         $team = collect($teamRows)->map(function ($row) {
             $risk = $row['risk_tasks'];
             $row['health'] = $risk > 0 ? 'At risk' : ($row['name'] === 'Unassigned' ? 'Watch' : 'On track');
@@ -573,7 +572,7 @@ class ReportService
             ]);
         });
 
-        $overdue = $open->filter(fn ($c) => $c->due_at && $c->due_at->lt($today))->map(fn ($c) => $this->item($c, extra: [
+        $overdue = $open->filter(fn ($c) => $c->due_at && $c->due_at->lt($today) && ! FlagService::awaitingQa($c))->map(fn ($c) => $this->item($c, extra: [
             'kind' => 'overdue',
             'days' => (int) $c->due_at->copy()->startOfDay()->diffInDays($today, true),
         ]));

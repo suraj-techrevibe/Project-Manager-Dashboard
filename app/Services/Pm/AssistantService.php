@@ -472,7 +472,7 @@ TXT;
         return [
             'metrics' => $this->flags->metrics($all),
             'tasks_total' => (clone $cards)->count(),
-            'tasks_open' => (clone $cards)->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'Completed'))->count(),
+            'tasks_open' => (clone $cards)->open()->count(),
             'last_synced' => PmCard::query()->max('updated_at'),
             'workload' => $this->compact($this->flags->workload()),
         ];
@@ -488,7 +488,8 @@ TXT;
         $limit = max(1, min((int) ($a['limit'] ?? 25), 50));
 
         $rows = collect($this->flags->tasks(2000))->filter(function ($t) use ($q, $assignee, $project, $status, $today, $a) {
-            $open = ! in_array($t['status'], ['Completed', 'Cancelled'], true);
+            $inReview = strtoupper((string) ($t['review_status'] ?? '')) === 'PENDING';
+            $open = $t['status'] !== 'Cancelled' && ($t['status'] !== 'Completed' || $inReview);
             if ($status !== '' && Str::lower((string) $t['status']) !== $status) {
                 return false;
             }
@@ -501,10 +502,10 @@ TXT;
             if (! empty($a['unassigned']) && trim((string) $t['assignee']) !== '') {
                 return false;
             }
-            if (! empty($a['overdue']) && ! ($open && $t['due_at'] && $t['due_at'] < $today->toDateString())) {
+            if (! empty($a['overdue']) && ! ($open && ! $inReview && $t['due_at'] && $t['due_at'] < $today->toDateString())) {
                 return false;
             }
-            if (isset($a['due_within_days']) && ! ($open && $t['due_at'] && $t['due_at'] <= $today->copy()->addDays((int) $a['due_within_days'])->toDateString())) {
+            if (isset($a['due_within_days']) && ! ($open && ! $inReview && $t['due_at'] && $t['due_at'] <= $today->copy()->addDays((int) $a['due_within_days'])->toDateString())) {
                 return false;
             }
             if ($q !== '' && ! Str::contains(Str::lower($t['title'].' '.$t['description'].' '.$t['project_name'].' '.$t['assignee']), $q)) {
@@ -551,7 +552,7 @@ TXT;
 
             return Arr::only($p, ['_id', 'name', 'status', 'startDate', 'endDate', 'description']) + [
                 'tasks_total' => $tasks->count(),
-                'tasks_done' => $tasks->where('status', 'Completed')->count(),
+                'tasks_done' => $tasks->filter(fn ($t) => ($t['status'] ?? '') === 'Completed' && ($t['reviewStatus'] ?? '') !== 'PENDING')->count(),
             ];
         })->map(fn ($p) => $this->compact($p))->all()];
     }

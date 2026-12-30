@@ -262,7 +262,7 @@ class ReportController extends Controller
                 $qa = $reviews->get($key);
                 return [
                     'id' => $card->id, 'task_id' => $card->task_id, 'title' => $card->title,
-                    'status' => $card->status, 'assignee' => $card->assignee,
+                    'status' => $card->effectiveStatus(), 'assignee' => $card->assignee,
                     'due_at' => $card->due_at?->toDateString(), 'url' => $card->url,
                     'subtasks' => $children,
                     'subtasks_total' => $children->where('status', '!=', 'Cancelled')->count(),
@@ -272,15 +272,15 @@ class ReportController extends Controller
                     'qa_history' => $qa?->events?->map(fn ($event) => ['cycle' => $event->cycle, 'result' => $event->result, 'severity' => $event->severity, 'notes' => $event->notes, 'at' => $event->created_at?->toIso8601String()])->values() ?? [],
                 ];
             })->values();
-            $active = $items->filter(fn ($c) => ! in_array($c->status, ['Completed', 'Cancelled'], true));
+            $active = $items->filter(fn ($c) => $c->isOpen());
             return [
                 'project_id' => $projectId, 'project_name' => $first->project_name ?: 'Unnamed project',
                 'task_count' => $items->count(),
-                'completed' => $items->where('status', 'Completed')->count(),
+                'completed' => $items->filter(fn ($c) => $c->isDone())->count(),
                 'open' => $active->count(),
                 'in_progress' => $active->where('status', 'In Progress')->count(),
                 'blocked' => $active->where('status', 'Blocked')->count(),
-                'overdue' => $active->filter(fn ($c) => $c->due_at && $c->due_at->lt(today()))->count(),
+                'overdue' => $active->filter(fn ($c) => $c->due_at && $c->due_at->lt(today()) && ! \App\Services\Pm\FlagService::awaitingQa($c))->count(),
                 'qa_pending' => $reviews->filter(fn ($r) => (string) $r->project_id === $projectId && $r->qa_status === 'Awaiting QA')->count(),
                 'qa_failed' => $reviews->filter(fn ($r) => (string) $r->project_id === $projectId && $r->qa_status === 'Failed')->count(),
                 'tasks' => $tasks,
@@ -314,8 +314,8 @@ class ReportController extends Controller
             }
         };
         foreach ($cards->concat($standalone) as $card) {
-            $addPerson($card->assignee, 'task', (string) $card->status);
-            if ($card->due_at && $card->due_at->lt(today()) && ! in_array($card->status, ['Completed', 'Cancelled'], true)) {
+            $addPerson($card->assignee, 'task', $card->effectiveStatus());
+            if ($card->due_at && $card->due_at->lt(today()) && $card->isOpen() && ! \App\Services\Pm\FlagService::awaitingQa($card)) {
                 foreach (filled($card->assignee) ? array_map('trim', explode(',', $card->assignee)) : ['Unassigned'] as $person) {
                     $teamRows[$person]['overdue'] = ($teamRows[$person]['overdue'] ?? 0) + 1;
                 }
@@ -347,10 +347,10 @@ class ReportController extends Controller
             'unassigned_tasks' => $unassigned->map(fn ($c) => ['title' => $c->title, 'project_name' => $c->project_name, 'assignee' => $c->assignee, 'status' => $c->status])->values(),
             'totals' => [
                 'businesses' => $projectRows->count(), 'tasks' => $cards->count() + $standalone->count(),
-                'completed' => $cards->where('status', 'Completed')->count() + $standalone->where('status', 'Completed')->count(),
-                'open' => $cards->reject(fn ($c) => in_array($c->status, ['Completed', 'Cancelled'], true))->count() + $standalone->reject(fn ($c) => in_array($c->status, ['Completed', 'Cancelled'], true))->count(),
+                'completed' => $cards->filter(fn ($c) => $c->isDone())->count() + $standalone->filter(fn ($c) => $c->isDone())->count(),
+                'open' => $cards->filter(fn ($c) => $c->isOpen())->count() + $standalone->filter(fn ($c) => $c->isOpen())->count(),
                 'blocked' => $cards->where('status', 'Blocked')->count() + $standalone->where('status', 'Blocked')->count(),
-                'overdue' => $cards->filter(fn ($c) => $c->due_at && $c->due_at->lt(today()) && ! in_array($c->status, ['Completed', 'Cancelled'], true))->count() + $standalone->filter(fn ($c) => $c->due_at && $c->due_at->lt(today()) && ! in_array($c->status, ['Completed', 'Cancelled'], true))->count(),
+                'overdue' => $cards->filter(fn ($c) => $c->due_at && $c->due_at->lt(today()) && $c->isOpen() && ! \App\Services\Pm\FlagService::awaitingQa($c))->count() + $standalone->filter(fn ($c) => $c->due_at && $c->due_at->lt(today()) && $c->isOpen() && ! \App\Services\Pm\FlagService::awaitingQa($c))->count(),
                 'qa_pending' => PmQaTaskReview::query()->where('qa_status', 'Awaiting QA')->count(),
                 'qa_failed' => PmQaTaskReview::query()->where('qa_status', 'Failed')->count(),
                 'subtasks_total' => $allSubtasks->where('status', '!=', 'Cancelled')->count(),

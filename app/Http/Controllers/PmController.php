@@ -241,18 +241,18 @@ class PmController extends Controller
         $projects = PmCard::query()
             ->whereNotNull('project_id')
             ->whereNotNull('task_id')
-            ->get(['project_id', 'project_name', 'status', 'due_at'])
+            ->get(['project_id', 'project_name', 'status', 'review_status', 'due_at'])
             ->groupBy('project_id')
             ->map(function ($cards, $projectId) {
                 // Cancelled work should not drag down the project's completion percentage.
                 $activeCards = $cards->reject(fn ($card) => $card->status === 'Cancelled');
                 $total = $activeCards->count();
-                $completed = $activeCards->where('status', 'Completed')->count();
-                $open = $activeCards->whereNotIn('status', ['Completed', 'Cancelled'])->count();
+                $completed = $activeCards->filter(fn ($card) => $card->isDone())->count();
+                $open = $activeCards->filter(fn ($card) => $card->isOpen())->count();
                 $blocked = $activeCards->where('status', 'Blocked')->count();
                 $overdue = $activeCards->filter(fn ($card) => $card->due_at
                     && $card->due_at->toDateString() < today()->toDateString()
-                    && ! in_array($card->status, ['Completed', 'Cancelled'], true))->count();
+                    && $card->isOpen() && ! \App\Services\Pm\FlagService::awaitingQa($card))->count();
 
                 return [
                     'id' => (string) $projectId,

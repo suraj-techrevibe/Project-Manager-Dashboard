@@ -76,7 +76,7 @@ class BoardChecks
 
     private function open(): Collection
     {
-        return PmCard::query()->whereNotIn('status', ['Completed', 'Cancelled'])->get();
+        return PmCard::query()->open()->get();
     }
 
     private function overdue($today): array
@@ -98,7 +98,7 @@ class BoardChecks
     {
         $end = $today->copy()->addDays(self::SOON_DAYS);
         $cards = $this->open()
-            ->filter(fn ($c) => $c->due_at && $c->due_at->gte($today) && $c->due_at->lte($end))
+            ->filter(fn ($c) => $c->due_at && $c->due_at->gte($today) && $c->due_at->lte($end) && ! FlagService::awaitingQa($c))
             ->sortBy(fn ($c) => $c->due_at->timestamp);
 
         $rows = $cards->map(function ($c) use ($today) {
@@ -116,7 +116,7 @@ class BoardChecks
         $people = [];
 
         foreach ($this->open() as $c) {
-            if (! $c->assignee) {
+            if (! $c->assignee || FlagService::awaitingQa($c)) {
                 continue;
             }
             foreach (array_filter(array_map('trim', explode(',', $c->assignee))) as $name) {
@@ -208,7 +208,7 @@ class BoardChecks
     private function unverified($today): array
     {
         $cards = PmCard::query()
-            ->where('status', 'Completed')
+            ->done()
             ->where('verified', false)
             ->get()
             ->filter(fn ($c) => $c->last_activity_at && $c->last_activity_at->gte(now()->subDays(self::UNVERIFIED_DAYS)))
@@ -226,9 +226,9 @@ class BoardChecks
             ->groupBy(fn ($c) => $this->projectId($c) ?? 'standalone');
 
         $rows = $groups->map(function (Collection $cards, $key) use ($today) {
-            $done = $cards->where('status', 'Completed')->count();
+            $done = $cards->filter(fn ($c) => $c->isDone())->count();
             $open = $cards->count() - $done;
-            $overdue = $cards->filter(fn ($c) => $c->status !== 'Completed' && $c->due_at && $c->due_at->lt($today) && ! FlagService::awaitingQa($c))->count();
+            $overdue = $cards->filter(fn ($c) => $c->isOpen() && $c->due_at && $c->due_at->lt($today) && ! FlagService::awaitingQa($c))->count();
             $blocked = $cards->where('status', 'Blocked')->count();
             $pct = $cards->count() ? (int) round($done / $cards->count() * 100) : 0;
             $name = $key === 'standalone' ? 'Standalone tasks' : ($cards->first()->project_name ?: 'Unnamed project');
