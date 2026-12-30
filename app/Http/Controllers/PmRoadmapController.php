@@ -117,7 +117,12 @@ class PmRoadmapController extends Controller
                 }
                 $task = [
                     'id' => $taskId, 'pid' => $project['id'], 'title' => $m->title,
-                    'desc' => trim(implode("\n\n", array_filter([$m->description, $m->success_measure ? "Success measure: {$m->success_measure}" : null]))),
+                    'desc' => trim(implode("\n\n", array_filter([
+                        $m->description,
+                        $m->success_measure ? "Success measure: {$m->success_measure}" : null,
+                        ! empty($details['dependencies']) ? "Dependencies: {$details['dependencies']}" : null,
+                        ! empty($details['notes']) ? "Notes: {$details['notes']}" : null,
+                    ]))),
                     'who' => (string) ($wanted['who'] ?? ''), 'due' => (string) ($details['due_date'] ?? $m->target_date?->toDateString() ?? ''),
                     'pri' => $wanted['priority'] ?? 'Medium', 'st' => 'todo', 'doneOn' => '', 'subs' => $subs, 'roadmap_item_id' => $m->id,
                 ];

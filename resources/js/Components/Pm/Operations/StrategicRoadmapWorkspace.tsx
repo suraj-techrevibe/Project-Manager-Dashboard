@@ -10,9 +10,9 @@ import MilestoneTaskFields from './MilestoneTaskFields';
 import MilestoneTaskModal from './MilestoneTaskModal';
 import { blankSubtask } from '../../../lib/briefHeuristics';
 import { matchByName } from '../../../lib/planImport';
-import MilestoneList, { NO_FILTERS, applyFilters, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
+import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
-import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
+import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
 type GoalForm = {
@@ -116,7 +116,9 @@ export default function StrategicRoadmapWorkspace() {
     setEditingPlan(p.id); openForm(setPlanForm, { title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
   };
   const removePlan = async (p: PmOperationPlan) => {
-    if (!window.confirm(`Delete plan "${p.title}" and its roadmap tasks?`)) return;
+    const count = p.roadmap_items?.length ?? 0;
+    const goalCount = new Set((p.roadmap_items ?? []).map(m => m.goal_id).filter(Boolean)).size;
+    if (!window.confirm(`Delete plan "${p.title}" and all ${count} of its tasks${goalCount > 1 ? `, across ${goalCount} goals` : ''}?`)) return;
     try { await pmApi.deleteOperationPlan(p.id); await load(); } catch (e: any) { setError(e?.response?.data?.message || 'Unable to delete plan.'); }
   };
   const tickMilestone = async (p: PmOperationPlan, m: PmRoadmapItem, done: boolean) => {
@@ -137,7 +139,8 @@ export default function StrategicRoadmapWorkspace() {
     if (!milestoneForm) return;
     const { plan, id, title, goal_id, target_date, status, success_measure, description, task } = milestoneForm;
     if (!title.trim()) return setFormError('Enter a task title.');
-    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: target_date || null, status, success_measure: success_measure || null, description: description || null, task_details: { ...task, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
+    const due = task.due_date || target_date || null;
+    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: due, status, success_measure: success_measure || null, description: description || null, task_details: { ...task, due_date: due, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
     setSaving(true); setFormError('');
     try {
       if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
@@ -243,7 +246,11 @@ export default function StrategicRoadmapWorkspace() {
   const createPicked = () => {
     const ready = pickedRows.filter(r => !r.milestone.task && !week.items[r.milestone.id] && !isClosed(r.milestone)).map(r => r.milestone.id);
     if (!ready.length) return setError('Nothing to create: the selected tasks are finished, already in Taskmandu, or in the weekly plan (send those from Plan manager).');
-    setError(''); setBulk(ready.slice(0, 30));
+    const left = pickedRows.length - ready.length;
+    const over = Math.max(0, ready.length - 30);
+    setError('');
+    setImportNote(left || over ? { ok: false, text: [left && `${left} left out: finished, already in Taskmandu or in the weekly plan.`, over && `${over} over the limit of 30. Select and send them again after this batch.`].filter(Boolean).join('\n') } : null);
+    setBulk(ready.slice(0, 30));
   };
 
   const draftFor = (plan: PmOperationPlan, milestone: PmRoadmapItem, goal: PmOperationGoal | null) => {
@@ -294,8 +301,8 @@ export default function StrategicRoadmapWorkspace() {
           <button type="button" title="Edit task" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
           {m.id === nextId && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Next</span>}
           {week.items[m.id] && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}
-          {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
-          {(m.task_details?.owner_name || m.task_details?.due_date) && <span className="shrink-0 text-xs text-slate-500">{[m.task_details.owner_name, m.task_details.due_date && `task due ${shortDate(m.task_details.due_date)}`].filter(Boolean).join(' · ')}</span>}
+          {dueOf(m) && <span className={`shrink-0 text-xs ${!isClosed(m) && dueOf(m) < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(dueOf(m))}</span>}
+          {m.task_details?.owner_name && <span className="shrink-0 text-xs text-slate-500">{m.task_details.owner_name}</span>}
           {m.task
             ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
             : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
@@ -346,6 +353,7 @@ export default function StrategicRoadmapWorkspace() {
           const row = allRows.find(x => `m${x.milestone.id}` === tickets[r.index]?.uid);
           return r.ok && r.card_id && row ? [pmApi.updateRoadmapItem(row.plan.id, row.milestone.id, { task_card_id: r.card_id })] : [];
         });
+        if (results.some(r => r.ok && !r.card_id)) setError('Some tasks were created but not linked. Check Taskmandu before creating them again.');
         void Promise.all(links).then(() => load(true)).catch(() => setError('Tasks were created but some could not be linked. Check Taskmandu before creating them again.'));
       }}/>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -366,15 +374,17 @@ export default function StrategicRoadmapWorkspace() {
       <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
       <PasteFill template={MILESTONE_TEMPLATE} onFill={t => { const r = fillMilestoneForm(t, goals); setMilestoneForm(f => f && ({ ...f, ...r.patch, task: { ...f.task, ...r.task,
         ...(r.task.owner_name ? { owner_id: null } : {}), ...(r.task.project_name ? { project_id: null } : {}) } } as MilestoneForm)); return r; }}/>
-      <div className="grid gap-3 md:grid-cols-2">
-        <label className="text-xs text-slate-600 md:col-span-2">Title<input autoFocus className={inputClass} value={milestoneForm.title} onChange={e=>setMilestoneForm({...milestoneForm,title:e.target.value})}/></label>
-        <label className="text-xs text-slate-600 md:col-span-2">Goal it counts towards<select className={inputClass} value={milestoneForm.goal_id} onChange={e=>setMilestoneForm({...milestoneForm,goal_id:e.target.value})}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
-        <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={milestoneForm.target_date} onChange={e=>setMilestoneForm({...milestoneForm,target_date:e.target.value})}/></label>
-        <label className="text-xs text-slate-600">Status<select className={inputClass} value={milestoneForm.status} onChange={e=>setMilestoneForm({...milestoneForm,status:e.target.value as PmRoadmapItem['status']})}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="cancelled">Cancelled</option></select></label>
-        <label className="text-xs text-slate-600 md:col-span-2">Success measure<textarea className={inputClass} rows={2} value={milestoneForm.success_measure} onChange={e=>setMilestoneForm({...milestoneForm,success_measure:e.target.value})}/></label>
-        <MilestoneTaskFields description={milestoneForm.description} task={milestoneForm.task} employees={employees} projects={taskProjects}
-          onDescription={description=>setMilestoneForm(f => f && ({ ...f, description }))} onTask={patch=>setMilestoneForm(f => f && ({ ...f, task: { ...f.task, ...patch } }))}/>
-      </div>
+      <MilestoneTaskFields employees={employees} projects={taskProjects}
+        title={milestoneForm.title} onTitle={title=>setMilestoneForm(f => f && ({ ...f, title }))}
+        description={milestoneForm.description} onDescription={description=>setMilestoneForm(f => f && ({ ...f, description }))}
+        due={milestoneForm.task.due_date || milestoneForm.target_date}
+        onDue={due=>setMilestoneForm(f => f && ({ ...f, target_date: due, task: { ...f.task, due_date: due || null } }))}
+        task={milestoneForm.task} onTask={patch=>setMilestoneForm(f => f && ({ ...f, task: { ...f.task, ...patch } }))}
+        extra={<>
+          <label className="block text-xs text-slate-600">Goal it counts towards<select className={inputClass} value={milestoneForm.goal_id} onChange={e=>setMilestoneForm({...milestoneForm,goal_id:e.target.value})}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
+          <label className="block text-xs text-slate-600">Status<select className={inputClass} value={milestoneForm.status} onChange={e=>setMilestoneForm({...milestoneForm,status:e.target.value as PmRoadmapItem['status']})}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="cancelled">Cancelled</option></select></label>
+          <label className="block text-xs text-slate-600 md:col-span-2">Success measure<textarea className={inputClass} rows={2} value={milestoneForm.success_measure} onChange={e=>setMilestoneForm({...milestoneForm,success_measure:e.target.value})}/></label>
+        </>}/>
     </PopupForm>}
     {taskFor && staffReady && <TaskComposerModal heading={`Send to Taskmandu · ${taskFor.milestone.title}`} maxTasks={1} initial={[draftFor(taskFor.plan, taskFor.milestone, taskFor.goal)]} onClose={()=>setTaskFor(null)}
       onCreated={({ results }) => {
@@ -390,7 +400,7 @@ export default function StrategicRoadmapWorkspace() {
       <HealthTracker
         milestones={visiblePlans.flatMap(p => p.roadmap_items || []).filter(m => businessFilter === 'all' || visibleGoals.some(g => g.id === m.goal_id) || visiblePlans.some(p => p.id === m.plan_id && String(p.business_id ?? 'none') === businessFilter))}
         goals={goalRows.map(r => r.summary)}
-        summaries={businessFilter === 'all' ? visiblePlans.map(roadmapPlanSummary) : goalRows.map(r => r.summary)}/>
+        />
 
       <section className="rounded-2xl border border-slate-200 bg-white">
         <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({shownGoals.length})</h3>
@@ -400,7 +410,7 @@ export default function StrategicRoadmapWorkspace() {
           {(narrowed || selecting || open['g'+g.id]) && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
             {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
             {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
-            <p className="text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
+            <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
             <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button></div>
             {groupsFor(g.id).map(x => planGroup(x.p, x.milestones, x.tasks, g))}
             {!groupsFor(g.id).length && <p className="text-xs text-slate-500">No plan yet. Add one with “+ New plan”, or tag a task to this goal.</p>}
@@ -430,9 +440,9 @@ function Row({ open, onToggle, title, meta, summary }: { open: boolean; onToggle
 }
 
 /** One bar for everything in view, plus how many goals need attention. */
-function HealthTracker({ milestones, goals, summaries }: { milestones: PmRoadmapItem[]; goals: Summary[]; summaries: Summary[] }) {
-  const done = summaries.reduce((n, s) => n + s.done, 0);
-  const total = summaries.reduce((n, s) => n + s.total, 0);
+function HealthTracker({ milestones, goals }: { milestones: PmRoadmapItem[]; goals: Summary[] }) {
+  const done = goals.reduce((n, s) => n + s.done, 0);
+  const total = goals.reduce((n, s) => n + s.total, 0);
   const all = goals;
   const count = (h: Summary['health']) => all.filter(s => s.health === h).length;
   const health: Summary['health'] = !total ? null : count('off_track') ? 'off_track' : count('at_risk') ? 'at_risk' : done === total ? 'done' : count('on_track') ? 'on_track' : null;
