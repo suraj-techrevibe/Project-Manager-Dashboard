@@ -101,6 +101,7 @@ export default function SystemSpecificationConversionModal({ specification, onCl
   const requested = useRef(false);
 
   async function generate() {
+    if (draft && JSON.stringify(draft) !== initial.current && !window.confirm('Regenerating will replace your edits to this proposal. Continue?')) return;
     setGenerating(true);
     setError('');
     try {
@@ -161,6 +162,10 @@ export default function SystemSpecificationConversionModal({ specification, onCl
 
   async function save() {
     if (!draft || !draft.goal.title.trim() || !draft.plan.title.trim() || !draft.milestones.length) return;
+    if (draft.milestones.some((item) => !item.title.trim() || !item.description.trim())) {
+      setError('Every milestone needs a title and a developer brief before it can be saved.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -201,6 +206,7 @@ export default function SystemSpecificationConversionModal({ specification, onCl
       </section>
       <section className="mt-4 space-y-3">
         <div><h4 className="font-semibold text-slate-900">Milestones / assignable task briefs ({draft.milestones.length})</h4><p className="text-xs text-slate-500">Each becomes a roadmap task. After plan approval, the existing Taskmandu composer uses its detailed description, success measure, dependencies and subtasks.</p></div>
+        <button type="button" className={button} onClick={() => setDraft((current) => current ? { ...current, milestones: [...current.milestones, { title: '', description: '', success_measure: '', priority: 'Medium', dependencies: '', notes: '', subtasks: [] }] } : current)}>+ Add task</button>
         {draft.milestones.map((milestone, index) => <article key={index} className="space-y-2 rounded-xl border border-slate-200 p-3">
           <div className="flex items-center justify-between gap-2"><h5 className="text-sm font-semibold">Task {index + 1}</h5><button type="button" className="text-xs text-rose-600" onClick={() => setDraft((current) => current ? { ...current, milestones: current.milestones.filter((_, i) => i !== index) } : current)}>Remove</button></div>
           <label className="block text-xs font-medium text-slate-600">Task title<input className={input + ' mt-1'} value={milestone.title} onChange={(e) => updateMilestone(index, { title: e.target.value })}/></label>
