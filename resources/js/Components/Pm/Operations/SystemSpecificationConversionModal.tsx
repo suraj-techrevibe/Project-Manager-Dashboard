@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import PopupForm from './PopupForm';
-import { pmApi, type SystemSpecification } from '../../../lib/pmApi';
+import { pmApi, type SystemSpecification, type SystemSpecificationConversion } from '../../../lib/pmApi';
 
 type Priority = 'auto' | 'urgent' | 'high' | 'medium' | 'low';
 type TaskPriority = 'Critical' | 'High' | 'Medium' | 'Low';
@@ -91,7 +91,7 @@ function makeDraft(value: Record<string, unknown>, specification: SystemSpecific
 export default function SystemSpecificationConversionModal({ specification, onClose, onConverted }: {
   specification: SystemSpecification;
   onClose: () => void;
-  onConverted: (result: { goal_id: number; plan_id: number; milestones_created: number }) => void;
+  onConverted: (result: { conversion: SystemSpecificationConversion; goal: { id: number; title: string }; plan: { id: number; title: string }; milestones_created: number }) => void;
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -165,7 +165,7 @@ export default function SystemSpecificationConversionModal({ specification, onCl
     setError('');
     try {
       const { data } = await pmApi.convertSystemSpecification(specification.id, draft);
-      onConverted({ goal_id: data.goal.id, plan_id: data.plan.id, milestones_created: data.milestones_created });
+      onConverted({ conversion: data.conversion, goal: data.goal, plan: data.plan, milestones_created: data.milestones_created });
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.response?.data?.error || e?.message || 'Unable to save this conversion.');
     } finally {
