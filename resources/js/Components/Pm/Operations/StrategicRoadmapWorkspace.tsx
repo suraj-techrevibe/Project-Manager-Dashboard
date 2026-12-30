@@ -12,6 +12,7 @@ import { blankSubtask } from '../../../lib/briefHeuristics';
 import { matchByName } from '../../../lib/planImport';
 import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
 import RoadmapSortableList from './RoadmapSortableList';
+import { applyOrder } from './applyOrder';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
@@ -123,15 +124,7 @@ export default function StrategicRoadmapWorkspace() {
   };
 
   const reorderGoals = async (ids: number[]) => {
-    const all = [...goals].sort((a, b) => a.sequence - b.sequence || a.id - b.id);
-    const moving = new Set(ids);
-    let next = 0;
-    const moved = all.map((goal, index) => {
-      if (!moving.has(goal.id)) return { ...goal, sequence: index };
-      const selected = all.find(item => item.id === ids[next++])!;
-      return { ...selected, sequence: index };
-    });
-    setGoals(moved);
+    setGoals(applyOrder([...goals].sort((a, b) => a.sequence - b.sequence || a.id - b.id), ids));
     try { await pmApi.reorderOperationGoals(ids); }
     catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save goal order.'); }
   };
@@ -177,15 +170,7 @@ export default function StrategicRoadmapWorkspace() {
   };
 
   const reorderPlans = async (ids: number[]) => {
-    const all = [...plans].sort((a, b) => a.sequence - b.sequence || a.id - b.id);
-    const moving = new Set(ids);
-    let next = 0;
-    const moved = all.map((plan, index) => {
-      if (!moving.has(plan.id)) return { ...plan, sequence: index };
-      const selected = all.find(item => item.id === ids[next++])!;
-      return { ...selected, sequence: index };
-    });
-    setPlans(moved);
+    setPlans(applyOrder([...plans].sort((a, b) => a.sequence - b.sequence || a.id - b.id), ids));
     try { await pmApi.reorderOperationPlans(ids); }
     catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save plan order.'); }
   };
@@ -283,14 +268,7 @@ export default function StrategicRoadmapWorkspace() {
   const stopSelecting = () => { setSelecting(false); setPicked([]); };
 
   const reorder = async (plan: PmOperationPlan, ids: number[]) => {
-    const all = milestonesOf(plan);
-    let next = 0;
-    const moving = new Set(ids);
-    const moved = all.map((m, i) => {
-      if (!moving.has(m.id)) return { ...m, sequence: i };
-      const id = ids[next++];
-      return { ...all.find(x => x.id === id)!, sequence: i };
-    });
+    const moved = applyOrder(milestonesOf(plan), ids);
     setPlans(list => list.map(p => p.id === plan.id ? { ...p, roadmap_items: moved } : p));
     try { await pmApi.reorderRoadmapItems(plan.id, ids); }
     catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save the new order.'); }
