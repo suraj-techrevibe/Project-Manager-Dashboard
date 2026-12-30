@@ -28,8 +28,8 @@ const goalTypes = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 
 const asText = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const asList = (value: unknown) => Array.isArray(value) ? value.map(asText).filter(Boolean) : [];
 const parseReply = (reply: string) => {
-  const cleaned = reply.replace(/^\x60{3}(?:json)?\\s*/i, '').replace(/\\s*\x60{3}$/, '').trim();
-  const json = cleaned.match(/\\{[\\s\\S]*\\}/)?.[0] ?? cleaned;
+  const cleaned = reply.replace(/^\x60{3}(?:json)?\s*/i, '').replace(/\s*\x60{3}$/, '').trim();
+  const json = cleaned.match(/\{[\s\S]*\}/)?.[0] ?? cleaned;
   return JSON.parse(json) as Record<string, unknown>;
 };
 
@@ -58,10 +58,10 @@ function makeDraft(value: Record<string, unknown>, specification: SystemSpecific
   );
   const sourceNotes = [
     asText(goal.source_notes),
-    references.length ? 'Reference links:\\n' + references.map((ref) => '- ' + ref).join('\\n') : '',
-    asList(specification.ideas).length ? 'Ideas:\\n' + asList(specification.ideas).map((idea) => '- ' + idea).join('\\n') : '',
-    asText(specification.discussion_notes) ? 'Discussion notes:\\n' + asText(specification.discussion_notes) : '',
-  ].filter(Boolean).join('\\n\\n');
+    references.length ? 'Reference links:\n' + references.map((ref) => '- ' + ref).join('\n') : '',
+    asList(specification.ideas).length ? 'Ideas:\n' + asList(specification.ideas).map((idea) => '- ' + idea).join('\n') : '',
+    asText(specification.discussion_notes) ? 'Discussion notes:\n' + asText(specification.discussion_notes) : '',
+  ].filter(Boolean).join('\n\n');
   const rawGoalType = asText(goal.goal_type);
   const rawGoalPriority = asText(goal.priority);
   const rawPlanPriority = asText(plan.priority);
@@ -131,7 +131,7 @@ export default function SystemSpecificationConversionModal({ specification, onCl
         'Do not create Taskmandu tickets now. The user will review the draft plan, approve it, then use the existing Taskmandu task composer.',
         'SOURCE SYSTEM DESIGN:',
         JSON.stringify(source, null, 2),
-      ].join('\\n\\n');
+      ].join('\n\n');
       const response = await pmApi.assistantChat([{ role: 'user', content: prompt }]);
       const reply = typeof response.data?.reply === 'string' ? response.data.reply : '';
       if (!reply.trim()) throw new Error('The AI returned an empty response. Try again.');
@@ -210,7 +210,7 @@ export default function SystemSpecificationConversionModal({ specification, onCl
             <label className="block text-xs font-medium text-slate-600">Priority<select className={input + ' mt-1'} value={milestone.priority} onChange={(e) => updateMilestone(index, { priority: e.target.value as TaskPriority })}>{taskPriorities.map((priority) => <option key={priority} value={priority}>{priority}</option>)}</select></label>
             <label className="block text-xs font-medium text-slate-600">Dependencies<input className={input + ' mt-1'} value={milestone.dependencies} onChange={(e) => updateMilestone(index, { dependencies: e.target.value })}/></label>
           </div>
-          <label className="block text-xs font-medium text-slate-600">Implementation steps / subtasks (one per line)<textarea className={input + ' mt-1'} rows={4} value={milestone.subtasks.join('\\n')} onChange={(e) => updateMilestone(index, { subtasks: e.target.value.split('\\n').map((line) => line.trim()).filter(Boolean) })}/></label>
+          <label className="block text-xs font-medium text-slate-600">Implementation steps / subtasks (one per line)<textarea className={input + ' mt-1'} rows={4} value={milestone.subtasks.join('\n')} onChange={(e) => updateMilestone(index, { subtasks: e.target.value.split('\n').map((line) => line.trim()).filter(Boolean) })}/></label>
           <label className="block text-xs font-medium text-slate-600">Notes / references<textarea className={input + ' mt-1'} rows={2} value={milestone.notes} onChange={(e) => updateMilestone(index, { notes: e.target.value })}/></label>
         </article>)}
       </section>
