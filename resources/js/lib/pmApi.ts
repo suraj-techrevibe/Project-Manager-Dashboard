@@ -88,7 +88,8 @@ type P = { project: Project };
 
 export type SystemSpecificationItem = { title: string; description?: string; requirements?: string };
 export type SystemSpecificationReference = { title?: string; url: string; notes?: string };
-export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; updated_at: string };
+export type SystemSpecificationConversion = { id: number; goal_id: number; plan_id: number; created_at: string | null };
+export type SystemSpecification = { id: number; business_id: number | null; business?: { id: number; name: string } | null; name: string; system_type: 'admin_dashboard' | 'website'; purpose: string | null; structure: SystemSpecificationItem[]; references: SystemSpecificationReference[]; ideas: string[]; discussion_notes: string | null; conversion?: SystemSpecificationConversion | null; updated_at: string };
 export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'business' | 'updated_at'>;
 
 export type RoadmapWeek = { weeks: { id: number; name: string; start: string }[]; starts: string[]; items: Record<string, { week: string | null; sent: boolean }> };
