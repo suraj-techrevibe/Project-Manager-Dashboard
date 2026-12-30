@@ -109,7 +109,11 @@ class PmOperationWorkspaceTest extends TestCase
         $card = \App\Models\PmCard::create(['title' => 'Build', 'task_id' => 'T1', 'status' => 'In Progress']);
         $item = $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'Linked', 'task_card_id' => $card->id])->json('item.id');
         $hand = $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'By hand', 'status' => 'completed'])->json('item.id');
-        $status = fn (int $id) => collect($this->getJson("/pm/api/operation/plans/{$plan}/roadmap-items")->json('items'))->firstWhere('id', $id)['status'];
+        $status = function (int $id) use ($plan) {
+            \Illuminate\Support\Facades\Cache::flush(); // the sync is throttled between reads
+
+            return collect($this->getJson("/pm/api/operation/plans/{$plan}/roadmap-items")->json('items'))->firstWhere('id', $id)['status'];
+        };
 
         $this->assertSame('in_progress', $status($item));
         $card->update(['status' => 'Completed', 'review_status' => 'PENDING']);
@@ -119,6 +123,21 @@ class PmOperationWorkspaceTest extends TestCase
         $card->update(['status' => 'Assigned', 'review_status' => 'CHANGES_REQUESTED']);
         $this->assertSame('planned', $status($item));
         $this->assertSame('completed', $status($hand));
+    }
+
+    public function test_linked_task_details_come_from_taskmandu(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $plan = $this->postJson('/pm/api/operation/plans', ['title' => 'V1'])->json('plan.id');
+        $card = \App\Models\PmCard::create(['title' => 'Old', 'task_id' => 'T9', 'status' => 'Assigned']);
+        $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'Old', 'task_card_id' => $card->id, 'task_details' => ['notes' => 'keep me']]);
+        $card->update(['title' => 'Renamed', 'assignee' => 'Ram', 'priority' => 'High', 'due_at' => '2027-02-03', 'estimated_hours' => 5]);
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $item = $this->getJson("/pm/api/operation/plans/{$plan}/roadmap-items")->json('items.0');
+
+        $this->assertSame(['Renamed', '2027-02-03', 'Ram', 'High', 'keep me'], [$item['title'], $item['target_date'], $item['task_details']['owner_name'], $item['task_details']['priority'], $item['task_details']['notes']]);
+        $this->assertEquals(5, $item['task_details']['estimate_hours']);
     }
 
     public function test_plan_status_transitions_reject_invalid_changes(): void

@@ -44,7 +44,7 @@ export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
-export type Live = { qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { id?: string; title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
+export type Live = { hours?: number; qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { id?: string; title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
 export type ExtCard = { task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; review?: string | null; priority: string | null; url: string | null };
@@ -269,7 +269,7 @@ export function adoptLive(doc: Doc, live: Record<string, Live>, people: Staff[])
     const l = t.tmid ? live[t.tmid] : undefined;
     if (!l || l.title === undefined) return;
     if (linkSubs(t, l.subs ?? [])) changed = true;
-    const seen = JSON.stringify([l.title, l.desc ?? '', l.due, l.pri ?? '', l.assignee ?? '', (l.subs ?? []).map((u) => u.title)]);
+    const seen = JSON.stringify([l.title, l.desc ?? '', l.due, l.pri ?? '', l.assignee ?? '', (l.subs ?? []).map((u) => u.title), l.hours ?? 0]);
     if (t.tm_seen === seen) return;
     t.tm_seen = seen; changed = true;
     if (l.title.trim()) t.title = l.title;
@@ -289,6 +289,11 @@ export function adoptLive(doc: Doc, live: Record<string, Live>, people: Staff[])
         return { id: prev?.id ?? doc.nid++, phase, title: title === phase ? '' : title, hrs: prev?.hrs ?? 0, act: prev?.act ?? '', ...(u.id ? { tmsid: u.id } : {}) } as Sub;
       });
       t.tm_subs = l.subs.flatMap((u) => (u.id ? [u.id] : []));
+    }
+    // Taskmandu holds one total; keep the split between subtasks and scale it to match.
+    const total = t.subs.reduce((n, u) => n + num(u.hrs), 0);
+    if (l.hours && t.subs.length && Math.abs(total - l.hours) > 0.01) {
+      t.subs.forEach((u, i) => { u.hrs = total > 0 ? Math.round((num(u.hrs) * l.hours! / total) * 100) / 100 : i === 0 ? l.hours! : 0; });
     }
   });
   return changed;

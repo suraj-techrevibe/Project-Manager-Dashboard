@@ -106,6 +106,11 @@ export function usePlanManager() {
       directExpenses: project.exp, service: project.svc, incomeMonth: project.month, deliveryDays: project.days,
       preparedFor: project.to, scope: project.sum, terms: project.terms,
     }) : null;
+    // Any edit to a task already in Taskmandu is sent there, whichever week (or backlog) it is in.
+    next.tasks.forEach((task) => {
+      const old = before.tasks.find((item) => item.id === task.id);
+      if (old && task.tmid && !['cancelled', 'archived'].includes(task.st) && taskSnapshot(old) !== taskSnapshot(task)) editQueue.current.add(task.id);
+    });
     before.plans.filter((plan) => plan.status === 'approved').forEach((oldPlan) => {
       const plan = next.plans.find((item) => item.id === oldPlan.id);
       if (!plan || plan.status !== 'approved') return;
