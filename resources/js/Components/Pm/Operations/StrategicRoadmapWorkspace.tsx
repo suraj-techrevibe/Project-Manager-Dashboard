@@ -206,7 +206,7 @@ export default function StrategicRoadmapWorkspace() {
     const { plan, id, title, goal_id, target_date, status, success_measure, description, task } = milestoneForm;
     if (!title.trim()) return setFormError('Enter a task title.');
     const due = task.due_date || target_date || null;
-    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: due, status, success_measure: success_measure || null, description: description || null, task_details: { ...resolveTaskIds(task, employees, taskProjects), due_date: due, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
+    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: due, status, success_measure: success_measure || null, description: description || null, task_details: { ...resolveTaskIds(task, employees, taskProjects), due_date: due } };
     setSaving(true); setFormError('');
     try {
       if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
