@@ -210,6 +210,6 @@ export default function SystemSpecificationConversionModal({ specification, onCl
         </article>)}
       </section>
       {draft.open_questions.length > 0 && <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3"><h4 className="font-semibold text-amber-900">Questions to resolve</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-amber-900">{draft.open_questions.map((question, index) => <li key={index}>{question}</li>)}</ul></section>}
-    </>}
+    </>
   </PopupForm>;
 }
