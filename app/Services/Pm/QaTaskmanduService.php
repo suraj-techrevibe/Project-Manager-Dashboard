@@ -44,6 +44,7 @@ class QaTaskmanduService
         $title = $this->title($title);
         $this->call(fn () => $this->client->post($this->base($review).'/subtasks', ['title' => $title, 'assignedByName' => $by, 'status' => 'Assigned']));
         $this->live($review); // creates the matching check
+        $this->refreshMirror($review);
     }
 
     public function renameSubtask(PmQaTaskReview $review, string $subtaskId, string $title): void
@@ -51,12 +52,14 @@ class QaTaskmanduService
         $title = $this->title($title);
         $this->call(fn () => $this->client->patch($this->base($review).'/subtasks/'.$subtaskId, ['title' => $title]));
         PmQaCheck::query()->where('item_type', 'task')->where('item_id', $review->id)->where('subtask_id', $subtaskId)->update(['label' => mb_substr($title, 0, 300)]);
+        $this->refreshMirror($review);
     }
 
     public function deleteSubtask(PmQaTaskReview $review, string $subtaskId): void
     {
         $this->call(fn () => $this->client->delete($this->base($review).'/subtasks/'.$subtaskId));
         PmQaCheck::query()->where('item_type', 'task')->where('item_id', $review->id)->where('subtask_id', $subtaskId)->delete();
+        $this->refreshMirror($review);
     }
 
     /** Comment on the task, or on one of its subtasks when $subtaskId is given. */
@@ -73,6 +76,7 @@ class QaTaskmanduService
             ? '/tasks/'.$review->task_id.'/comments'
             : $this->base($review).($subtaskId ? '/subtasks/'.$subtaskId : '').'/comments';
         $this->call(fn () => $this->sendComment($path, $text));
+        $this->refreshMirror($review);
     }
 
     public function renameTask(PmQaTaskReview $review, string $title): void
@@ -81,6 +85,7 @@ class QaTaskmanduService
         $path = blank($review->project_id) && filled($review->task_id) ? '/tasks/'.$review->task_id : $this->base($review);
         $this->call(fn () => $this->client->patch($path, ['title' => $title]));
         $review->forceFill(['task_title' => $title, 'qa_title' => null])->saveQuietly();
+        $this->refreshMirror($review);
     }
 
     /**
@@ -295,6 +300,7 @@ class QaTaskmanduService
             } else {
                 $this->review($review, 'post', '/submit-review', []);
             }
+            $this->refreshMirror($review);
         } catch (ValidationException $e) {
             if ($this->refusedBecause($e, 'already awaiting review')) {
                 return null;
@@ -453,6 +459,16 @@ class QaTaskmanduService
     }
 
     // ------------------------------------------------------------------ internals
+
+    /** Update the local copy that Today, All tasks, Plan manager and reports read from. */
+    private function refreshMirror(PmQaTaskReview $review): void
+    {
+        if (blank($review->task_id)) {
+            return;
+        }
+        $sync = app(TaskmanduSync::class);
+        blank($review->project_id) ? $sync->refreshStandaloneTask((string) $review->task_id) : $sync->refreshProject((string) $review->project_id);
+    }
 
     private function base(PmQaTaskReview $review): string
     {

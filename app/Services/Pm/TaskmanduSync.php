@@ -39,9 +39,52 @@ public function mongoIdFor(string $idOrCode): string
 
     return $idOrCode;
 }
+    /**
+     * Bring the local copy of one project (its tasks and subtasks) up to date right after the app writes to
+     * Taskmandu, so other screens don't wait for the next full sync. Best effort: a failure is only logged.
+     * Tasks are never removed here (the full sync does that); subtasks are removed only for tasks that came
+     * back with their subtask list.
+     */
+    public function refreshProject(string $projectId): void
+    {
+        try {
+            $detail = $this->client->get("/projects/{$projectId}")['data'] ?? [];
+            if (empty($detail['tasks'])) {
+                $detail = collect($this->client->paginate('/projects'))->firstWhere('_id', $projectId) ?? $detail;
+            }
+            if (empty($detail['tasks'])) {
+                return;
+            }
+            $this->baseline = PmCard::query()->exists();
+            $seenSubs = [];
+            $this->syncProject(['_id' => $projectId] + $detail, $detail, $this->employeeMap(), $seenSubs);
+            $taskIds = collect($detail['tasks'])->filter(fn ($t) => is_array($t['subTasks'] ?? null))->pluck('_id')->all();
+            PmSubtask::query()->where('project_id', $projectId)->whereIn('task_id', $taskIds)
+                ->whereNotIn('external_id', $seenSubs ?: [''])->delete();
+        } catch (\Throwable $e) {
+            Log::warning('[pm:sync] Could not refresh project after a change: '.$e->getMessage(), ['project_id' => $projectId]);
+        }
+    }
+
+    /** Same, for a task that is not in a project. */
+    public function refreshStandaloneTask(string $taskId): void
+    {
+        try {
+            $task = $this->client->get("/tasks/{$taskId}")['data'] ?? [];
+            if (empty($task['_id'])) {
+                return;
+            }
+            $this->baseline = PmCard::query()->exists();
+            $this->syncStandaloneTask($task, $this->employeeMap());
+        } catch (\Throwable $e) {
+            Log::warning('[pm:sync] Could not refresh task after a change: '.$e->getMessage(), ['task_id' => $taskId]);
+        }
+    }
+
     private function names(array $employees,array $ids):?string{$names=collect($ids)->map(fn($id)=>$employees[$id]??$id)->filter();return $names->isEmpty()?null:$names->implode(', ');}
-    private function syncStandaloneTasks(array $employees):int{$tasks=$this->client->paginate('/tasks');$frontend=rtrim(config('services.taskmandu.frontend_url',''),'/');foreach($tasks as $t){$externalId='task:'.$t['_id'];$this->seenExternalIds[]=$externalId;$card=PmCard::firstOrNew(['external_id'=>$externalId]);[$existed,$oldStatus,$oldComments]=[$card->exists,$card->status,(int)$card->comments_count];$card->fill(['title'=>$t['title'],'description'=>$t['description']??null,'assignee'=>$this->names($employees,$t['assignedToId']??[]),'status'=>$t['status'],'review_status'=>$t['reviewStatus']??'NONE','due_at'=>$t['dueDate']??null,'last_activity_at'=>Carbon::parse($t['updatedAt']),'subtasks_count'=>0,'subtasks_completed_count'=>0,'project_id'=>null,'project_name'=>null,'task_id'=>$t['_id'],'priority'=>$t['priority']??null,'estimated_hours'=>$t['estimatedHours']??null,'tags'=>$t['tags']??[],'comments_count'=>count($t['comments']??[]),'assigned_by'=>$t['assignedByName']??null,'url'=>$frontend?"{$frontend}/tasks/{$t['_id']}":null]);$card->save();$this->track($card,$existed,$oldStatus,$oldComments);try{$this->taskQaInbox->observe($card);}catch(\Throwable $e){Log::warning('[pm:qa] Could not update task QA inbox: '.$e->getMessage(),['external_id'=>$externalId]);}}return count($tasks);}
-    private function syncProjectBoards(array $employees):int{$projects=$this->client->paginate('/projects');$frontend=rtrim(config('services.taskmandu.frontend_url',''),'/');$count=0;$seenSubs=[];foreach($projects as $summary){$detail=$this->client->get("/projects/{$summary['_id']}")['data']??[];
+    private function syncStandaloneTasks(array $employees):int{$tasks=$this->client->paginate('/tasks');foreach($tasks as $t){$this->syncStandaloneTask($t,$employees);}return count($tasks);}
+    private function syncStandaloneTask(array $t,array $employees):void{$frontend=rtrim(config('services.taskmandu.frontend_url',''),'/');$externalId='task:'.$t['_id'];$this->seenExternalIds[]=$externalId;$card=PmCard::firstOrNew(['external_id'=>$externalId]);[$existed,$oldStatus,$oldComments]=[$card->exists,$card->status,(int)$card->comments_count];$card->fill(['title'=>$t['title'],'description'=>$t['description']??null,'assignee'=>$this->names($employees,$t['assignedToId']??[]),'status'=>$t['status'],'review_status'=>$t['reviewStatus']??'NONE','due_at'=>$t['dueDate']??null,'last_activity_at'=>Carbon::parse($t['updatedAt']),'subtasks_count'=>0,'subtasks_completed_count'=>0,'project_id'=>null,'project_name'=>null,'task_id'=>$t['_id'],'priority'=>$t['priority']??null,'estimated_hours'=>$t['estimatedHours']??null,'tags'=>$t['tags']??[],'comments_count'=>count($t['comments']??[]),'assigned_by'=>$t['assignedByName']??null,'url'=>$frontend?"{$frontend}/tasks/{$t['_id']}":null]);$card->save();$this->track($card,$existed,$oldStatus,$oldComments);try{$this->taskQaInbox->observe($card);}catch(\Throwable $e){Log::warning('[pm:qa] Could not update task QA inbox: '.$e->getMessage(),['external_id'=>$externalId]);}}
+    private function syncProjectBoards(array $employees):int{$projects=$this->client->paginate('/projects');$count=0;$seenSubs=[];foreach($projects as $summary){$detail=$this->client->get("/projects/{$summary['_id']}")['data']??[];
             $p=is_array($detail)&&$detail!==[]?$detail:$summary;
             // Match ProjectController::show(): Taskmandu's project-detail endpoint can
             // omit tasks even though the project-list response includes the task board.
@@ -52,7 +95,9 @@ public function mongoIdFor(string $idOrCode): string
             }
             $p['_id']=$p['_id']??$summary['_id'];
             $p['name']=$p['name']??$summary['name']??null;
-            foreach($p['tasks']??[] as $t){$lastComment=collect($t['comments']??[])->last();$lastActivity=collect([$lastComment['createdAt']??null,$t['updatedAt']??null,$t['createdAt']??null])->merge(collect($t['subTasks']??[])->pluck('completedAt'))->filter()->map(fn($at)=>Carbon::parse($at))->max();$externalId="project:{$p['_id']}:task:{$t['_id']}";$this->seenExternalIds[]=$externalId;$card=PmCard::firstOrNew(['external_id'=>$externalId]);[$existed,$oldStatus,$oldComments]=[$card->exists,$card->status,(int)$card->comments_count];$card->fill(['title'=>$t['title'],'description'=>$t['description']??null,'assignee'=>$this->names($employees,$t['assignedToId']??[]),'status'=>$t['status'],'review_status'=>$t['reviewStatus']??'NONE','due_at'=>$t['dueDate']??null,'last_activity_at'=>$lastActivity,'subtasks_count'=>count($t['subTasks']??[]),'subtasks_completed_count'=>$this->completedSubtaskCount($t['subTasks']??[]),'project_id'=>$p['_id'],'project_name'=>$p['name'],'task_id'=>$t['_id'],'priority'=>$t['priority']??null,'estimated_hours'=>$t['estimatedHours']??null,'tags'=>$t['tags']??[],'comments_count'=>count($t['comments']??[]),'assigned_by'=>$t['assignedByName']??null,'url'=>$frontend?"{$frontend}/projects/{$p['_id']}":null]);$card->save();$this->track($card,$existed,$oldStatus,$oldComments);try{$this->taskQaInbox->observe($card);}catch(\Throwable $e){Log::warning('[pm:qa] Could not update task QA inbox: '.$e->getMessage(),['external_id'=>$externalId]);}$this->captureStatusEvent($p,$t,$card,$existed,$oldStatus,$t['status']??null,$t['updatedAt']??null);$this->captureComments($p,$t,$card,null,$t['comments']??[]);$count++;$this->syncSubTasks($p,$t,$card,$employees,$seenSubs);}}$this->reconcileMissingSubtasks($seenSubs);return $count;}
+            $count+=$this->syncProject($p,$p,$employees,$seenSubs);}$this->reconcileMissingSubtasks($seenSubs);return $count;}
+    /** Mirror every task (and subtask) of one project. */
+    private function syncProject(array $p,array $detail,array $employees,array &$seenSubs):int{$frontend=rtrim(config('services.taskmandu.frontend_url',''),'/');$count=0;$p['name']=$p['name']??$detail['name']??null;foreach($p['tasks']??[] as $t){$lastComment=collect($t['comments']??[])->last();$lastActivity=collect([$lastComment['createdAt']??null,$t['updatedAt']??null,$t['createdAt']??null])->merge(collect($t['subTasks']??[])->pluck('completedAt'))->filter()->map(fn($at)=>Carbon::parse($at))->max();$externalId="project:{$p['_id']}:task:{$t['_id']}";$this->seenExternalIds[]=$externalId;$card=PmCard::firstOrNew(['external_id'=>$externalId]);[$existed,$oldStatus,$oldComments]=[$card->exists,$card->status,(int)$card->comments_count];$card->fill(['title'=>$t['title'],'description'=>$t['description']??null,'assignee'=>$this->names($employees,$t['assignedToId']??[]),'status'=>$t['status'],'review_status'=>$t['reviewStatus']??'NONE','due_at'=>$t['dueDate']??null,'last_activity_at'=>$lastActivity,'subtasks_count'=>count($t['subTasks']??[]),'subtasks_completed_count'=>$this->completedSubtaskCount($t['subTasks']??[]),'project_id'=>$p['_id'],'project_name'=>$p['name'],'task_id'=>$t['_id'],'priority'=>$t['priority']??null,'estimated_hours'=>$t['estimatedHours']??null,'tags'=>$t['tags']??[],'comments_count'=>count($t['comments']??[]),'assigned_by'=>$t['assignedByName']??null,'url'=>$frontend?"{$frontend}/projects/{$p['_id']}":null]);$card->save();$this->track($card,$existed,$oldStatus,$oldComments);try{$this->taskQaInbox->observe($card);}catch(\Throwable $e){Log::warning('[pm:qa] Could not update task QA inbox: '.$e->getMessage(),['external_id'=>$externalId]);}$this->captureStatusEvent($p,$t,$card,$existed,$oldStatus,$t['status']??null,$t['updatedAt']??null);$this->captureComments($p,$t,$card,null,$t['comments']??[]);$count++;$this->syncSubTasks($p,$t,$card,$employees,$seenSubs);}return $count;}
     /**
      * Largest share of the mirror one sync may remove. A bigger drop almost always means the
      * remote view shrank (service-account permissions, membership change, partial/empty

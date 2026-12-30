@@ -373,6 +373,8 @@ class PmQaCenterTest extends TestCase
         $client->shouldReceive('patch')->once()->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd/subtasks/aaaaaaaaaaaaaaaaaaaaaaaa', ['title' => 'Header and nav fix'])->andReturn([]);
         $client->shouldReceive('delete')->once()->with('/projects/cccccccccccccccccccccccc/tasks/dddddddddddddddddddddddd/subtasks/aaaaaaaaaaaaaaaaaaaaaaaa')->andReturn([]);
         $this->app->instance(\App\Services\Pm\TaskmanduClient::class, $client);
+        // Each write (comment, rename, delete) also refreshes the app's copy of the project.
+        $this->mock(\App\Services\Pm\TaskmanduSync::class)->shouldReceive('refreshProject')->times(3)->with('cccccccccccccccccccccccc');
         $base = '/pm/api/qa-center/tasks/'.$review->id.'/taskmandu';
 
         $res = $this->actingAs($user)->getJson($base)->assertOk();

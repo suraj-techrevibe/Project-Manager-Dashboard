@@ -319,6 +319,9 @@ class ProjectController extends Controller
                 );
             }
 
+            // Title, assignee, due date and the parent task's counts too, so other screens agree straight away.
+            $this->sync->refreshProject($project);
+
             $data = $this->present($res['data'] ?? null);
 
             if (is_array($data)) {
