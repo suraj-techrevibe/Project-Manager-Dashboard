@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\PmBusiness;
-use App\\Models\\PmSystemSpecification;
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Http;
-use Tests\\TestCase;
+use App\Models\PmBusiness;
+use App\Models\PmSystemSpecification;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
 
 class PmSystemSpecificationConversionTest extends TestCase
 {
@@ -62,7 +62,7 @@ class PmSystemSpecificationConversionTest extends TestCase
             'milestones' => [
                 [
                     'title' => 'Build booking management',
-                    'description' => "Implement the booking list and booking editor.\\n\\nAcceptance criteria:\\n- Staff can create a booking.\\n- Staff can update booking details.\\n- Invalid required fields are rejected.",
+                    'description' => "Implement the booking list and booking editor.\n\nAcceptance criteria:\n- Staff can create a booking.\n- Staff can update booking details.\n- Invalid required fields are rejected.",
                     'success_measure' => 'A staff member can create, edit and view a booking.',
                     'priority' => 'High',
                     'dependencies' => 'Customer records must be available.',
@@ -80,8 +80,8 @@ class PmSystemSpecificationConversionTest extends TestCase
             ->assertJsonPath('plan.title', 'Cleaning CRM V1 implementation')
             ->assertJsonPath('milestones_created', 1);
 
-        $goalId = \\App\\Models\\PmSystemSpecificationConversion::query()->value('goal_id');
-        $planId = \\App\\Models\\PmSystemSpecificationConversion::query()->value('plan_id');
+        $goalId = \App\Models\PmSystemSpecificationConversion::query()->value('goal_id');
+        $planId = \App\Models\PmSystemSpecificationConversion::query()->value('plan_id');
 
         $this->assertDatabaseHas('pm_operation_goals', [
             'id' => $goalId,
@@ -99,7 +99,7 @@ class PmSystemSpecificationConversionTest extends TestCase
             'title' => 'Build booking management',
             'status' => 'planned',
         ]);
-        $item = \\App\\Models\\PmRoadmapItem::query()->where('plan_id', $planId)->firstOrFail();
+        $item = \App\Models\PmRoadmapItem::query()->where('plan_id', $planId)->firstOrFail();
         $this->assertSame('High', $item->task_details['priority']);
         $this->assertSame('Create booking model and migration', $item->task_details['subtasks'][0]['title']);
 
