@@ -9,6 +9,7 @@ import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import MilestoneTaskFields from './MilestoneTaskFields';
 import MilestoneTaskModal from './MilestoneTaskModal';
 import GoalBudget from './GoalBudget';
+import HoursPlanner from './HoursPlanner';
 import { DEFAULT_NPR_PER_AUD, aud, goalMoney, goalTasks, hoursShort, taskHours } from '../../../lib/goalBudget';
 import { mergePeople, type Staff } from '../../../lib/pmPlan';
 import { blankSubtask } from '../../../lib/briefHeuristics';
@@ -61,6 +62,7 @@ export default function StrategicRoadmapWorkspace() {
   const [picked, setPicked] = useState<number[]>([]);
   const [savedStaff, setSavedStaff] = useState<Staff[]>([]);
   const people = useMemo(() => mergePeople(savedStaff, employees), [savedStaff, employees]);
+  const [planning, setPlanning] = useState<number | null>(null);
   const [week, setWeek] = useState<RoadmapWeek>({ weeks: [], starts: [], items: {} });
   const [weekPick, setWeekPick] = useState('new');
   const [bulk, setBulk] = useState<number[] | null>(null);
@@ -83,7 +85,7 @@ export default function StrategicRoadmapWorkspace() {
       setGoals(g.data.goals); setPlans(p.data.plans); setBusinesses(b.data.businesses);
       await weekReq;
       // Staff costs live in the Plan manager; only goal budgets need them.
-      if (g.data.goals.some(x => x.budget)) await pmApi.planManager().then(({ data }) => setSavedStaff(data.doc?.staff ?? [])).catch(() => setError('Unable to load staff costs, so budget figures are incomplete.'));
+      await pmApi.planManager().then(({ data }) => setSavedStaff(data.doc?.staff ?? [])).catch(() => { if (g.data.goals.some(x => x.budget)) setError('Unable to load staff costs, so budget figures are incomplete.'); });
     } catch (e: any) { setError(e?.response?.data?.message || 'Unable to load strategic roadmap records.'); }
     finally { setLoading(false); }
   };
@@ -436,6 +438,8 @@ export default function StrategicRoadmapWorkspace() {
       void load(true); window.dispatchEvent(new Event('pm:operations-imported'));
     }}/>}
     {goalEditor}{planEditor}
+    {planning !== null && goals.some(g => g.id === planning) && <HoursPlanner goal={goals.find(g => g.id === planning)!} tasks={goalTasks(planning, plans)} people={people}
+      onClose={() => { setPlanning(null); void load(true); }} onSaved={() => { setPlanning(null); void load(true); }}/>}
     {taskView && <MilestoneTaskModal projectId={taskView.milestone.task!.project_id!} taskId={taskView.milestone.task!.task_id!} employees={employees}
       onRemove={() => {
         if (!window.confirm(`Remove "${taskView.milestone.title}" from this plan? The Taskmandu task is kept.`)) return;
@@ -495,7 +499,8 @@ export default function StrategicRoadmapWorkspace() {
                 <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
                 {g.budget && <GoalBudget budget={g.budget} money={goalMoney(g.budget, goalTasks(g.id, plans), people)}/>}
                 <div className="flex flex-wrap gap-2">
-                  <button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button>
+                  <button className={smallClass} onClick={()=>setPlanning(g.id)}>Plan hours</button>
+                   <button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button>
                   <button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button>
                   <button className={primaryClass + ' px-2 py-1 text-xs'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
                 </div>

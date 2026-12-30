@@ -17,7 +17,7 @@ export const goalTasks = (goalId: number, plans: PmOperationPlan[]) => plans
 export const taskHours = (m: PmRoadmapItem) => Number(m.task?.estimated_hours || m.task_details?.estimate_hours || 0);
 export const taskOwner = (m: PmRoadmapItem) => m.task?.assignee || m.task_details?.owner_name || '';
 
-function ownerOf(m: PmRoadmapItem, staff: Staff[]): Staff | undefined {
+export function ownerOf(m: PmRoadmapItem, staff: Staff[]): Staff | undefined {
   const name = taskOwner(m);
   const byId = !m.task && m.task_details?.owner_id ? staff.find((s) => s.id === m.task_details!.owner_id) : undefined;
   if (byId || !name) return byId;
@@ -71,3 +71,30 @@ export function goalMoney(budget: PmGoalBudget, tasks: PmRoadmapItem[], staff: S
 
 export const aud = (n: number) => `${n < 0 ? '−' : ''}A$${Math.abs(n).toLocaleString('en-AU', { minimumFractionDigits: Number.isInteger(Math.round(n * 100) / 100) ? 0 : 2, maximumFractionDigits: 2 })}`;
 export const hoursShort = (n: number) => `${Math.round(n * 10) / 10}`;
+
+/** A$ per hour for one person, and the average over everyone who has a cost. */
+export const audRate = (s: Staff, nprPerAud: number) => (nprPerAud > 0 ? rate(s) / nprPerAud : 0);
+export const averageRate = (staff: Staff[], nprPerAud: number) => {
+  const paid = staff.filter((s) => s.monthly > 0);
+  return paid.length ? paid.reduce((n, s) => n + audRate(s, nprPerAud), 0) / paid.length : 0;
+};
+
+/**
+ * Splits the money for the open tasks, keeping their relative sizes (a task with no hours counts as an
+ * average one). Rounded down to half hours so the suggestion never goes over.
+ */
+export function suggestHours(rows: { hours: number; rate: number }[], money: number): number[] {
+  const known = rows.filter((r) => r.hours > 0);
+  const typical = known.length ? known.reduce((n, r) => n + r.hours, 0) / known.length : 1;
+  const weights = rows.map((r) => r.hours || typical);
+  const total = rows.reduce((n, r, i) => n + weights[i] * r.rate, 0);
+  if (money <= 0 || total <= 0) return rows.map(() => 0);
+  return weights.map((w) => Math.floor((money / total) * w * 2) / 2);
+}
+
+/** Lowest price that keeps the target margin with these costs; null when no price can (100% margin). */
+export function priceNeeded(costs: number, marginPct: number, gstIncluded: boolean): number | null {
+  if (marginPct >= 100) return null;
+  const net = costs / (1 - marginPct / 100);
+  return gstIncluded ? net * 1.1 : net;
+}
