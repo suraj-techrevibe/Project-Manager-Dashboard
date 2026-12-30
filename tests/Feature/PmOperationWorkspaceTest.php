@@ -162,6 +162,29 @@ class PmOperationWorkspaceTest extends TestCase
         $this->assertDatabaseHas('pm_businesses', ['id' => $business->id]);
     }
 
+    public function test_goals_and_plans_can_be_reordered_without_taskmandu_writes(): void
+    {
+        Http::fake();
+        $this->actingAs(User::factory()->create());
+
+        $goalA = $this->postJson('/pm/api/operation/goals', ['title' => 'Goal A'])->assertCreated()->json('goal.id');
+        $goalB = $this->postJson('/pm/api/operation/goals', ['title' => 'Goal B'])->assertCreated()->json('goal.id');
+        $goalC = $this->postJson('/pm/api/operation/goals', ['title' => 'Goal C'])->assertCreated()->json('goal.id');
+
+        $this->postJson('/pm/api/operation/goals/reorder', ['ids' => [$goalC, $goalA]])->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame([$goalC, $goalB, $goalA], \App\Models\PmOperationGoal::query()->orderBy('sequence')->pluck('id')->all());
+
+        $planA = $this->postJson('/pm/api/operation/plans', ['title' => 'Plan A'])->assertCreated()->json('plan.id');
+        $planB = $this->postJson('/pm/api/operation/plans', ['title' => 'Plan B'])->assertCreated()->json('plan.id');
+        $planC = $this->postJson('/pm/api/operation/plans', ['title' => 'Plan C'])->assertCreated()->json('plan.id');
+
+        $this->postJson('/pm/api/operation/plans/reorder', ['ids' => [$planC, $planA]])->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame([$planC, $planB, $planA], \App\Models\PmOperationPlan::query()->orderBy('sequence')->pluck('id')->all());
+
+        $this->postJson('/pm/api/operation/goals/reorder', ['ids' => [$goalA, 999999]])->assertStatus(409);
+        Http::assertNothingSent();
+    }
+
     public function test_a_new_plan_and_goal_come_back_with_their_default_status_and_priority(): void
     {
         $this->actingAs(User::factory()->create());

@@ -196,6 +196,7 @@ export const pmApi = {
   createOperationGoal: (data: PmOperationGoalInput) => api.post<{ goal: PmOperationGoal }>('/operation/goals', data),
   updateOperationGoal: (id: number, data: Partial<PmOperationGoalInput>) => api.patch<{ goal: PmOperationGoal }>(`/operation/goals/${id}`, data),
   deleteOperationGoal: (id: number) => api.delete<{ deleted: true }>(`/operation/goals/${id}`),
+  reorderOperationGoals: (ids: number[]) => api.post<{ ok: true }>('/operation/goals/reorder', { ids }),
   checkin: () => api.get<CheckinData>('/checkin'),
   checkinTick: (body: { source: string; source_id: string; discussed?: boolean; fixed?: boolean; note?: string | null; confirm?: boolean }) =>
     api.patch<{ key: string; tick: CheckinTick | null }>('/checkin/ticks', body),
@@ -234,6 +235,7 @@ export const pmApi = {
   tickOperationPlan: (id: number, data: PmOperationTick) => api.patch<{ plan: PmOperationPlan }>(`/operation/plans/${id}/tick`, data),
   duplicateOperationPlan: (id: number) => api.post<{ plan: PmOperationPlan }>(`/operation/plans/${id}/duplicate`),
   deleteOperationPlan: (id: number) => api.delete<{ deleted: true }>(`/operation/plans/${id}`),
+  reorderOperationPlans: (ids: number[]) => api.post<{ ok: true }>('/operation/plans/reorder', { ids }),
   createRoadmapItem: (planId: number, data: Partial<PmRoadmapItem> & { title: string }) => api.post<{ item: PmRoadmapItem }>(`/operation/plans/${planId}/roadmap-items`, data),
   updateRoadmapItem: (planId: number, itemId: number, data: Partial<PmRoadmapItem>) => api.patch<{ item: PmRoadmapItem }>(`/operation/plans/${planId}/roadmap-items/${itemId}`, data),
   reorderRoadmapItems: (planId: number, ids: number[]) => api.post<{ ok: true }>(`/operation/plans/${planId}/roadmap-items/reorder`, { ids }),

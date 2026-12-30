@@ -45,8 +45,9 @@ class PmOperationWorkspaceController extends Controller
         }
         if (!empty($filters['from'])) $query->whereDate('target_date', '>=', $filters['from']);
         if (!empty($filters['to'])) $query->whereDate('target_date', '<=', $filters['to']);
-        if (!empty($filters['sort']) && $filters['sort'] === 'created') $query->latest();
-        else $query->orderByRaw('CASE WHEN target_date IS NULL THEN 1 ELSE 0 END')->orderBy('target_date');
+        if (($filters['sort'] ?? null) === 'created') $query->latest();
+        elseif (($filters['sort'] ?? null) === 'deadline') $query->orderByRaw('CASE WHEN target_date IS NULL THEN 1 ELSE 0 END')->orderBy('target_date')->orderBy('id');
+        else $query->orderBy('sequence')->orderBy('id');
 
         $goals = $query->get()->map(fn (PmOperationGoal $goal) => $this->presentGoal($goal));
         if (!empty($filters['priority'])) {
@@ -60,9 +61,28 @@ class PmOperationWorkspaceController extends Controller
         return response()->json(['goals' => $goals]);
     }
 
+    public function reorderGoals(Request $request): JsonResponse
+    {
+        $ids = $request->validate(['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer|distinct'])['ids'];
+
+        DB::transaction(function () use ($ids) {
+            $all = PmOperationGoal::query()->lockForUpdate()->orderBy('sequence')->orderBy('id')->get(['id']);
+            $moving = array_flip(array_map('intval', $ids));
+            abort_if($all->whereIn('id', $ids)->count() !== count($ids), 409, 'The goals changed somewhere else. Refresh and try again.');
+            $next = 0;
+            foreach ($all->values() as $position => $goal) {
+                $id = isset($moving[$goal->id]) ? (int) $ids[$next++] : $goal->id;
+                PmOperationGoal::query()->whereKey($id)->update(['sequence' => $position]);
+            }
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
     public function storeGoal(Request $request): JsonResponse
     {
         $data = $this->validateGoal($request);
+        $data['sequence'] = $data['sequence'] ?? ((int) PmOperationGoal::query()->max('sequence') + 1);
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
         $goal = PmOperationGoal::create($data)->fresh()->load('business:id,name,slug');
@@ -107,15 +127,34 @@ class PmOperationWorkspaceController extends Controller
         if (!empty($filters['status'])) $query->where('status', $filters['status']);
         if (!empty($filters['from'])) $query->whereDate('updated_at', '>=', $filters['from']);
         if (!empty($filters['to'])) $query->whereDate('updated_at', '<=', $filters['to']);
-        $plans = $query->latest('updated_at')->limit(300)->get()->map(fn (PmOperationPlan $plan) => $this->presentPlan($plan));
+        $plans = $query->orderBy('sequence')->orderBy('id')->limit(300)->get()->map(fn (PmOperationPlan $plan) => $this->presentPlan($plan));
         if (!empty($filters['priority'])) $plans = $plans->filter(fn ($plan) => $plan['priority'] === $filters['priority'] || $plan['effective_priority'] === $filters['priority'])->values();
 
         return response()->json(['plans' => $plans]);
     }
 
+    public function reorderPlans(Request $request): JsonResponse
+    {
+        $ids = $request->validate(['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer|distinct'])['ids'];
+
+        DB::transaction(function () use ($ids) {
+            $all = PmOperationPlan::query()->lockForUpdate()->orderBy('sequence')->orderBy('id')->get(['id']);
+            $moving = array_flip(array_map('intval', $ids));
+            abort_if($all->whereIn('id', $ids)->count() !== count($ids), 409, 'The plans changed somewhere else. Refresh and try again.');
+            $next = 0;
+            foreach ($all->values() as $position => $plan) {
+                $id = isset($moving[$plan->id]) ? (int) $ids[$next++] : $plan->id;
+                PmOperationPlan::query()->whereKey($id)->update(['sequence' => $position]);
+            }
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
     public function storePlan(Request $request): JsonResponse
     {
         $data = $this->validatePlan($request);
+        $data['sequence'] = $data['sequence'] ?? ((int) PmOperationPlan::query()->max('sequence') + 1);
         $data['created_by'] = $request->user()?->id;
         $data['updated_by'] = $request->user()?->id;
         // fresh(): status and priority are database defaults, which create() alone does not return.
@@ -423,6 +462,7 @@ class PmOperationWorkspaceController extends Controller
     {
         $rules = [
             'business_id' => 'nullable|integer|exists:pm_businesses,id',
+            'sequence' => 'sometimes|integer|min:0|max:100000',
             'title' => ($partial ? 'sometimes|' : '').'required|string|max:200',
             'description' => 'sometimes|nullable|string|max:12000',
             'goal_type' => ['sometimes', 'required', Rule::in(self::GOAL_TYPES)],
@@ -444,6 +484,7 @@ class PmOperationWorkspaceController extends Controller
     {
         $rules = [
             'business_id' => 'sometimes|nullable|integer|exists:pm_businesses,id',
+            'sequence' => 'sometimes|integer|min:0|max:100000',
             'goal_id' => 'sometimes|nullable|integer|exists:pm_operation_goals,id',
             'goal_ids' => 'sometimes|array|max:100',
             'goal_ids.*' => 'integer|distinct|exists:pm_operation_goals,id',
@@ -525,7 +566,7 @@ class PmOperationWorkspaceController extends Controller
         $date = $goal->target_date?->toDateString();
         $effective = $goal->priority === 'auto' ? $this->automaticPriority($date) : $goal->priority;
         return [
-            'id' => $goal->id, 'business_id' => $goal->business_id,
+            'id' => $goal->id, 'sequence' => (int) $goal->sequence, 'business_id' => $goal->business_id,
             'business' => $goal->business ? ['id' => $goal->business->id, 'name' => $goal->business->name, 'slug' => $goal->business->slug] : null,
             'title' => $goal->title, 'description' => $goal->description, 'goal_type' => $goal->goal_type,
             'target_date' => $date, 'start_date' => $goal->start_date?->toDateString(),
@@ -565,7 +606,7 @@ class PmOperationWorkspaceController extends Controller
         $target = $plan->goal?->target_date?->toDateString();
         $effective = $plan->priority === 'auto' ? $this->automaticPriority($target) : $plan->priority;
         return [
-            'id' => $plan->id, 'business_id' => $plan->business_id,
+            'id' => $plan->id, 'sequence' => (int) $plan->sequence, 'business_id' => $plan->business_id,
             'business' => $plan->business ? ['id' => $plan->business->id, 'name' => $plan->business->name, 'slug' => $plan->business->slug] : null,
             'goal_id' => $plan->goal_id, 'goal_ids' => $plan->linkedGoals?->pluck('id')->map(fn ($id) => (int) $id)->values() ?? collect(), 'linked_goals' => $plan->linkedGoals?->map(fn ($goal) => ['id' => $goal->id, 'title' => $goal->title])->values() ?? collect(), 'goal' => $plan->goal ? ['id' => $plan->goal->id, 'title' => $plan->goal->title, 'description' => $plan->goal->description, 'target_date' => $target] : null,
             'title' => $plan->title, 'start_date' => $plan->start_date?->toDateString(), 'target_date' => $plan->target_date?->toDateString(), 'priority' => $plan->priority, 'effective_priority' => $effective,
