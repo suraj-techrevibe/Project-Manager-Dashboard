@@ -11,6 +11,7 @@ import MilestoneTaskModal from './MilestoneTaskModal';
 import { blankSubtask } from '../../../lib/briefHeuristics';
 import { matchByName } from '../../../lib/planImport';
 import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
+import RoadmapSortableList from './RoadmapSortableList';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
 import { HealthPill, ProgressBar, checklistOf, roadmapGoalSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
@@ -101,6 +102,33 @@ export default function StrategicRoadmapWorkspace() {
     try { await pmApi.deleteOperationGoal(g.id); await load(); } catch (e: any) { setError(e?.response?.data?.message || 'Unable to delete goal.'); }
   };
 
+  const createPlanForGoal = (g: PmOperationGoal) => {
+    setEditingPlan(null);
+    openForm(setPlanForm, {
+      ...emptyPlan(),
+      business_id: g.business_id ? String(g.business_id) : '',
+      goal_id: String(g.id),
+      goal_ids: [String(g.id)],
+      start_date: g.start_date || '',
+      target_date: g.target_date || '',
+      priority: g.priority,
+    });
+  };
+
+  const reorderGoals = async (ids: number[]) => {
+    const all = [...goals].sort((a, b) => a.sequence - b.sequence || a.id - b.id);
+    const moving = new Set(ids);
+    let next = 0;
+    const moved = all.map((goal, index) => {
+      if (!moving.has(goal.id)) return { ...goal, sequence: index };
+      const selected = all.find(item => item.id === ids[next++])!;
+      return { ...selected, sequence: index };
+    });
+    setGoals(moved);
+    try { await pmApi.reorderOperationGoals(ids); }
+    catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save goal order.'); }
+  };
+
   const savePlan = async () => {
     if (!planForm?.title.trim()) return setFormError('Enter a plan title.');
     setSaving(true); setFormError('');
@@ -139,6 +167,20 @@ export default function StrategicRoadmapWorkspace() {
   const copyPlan = async (p: PmOperationPlan) => {
     try { await pmApi.duplicateOperationPlan(p.id); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to duplicate the plan.'); }
+  };
+
+  const reorderPlans = async (ids: number[]) => {
+    const all = [...plans].sort((a, b) => a.sequence - b.sequence || a.id - b.id);
+    const moving = new Set(ids);
+    let next = 0;
+    const moved = all.map((plan, index) => {
+      if (!moving.has(plan.id)) return { ...plan, sequence: index };
+      const selected = all.find(item => item.id === ids[next++])!;
+      return { ...selected, sequence: index };
+    });
+    setPlans(moved);
+    try { await pmApi.reorderOperationPlans(ids); }
+    catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save plan order.'); }
   };
   const tickMilestone = async (p: PmOperationPlan, m: PmRoadmapItem, done: boolean) => {
     try { await pmApi.updateRoadmapItem(p.id, m.id, { status: done ? 'completed' : 'planned' }); await load(true); }
@@ -208,8 +250,8 @@ export default function StrategicRoadmapWorkspace() {
     </div>
   </PopupForm>;
 
-  const goalRows = visibleGoals.map(g => ({ g, summary: roadmapGoalSummary(g, plans) }));
-  const sortedPlans = [...plans].sort((x,y)=>(x.start_date||'9999').localeCompare(y.start_date||'9999'));
+  const goalRows = visibleGoals.map(g => ({ g, summary: roadmapGoalSummary(g, plans) })).sort((a,b)=>a.g.sequence-b.g.sequence || a.g.id-b.g.id);
+  const sortedPlans = [...plans].sort((x,y)=>x.sequence-y.sequence || x.id-y.id);
   const milestonesOf = (p: PmOperationPlan) => [...(p.roadmap_items || [])].sort((x,y)=>x.sequence-y.sequence);
   const goalIds = new Set(goals.map(g => g.id));
   /** A plan shows under a goal with only that goal's milestones. Its checklists sit under its primary goal. */
@@ -236,8 +278,9 @@ export default function StrategicRoadmapWorkspace() {
   const reorder = async (plan: PmOperationPlan, ids: number[]) => {
     const all = milestonesOf(plan);
     let next = 0;
+    const moving = new Set(ids);
     const moved = all.map((m, i) => {
-      if (!ids.includes(m.id)) return { ...m, sequence: i };
+      if (!moving.has(m.id)) return { ...m, sequence: i };
       const id = ids[next++];
       return { ...all.find(x => x.id === id)!, sequence: i };
     });
@@ -349,7 +392,7 @@ export default function StrategicRoadmapWorkspace() {
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      <div className="flex gap-2"><button className={buttonClass} onClick={()=>{setImportNote(null);setImportOpen(true);}}>Import from template</button><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);openForm(setPlanForm, emptyPlan());}}>+ New plan</button></div>
+      <div className="flex gap-2"><button className={buttonClass} onClick={()=>{setImportNote(null);setImportOpen(true);}}>Import from template</button><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button></div>
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <input aria-label="Search tasks" placeholder="Search tasks" className={filterClass+' min-w-[12rem] flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
@@ -428,22 +471,52 @@ export default function StrategicRoadmapWorkspace() {
       <section className="rounded-2xl border border-slate-200 bg-white">
         <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({shownGoals.length})</h3>
         {!shownGoals.length && <p className="px-4 py-5 text-sm text-slate-500">{narrowed ? 'No goal has a matching task.' : 'No goals yet.'}</p>}
-        <ul className="divide-y divide-slate-100">{shownGoals.map(({ g, summary }) => <li key={g.id} className="px-4 py-2.5">
-          <Row open={narrowed || selecting || !!open['g'+g.id]} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
-          {(narrowed || selecting || open['g'+g.id]) && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
-            {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
-            {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
-            <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
-            <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button></div>
-            {groupsFor(g.id).map(x => planGroup(x.p, x.milestones, x.tasks, g))}
-            {!groupsFor(g.id).length && <p className="text-xs text-slate-500">No plan yet. Add one with “+ New plan”, or tag a task to this goal.</p>}
-          </div>}
-        </li>)}</ul>
+        <RoadmapSortableList
+          items={shownGoals}
+          getId={item => item.g.id}
+          disabled={narrowed || selecting}
+          rowClassName="border-b border-slate-100 px-4 py-2.5 last:border-0"
+          onReorder={ids => void reorderGoals(ids)}
+          render={({ g, summary }) => {
+            const goalPlans = groupsFor(g.id);
+            const expanded = narrowed || selecting || !!open['g'+g.id];
+            return <div>
+              <Row open={expanded} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
+              {expanded && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
+                {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
+                {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
+                <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button>
+                  <button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button>
+                  <button className={primaryClass + ' px-2 py-1 text-xs'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
+                </div>
+                {goalPlans.length > 0
+                  ? <RoadmapSortableList
+                      items={goalPlans}
+                      getId={item => item.p.id}
+                      disabled={narrowed || selecting}
+                      rowClassName="py-1"
+                      onReorder={ids => void reorderPlans(ids)}
+                      render={item => planGroup(item.p, item.milestones, item.tasks, g)}
+                    />
+                  : <p className="text-xs text-slate-500">No plan yet. Use “+ New plan” to create the first plan for this goal.</p>}
+              </div>}
+            </div>;
+          }}
+        />
       </section>
 
       {shownLoose.length > 0 && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-semibold">Not under a goal</h3>
-        {shownLoose.map(x => planGroup(x.p, x.milestones, x.tasks, null))}
+        <RoadmapSortableList
+          items={shownLoose}
+          getId={item => item.p.id}
+          disabled={narrowed || selecting}
+          rowClassName="py-1"
+          onReorder={ids => void reorderPlans(ids)}
+          render={item => planGroup(item.p, item.milestones, item.tasks, null)}
+        />
       </section>}
     </>}
   </div>;
