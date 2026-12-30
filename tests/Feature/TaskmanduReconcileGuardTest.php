@@ -26,7 +26,7 @@ class TaskmanduReconcileGuardTest extends TestCase
                 return ['data' => null];
             }
         };
-        return new TaskmanduSync($client);
+        return new TaskmanduSync($client, app(\App\Services\Pm\TaskQaInboxService::class));
     }
 
     private function project(string $id, int $tasks): array
