@@ -123,6 +123,6 @@ export function roadmapGoalSummary(goal: PmOperationGoal, plans: PmOperationPlan
   const ticks = [...items.map((m) => m.status === 'completed'), ...own.flatMap(taskTicks)];
   const closed = goal.status === 'completed' ? 'done' : goal.status === 'cancelled' ? 'cancelled' : null;
   const summary = summarise(ticks, goal.start_date ?? goal.created_at?.slice(0, 10) ?? null, goal.target_date, lateItems(items) + own.reduce((n, p) => n + late(p), 0), closed);
-  if (!summary.total && !closed) return { ...summary, health: null, reason: 'No milestones linked' };
+  if (!summary.total && !closed) return { ...summary, health: null, reason: 'No tasks linked' };
   return upcoming(summary, goal.start_date);
 }

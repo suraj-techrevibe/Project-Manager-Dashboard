@@ -43,7 +43,7 @@ Risks:
 Resources:
 <people, tools, budget>
 
-### MILESTONE: <milestone title>
+### TASK: <task title>
 Target: YYYY-MM-DD
 Status: planned
 Success:
@@ -61,20 +61,6 @@ Notes:
 <how to test it, anything else>
 Subtasks:
 - <step> | <owner, or blank> | YYYY-MM-DD
-
-### TASK: <task title>
-Responsible: <person>
-Due: YYYY-MM-DD
-Priority: medium
-Description:
-<what needs to be done>
-Dependencies:
-<what must happen first>
-Notes:
-<anything else>
-Checklist:
-- <step 1>
-- <step 2>
 
 # SYSTEM: <system name, e.g. Customer portal>
 Type: admin_dashboard
@@ -126,7 +112,7 @@ Risks:
 <risks and dependencies>
 `;
 
-export const MILESTONE_TEMPLATE = `Title: <milestone title>
+export const MILESTONE_TEMPLATE = `Title: <task title>
 Goal: <goal title it counts towards, or blank>
 Target: YYYY-MM-DD
 Status: planned
@@ -168,19 +154,19 @@ Discussion:
 `;
 
 export function buildAiPrompt(businessNames: string[], today: string): string {
-  return `You are helping me plan work in my project-management app. It has Goals, Plans (phases under a goal), Milestones, Tasks and System designs (admin dashboards or websites).
+  return `You are helping me plan work in my project-management app. It has Goals, Plans (phases under a goal), Tasks and System designs (admin dashboards or websites).
 
-STEP 1 - DISCUSS. Talk it through with me first. Ask one or two questions at a time until you understand: which business this is for, the goals, the plans (phases) under each goal, the milestones and tasks in each plan, and any system (admin dashboard or website) that needs designing. Do NOT write the template yet. When I say "create the forms", go to step 2.
+STEP 1 - DISCUSS. Talk it through with me first. Ask one or two questions at a time until you understand: which business this is for, the goals, the plans (phases) under each goal, the tasks in each plan, and any system (admin dashboard or website) that needs designing. Do NOT write the template yet. When I say "create the forms", go to step 2.
 
 STEP 2 - OUTPUT. Reply with ONE code block containing the template below, completely filled in. Rules:
-- Keep the exact headings and field names. Repeat the GOAL / PLAN / MILESTONE / TASK / SYSTEM / SCREEN blocks as many times as needed. Delete any block or field that does not apply. Do not add other fields.
-- A PLAN belongs to the GOAL above it. A MILESTONE or TASK belongs to the PLAN above it. A SCREEN belongs to the SYSTEM above it.
+- Keep the exact headings and field names. Repeat the GOAL / PLAN / TASK / SYSTEM / SCREEN blocks as many times as needed. Delete any block or field that does not apply. Do not add other fields.
+- A PLAN belongs to the GOAL above it. A TASK belongs to the PLAN above it. A SCREEN belongs to the SYSTEM above it.
 - BUSINESS must be exactly one of: ${businessNames.length ? businessNames.join(' | ') : '(none set up yet)'}, or blank.
 - Dates are YYYY-MM-DD. Today is ${today}. Leave a date out if it is unknown. Never invent one.
 - Goal Type: ${GOAL_TYPES.join(' | ')}
 - Priority: ${PRIORITIES.join(' | ')}
 - Goal Status: ${GOAL_STATUSES.join(' | ')}
-- Milestone Status: ${MILESTONE_STATUSES.join(' | ')}
+- Task Status: ${MILESTONE_STATUSES.join(' | ')}
 - System Type: ${SYSTEM_TYPES.join(' | ')}
 - Do not invent facts. If something is unknown, leave that field out and list it as an open question after the code block.
 - Write so a non-technical boss can understand it.
@@ -368,22 +354,20 @@ export function parseImport(text: string): ParsedImport {
       plan = planFrom(b, warnings);
       (goal ? goal.plans : result.loosePlans).push(plan); system = null;
     } else if (b.kind === 'MILESTONE' || b.kind === 'TASK') {
-      if (!plan) { warnings.push(`${b.kind} "${b.title}" is not under a PLAN and was skipped.`); continue; }
-      if (b.kind === 'MILESTONE') {
-        const f = readFields(b.lines, ['target', 'status', 'success', ...TASK_KEYS]); const label = `Milestone "${b.title}"`;
-        plan.milestones.push({ title: cap(b.title, 200), target_date: dateValue(f.target, `${label} target`, warnings), status: enumValue(f.status, MILESTONE_STATUSES, 'planned', `${label} status`, warnings), success_measure: cap(f.success || '', 12000) || null, ...(({ description, task }) => ({ description, task_details: task }))(taskFieldsOf(f, warnings)) });
-        openMilestone = plan.milestones[plan.milestones.length - 1];
-      } else {
-        const f = readFields(b.lines, ['responsible', 'due', 'priority', 'description', 'dependencies', 'notes', 'checklist']); const label = `Task "${b.title}"`;
-        plan.tasks.push({ title: cap(b.title, 200), description: cap(f.description || '', 5000) || null, responsible: cap(f.responsible || '', 160) || null, due_date: dateValue(f.due, `${label} due`, warnings), dependencies: cap(f.dependencies || '', 2000) || null, priority: enumValue(f.priority, PRIORITIES, 'medium', `${label} priority`, warnings), notes: cap(f.notes || '', 3000) || null, checklist: checklistOf(f.checklist || '').slice(0, 100) });
-        // The first TASK written under a MILESTONE also fills that milestone's task fields (what is written there wins).
-        if (openMilestone) {
-          const from = taskFieldsOf(f, []);
-          openMilestone.description ??= from.description;
-          openMilestone.task_details = { ...from.task, ...openMilestone.task_details };
-          openMilestone = null;
-        }
+      if (!plan) { warnings.push(`Task "${b.title}" is not under a PLAN and was skipped.`); continue; }
+      const f = readFields(b.lines, ['target', 'status', 'success', ...TASK_KEYS]); const label = `Task "${b.title}"`;
+      const { description, task } = taskFieldsOf(f, warnings);
+      if (b.kind === 'TASK' && openMilestone) {
+        // Older notes wrote a TASK under each MILESTONE: it completes that item instead of adding a second one.
+        openMilestone.description ??= description;
+        openMilestone.task_details = { ...task, ...openMilestone.task_details };
+        openMilestone.target_date ??= task.due_date ?? null;
+        openMilestone = null;
+        continue;
       }
+      const item: ImportMilestone = { title: cap(b.title, 200), target_date: dateValue(f.target, `${label} target`, warnings) ?? task.due_date ?? null, status: enumValue(f.status, MILESTONE_STATUSES, 'planned', `${label} status`, warnings), success_measure: cap(f.success || '', 12000) || null, description, task_details: task };
+      plan.milestones.push(item);
+      openMilestone = b.kind === 'MILESTONE' ? item : null;
     } else if (b.kind === 'SYSTEM') {
       const f = readFields(b.lines, ['type', 'purpose', 'references', 'ideas', 'discussion', 'business']);
       system = { name: cap(b.title, 200), business: f.business || business, system_type: enumValue(f.type?.replace(/^admin\s*dashboard$|^dashboard$/i, 'admin_dashboard'), SYSTEM_TYPES, 'admin_dashboard', `System "${b.title}" type`, warnings), purpose: cap(f.purpose || '', 12000) || null, structure: [], references: referencesOf(f.references || '', warnings).slice(0, 100), ideas: bulletLines(f.ideas || '').map(i => cap(i, 3000)).slice(0, 100), discussion_notes: cap(f.discussion || '', 50000) || null };
@@ -455,10 +439,10 @@ export function fillMilestoneForm(text: string, goals: { id: number; title: stri
   const keys = ['title', 'goal', 'target', 'status', 'success', ...TASK_KEYS];
   // Pasted "### MILESTONE" + "### TASK" notes: the milestone keeps its title, the task supplies the rest.
   const { blocks } = splitBlocks(text);
-  const mi = blocks.findIndex(b => b.kind === 'MILESTONE');
+  const mi = blocks.findIndex(b => b.kind === 'MILESTONE' || b.kind === 'TASK');
   let f: Record<string, string>;
   if (mi >= 0) {
-    const task = blocks[mi + 1]?.kind === 'TASK' ? readFields(blocks[mi + 1].lines, TASK_KEYS) : {};
+    const task = blocks[mi].kind === 'MILESTONE' && blocks[mi + 1]?.kind === 'TASK' ? readFields(blocks[mi + 1].lines, TASK_KEYS) : {};
     f = { ...task, ...readFields(blocks[mi].lines, keys) };
     if (!isPlaceholderTitle(blocks[mi].title)) f.title = blocks[mi].title;
   } else f = formFields(text, keys);

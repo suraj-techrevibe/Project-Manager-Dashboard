@@ -9,7 +9,7 @@ const btn = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-
 const errText = (e: any) => e?.response?.data?.message || e?.message || 'failed';
 
 /**
- * Creates goals, plans, milestones, tasks and system designs from one filled template.
+ * Creates goals, plans, tasks and system designs from one filled template.
  * Plan tasks are the plan's own task lists (the same ones the plan editor shows), not Taskmandu tickets.
  */
 export default function PlanImportModal({ businesses, onClose, onDone }: { businesses: PmBusiness[]; onClose: () => void; onDone: (r: { summary: string; failures: string[] }) => void }) {
@@ -60,7 +60,7 @@ export default function PlanImportModal({ businesses, onClose, onDone }: { busin
         made.plans++; made.tasks += p.tasks.length;
         for (const [i, m] of p.milestones.entries()) {
           try { await pmApi.createRoadmapItem(r.data.plan.id, { title: m.title, goal_id: goalId, target_date: m.target_date, status: m.status, success_measure: m.success_measure, description: m.description ?? null, task_details: m.task_details, item_type: 'milestone', sequence: i }); made.milestones++; }
-          catch (e) { failures.push(`Milestone "${m.title}" in plan "${p.title}": ${errText(e)}`); }
+          catch (e) { failures.push(`Task "${m.title}" in plan "${p.title}": ${errText(e)}`); }
         }
       } catch (e) { failures.push(`Plan "${p.title}": ${errText(e)}`); }
     }
@@ -73,7 +73,7 @@ export default function PlanImportModal({ businesses, onClose, onDone }: { busin
     }
 
     setSaving(false);
-    const parts = [[made.goals, 'goal'], [made.plans, 'plan'], [made.milestones, 'milestone'], [made.tasks, 'plan task'], [made.systems, 'system design']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);
+    const parts = [[made.goals, 'goal'], [made.plans, 'plan'], [made.milestones, 'task'], [made.tasks, 'plan task'], [made.systems, 'system design']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);
     onDone({ summary: parts.length ? `Created ${parts.join(', ')}.` : 'Nothing was created.', failures });
   }
 
@@ -91,10 +91,10 @@ export default function PlanImportModal({ businesses, onClose, onDone }: { busin
     <textarea aria-label="Template" className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-900" rows={16} value={text} onChange={e => setText(e.target.value)} spellCheck={false}/>
     {untouched && <p className="mt-2 text-xs text-slate-500">This is the blank template. Copy it, or replace it with a filled one.</p>}
     {parsed && counts && <section className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
-      <p className="font-semibold text-slate-800">Will create: {counts.goals} goal{counts.goals === 1 ? '' : 's'}, {counts.plans} plan{counts.plans === 1 ? '' : 's'}, {counts.milestones} milestone{counts.milestones === 1 ? '' : 's'}, {counts.tasks} plan task{counts.tasks === 1 ? '' : 's'}, {counts.systems} system design{counts.systems === 1 ? '' : 's'} ({counts.screens} screen{counts.screens === 1 ? '' : 's'}/page{counts.screens === 1 ? '' : 's'})</p>
+      <p className="font-semibold text-slate-800">Will create: {counts.goals} goal{counts.goals === 1 ? '' : 's'}, {counts.plans} plan{counts.plans === 1 ? '' : 's'}, {counts.milestones} task{counts.milestones === 1 ? '' : 's'}, {counts.systems} system design{counts.systems === 1 ? '' : 's'} ({counts.screens} screen{counts.screens === 1 ? '' : 's'}/page{counts.screens === 1 ? '' : 's'})</p>
       <ul className="space-y-1 text-xs text-slate-600">
-        {parsed.goals.map((g, i) => <li key={'g' + i}><b className="text-slate-800">Goal:</b> {g.title}{g.business ? ` · ${g.business}` : ''}<ul className="ml-4 list-disc">{g.plans.map((p, j) => <li key={j}>Plan: {p.title} ({p.milestones.length} milestones, {p.tasks.length} tasks)</li>)}</ul></li>)}
-        {parsed.loosePlans.map((p, i) => <li key={'p' + i}><b className="text-slate-800">Plan (no goal):</b> {p.title} ({p.milestones.length} milestones, {p.tasks.length} tasks)</li>)}
+        {parsed.goals.map((g, i) => <li key={'g' + i}><b className="text-slate-800">Goal:</b> {g.title}{g.business ? ` · ${g.business}` : ''}<ul className="ml-4 list-disc">{g.plans.map((p, j) => <li key={j}>Plan: {p.title} ({p.milestones.length} tasks)</li>)}</ul></li>)}
+        {parsed.loosePlans.map((p, i) => <li key={'p' + i}><b className="text-slate-800">Plan (no goal):</b> {p.title} ({p.milestones.length} tasks)</li>)}
         {parsed.systems.map((s, i) => <li key={'s' + i}><b className="text-slate-800">System:</b> {s.name} · {s.system_type === 'website' ? 'website' : 'admin dashboard'} ({s.structure.length} {s.system_type === 'website' ? 'pages' : 'screens'})</li>)}
       </ul>
       {[...parsed.warnings, ...businessWarnings].length > 0 && <ul className="list-disc space-y-0.5 rounded-lg bg-amber-50 p-2 pl-6 text-xs text-amber-800">{[...parsed.warnings, ...businessWarnings].map((w, i) => <li key={i}>{w}</li>)}</ul>}

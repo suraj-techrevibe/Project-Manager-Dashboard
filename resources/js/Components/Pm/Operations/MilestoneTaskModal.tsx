@@ -6,8 +6,8 @@ import TaskDetail from '../Projects/TaskDetail';
 import type { Employee, Project } from '../../../types/pm';
 
 /** The whole Taskmandu task behind a milestone: fields, owners, subtasks, files and comments. */
-export default function MilestoneTaskModal({ projectId, taskId, employees, onSettings, onClose }: {
-  projectId: string; taskId: string; employees: Employee[]; onSettings: () => void; onClose: () => void;
+export default function MilestoneTaskModal({ projectId, taskId, employees, onRemove, onClose }: {
+  projectId: string; taskId: string; employees: Employee[]; onRemove: () => void; onClose: () => void;
 }) {
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState('');
@@ -25,9 +25,9 @@ export default function MilestoneTaskModal({ projectId, taskId, employees, onSet
   return <Modal show maxWidth="2xl" onClose={onClose}>
     <div className="flex max-h-[85vh] flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
-        <h3 className="font-semibold text-slate-900">Milestone task</h3>
+        <h3 className="font-semibold text-slate-900">Task</h3>
         <span className="flex gap-2">
-          <button type="button" className={button} onClick={onSettings}>Milestone settings</button>
+          <button type="button" className={button} onClick={onRemove}>Remove from plan</button>
           <button type="button" className={button} onClick={onClose}>Close</button>
         </span>
       </div>

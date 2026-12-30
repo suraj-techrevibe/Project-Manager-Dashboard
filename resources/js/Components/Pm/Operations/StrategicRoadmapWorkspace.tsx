@@ -116,12 +116,12 @@ export default function StrategicRoadmapWorkspace() {
     setEditingPlan(p.id); openForm(setPlanForm, { title:p.title, business_id:p.business_id ? String(p.business_id) : '', goal_id:p.goal_id ? String(p.goal_id) : '', goal_ids:(p.goal_ids || []).map(String), start_date:p.start_date || '', target_date:p.target_date || '', priority:p.priority, objective:p.objective || '', background:p.background || '', proposed_approach:p.proposed_approach || '', expected_outcomes:p.expected_outcomes || '', risks:p.risks || '' });
   };
   const removePlan = async (p: PmOperationPlan) => {
-    if (!window.confirm(`Delete plan "${p.title}" and its roadmap milestones?`)) return;
+    if (!window.confirm(`Delete plan "${p.title}" and its roadmap tasks?`)) return;
     try { await pmApi.deleteOperationPlan(p.id); await load(); } catch (e: any) { setError(e?.response?.data?.message || 'Unable to delete plan.'); }
   };
   const tickMilestone = async (p: PmOperationPlan, m: PmRoadmapItem, done: boolean) => {
     try { await pmApi.updateRoadmapItem(p.id, m.id, { status: done ? 'completed' : 'planned' }); await load(true); }
-    catch (e: any) { setError(e?.response?.data?.message || 'Unable to update milestone.'); }
+    catch (e: any) { setError(e?.response?.data?.message || 'Unable to update task.'); }
   };
   const tickTask = async (p: PmOperationPlan, index: number, item: number, text: string, done: boolean) => {
     try { await pmApi.tickOperationPlan(p.id, { kind: 'task', index, item, text, done }); await load(true); }
@@ -136,20 +136,20 @@ export default function StrategicRoadmapWorkspace() {
   const saveMilestone = async () => {
     if (!milestoneForm) return;
     const { plan, id, title, goal_id, target_date, status, success_measure, description, task } = milestoneForm;
-    if (!title.trim()) return setFormError('Enter a milestone title.');
+    if (!title.trim()) return setFormError('Enter a task title.');
     const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: target_date || null, status, success_measure: success_measure || null, description: description || null, task_details: { ...task, subtasks: (task.subtasks ?? []).filter(s => s.title.trim()) } };
     setSaving(true); setFormError('');
     try {
       if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
       else await pmApi.createRoadmapItem(plan.id, { ...data, item_type: 'milestone', sequence: Math.max(-1, ...(plan.roadmap_items || []).map(m => m.sequence)) + 1 });
       setMilestoneForm(null); await load(true);
-    } catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to save milestone.'); }
+    } catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to save task.'); }
     finally { setSaving(false); }
   };
   const removeMilestone = async () => {
-    if (!milestoneForm?.id || !window.confirm(`Delete milestone "${milestoneForm.title}"?`)) return;
+    if (!milestoneForm?.id || !window.confirm(`Delete task "${milestoneForm.title}"?`)) return;
     try { await pmApi.deleteRoadmapItem(milestoneForm.plan.id, milestoneForm.id); setMilestoneForm(null); await load(true); }
-    catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to delete milestone.'); }
+    catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to delete task.'); }
   };
 
   const goalEditor = goalForm && <PopupForm title={editingGoal ? 'Edit goal' : 'New goal'} dirty={dirty(goalForm)} saving={saving} saveLabel="Save goal" error={formError} onSave={() => void saveGoal()} onClose={() => { setGoalForm(null); setEditingGoal(null); }}>
@@ -213,7 +213,11 @@ export default function StrategicRoadmapWorkspace() {
   const reorder = async (plan: PmOperationPlan, ids: number[]) => {
     const all = milestonesOf(plan);
     let next = 0;
-    const moved = all.map((m, i) => ({ ...(ids.includes(m.id) ? all.find(x => x.id === ids[next++])! : m), sequence: i }));
+    const moved = all.map((m, i) => {
+      if (!ids.includes(m.id)) return { ...m, sequence: i };
+      const id = ids[next++];
+      return { ...all.find(x => x.id === id)!, sequence: i };
+    });
     setPlans(list => list.map(p => p.id === plan.id ? { ...p, roadmap_items: moved } : p));
     try { await pmApi.reorderRoadmapItems(plan.id, ids); }
     catch (e: any) { await load(true); setError(e?.response?.data?.message || 'Unable to save the new order.'); }
@@ -238,7 +242,7 @@ export default function StrategicRoadmapWorkspace() {
 
   const createPicked = () => {
     const ready = pickedRows.filter(r => !r.milestone.task && !week.items[r.milestone.id] && !isClosed(r.milestone)).map(r => r.milestone.id);
-    if (!ready.length) return setError('Nothing to create: the selected milestones are finished, already tasks, or in the weekly plan (send those from Plan manager).');
+    if (!ready.length) return setError('Nothing to create: the selected tasks are finished, already in Taskmandu, or in the weekly plan (send those from Plan manager).');
     setError(''); setBulk(ready.slice(0, 30));
   };
 
@@ -287,21 +291,21 @@ export default function StrategicRoadmapWorkspace() {
           {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
           <span className="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>
           <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} disabled={!!m.task} title={m.task ? `Follows the task (${m.task.status})` : undefined} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
-          <button type="button" title="Edit milestone" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
+          <button type="button" title="Edit task" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
           {m.id === nextId && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Next</span>}
           {week.items[m.id] && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}
           {m.target_date && <span className={`shrink-0 text-xs ${m.status!=='completed' && m.status!=='cancelled' && m.target_date < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(m.target_date)}</span>}
           {(m.task_details?.owner_name || m.task_details?.due_date) && <span className="shrink-0 text-xs text-slate-500">{[m.task_details.owner_name, m.task_details.due_date && `task due ${shortDate(m.task_details.due_date)}`].filter(Boolean).join(' · ')}</span>}
           {m.task
             ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
-            : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Create task</button>}
+            : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
           <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
         </div>}/>
         {tasks.map((t) => { const ti = p.proposed_tasks.indexOf(t); return <div key={ti}>
           <p className="text-xs font-semibold text-slate-600">{t.title}</p>
           {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
         </div>; })}
-        <button className={smallClass} onClick={()=>editMilestone(p, undefined, goal?.id)}>+ Add milestone</button>
+        <button className={smallClass} onClick={()=>editMilestone(p, undefined, goal?.id)}>+ Add task</button>
       </div>}
     </div>;
   };
@@ -318,11 +322,11 @@ export default function StrategicRoadmapWorkspace() {
       <div className="flex gap-2"><button className={buttonClass} onClick={()=>{setImportNote(null);setImportOpen(true);}}>Import from template</button><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button><button className={buttonClass} onClick={()=>{setEditingPlan(null);openForm(setPlanForm, emptyPlan());}}>+ New plan</button></div>
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      <input aria-label="Search milestones" placeholder="Search milestones" className={filterClass+' min-w-[12rem] flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
+      <input aria-label="Search tasks" placeholder="Search tasks" className={filterClass+' min-w-[12rem] flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
       <select aria-label="Status" className={filterClass+" pr-8"} value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="all">Any status</option><option value="open">Not finished</option><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
       <select aria-label="Owner" className={filterClass+" pr-8"} value={filters.owner} onChange={e=>setFilters({...filters,owner:e.target.value})}><option value="all">Any owner</option><option value="none">No owner</option>{owners.map(o=><option key={o} value={o}>{o}</option>)}</select>
       <select aria-label="Due" className={filterClass+" pr-8"} value={filters.due} onChange={e=>setFilters({...filters,due:e.target.value})}><option value="all">Any due date</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option><option value="none">No date</option></select>
-      <select aria-label="Sort milestones" className={filterClass+" pr-8"} value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value as MilestoneSort})}><option value="sequence">My order (drag)</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select>
+      <select aria-label="Sort tasks" className={filterClass+" pr-8"} value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value as MilestoneSort})}><option value="sequence">My order (drag)</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select>
       {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
       <button className={buttonClass} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
     </div>
@@ -334,7 +338,7 @@ export default function StrategicRoadmapWorkspace() {
       <button className={primaryClass} disabled={!pickedRows.length || pushing || !staffReady} onClick={()=>void addToWeek()}>{pushing ? 'Adding…' : 'Add to weekly plan'}</button>
       <button className={primaryClass} disabled={!pickedRows.length || !staffReady} onClick={createPicked}>Create in Taskmandu…</button>
     </div>}
-    {bulk && staffReady && <TaskComposerModal heading="Create milestones as tasks" maxTasks={bulk.length}
+    {bulk && staffReady && <TaskComposerModal heading="Send to Taskmandu" maxTasks={bulk.length}
       initial={allRows.filter(r => bulk.includes(r.milestone.id)).map(r => ({ uid: `m${r.milestone.id}`, ...draftFor(r.plan, r.milestone, r.goal) }))}
       onClose={() => { setBulk(null); stopSelecting(); }}
       onCreated={({ results, tickets }) => {
@@ -353,8 +357,11 @@ export default function StrategicRoadmapWorkspace() {
     }}/>}
     {goalEditor}{planEditor}
     {taskView && <MilestoneTaskModal projectId={taskView.milestone.task!.project_id!} taskId={taskView.milestone.task!.task_id!} employees={employees}
-      onSettings={() => { editSettings(taskView.plan, taskView.milestone); setTaskView(null); }} onClose={() => { setTaskView(null); void load(true); }}/>}
-    {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit milestone' : 'New milestone'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save milestone" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
+      onRemove={() => {
+        if (!window.confirm(`Remove "${taskView.milestone.title}" from this plan? The Taskmandu task is kept.`)) return;
+        void pmApi.deleteRoadmapItem(taskView.plan.id, taskView.milestone.id).then(() => { setTaskView(null); void load(true); }).catch(() => setError('Unable to remove the task.'));
+      }} onClose={() => { setTaskView(null); void load(true); }}/>}
+    {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit task' : 'New task'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save task" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
       extra={milestoneForm.id ? <button type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50" onClick={() => void removeMilestone()}>Delete</button> : undefined}>
       <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
       <PasteFill template={MILESTONE_TEMPLATE} onFill={t => { const r = fillMilestoneForm(t, goals); setMilestoneForm(f => f && ({ ...f, ...r.patch, task: { ...f.task, ...r.task,
@@ -369,7 +376,7 @@ export default function StrategicRoadmapWorkspace() {
           onDescription={description=>setMilestoneForm(f => f && ({ ...f, description }))} onTask={patch=>setMilestoneForm(f => f && ({ ...f, task: { ...f.task, ...patch } }))}/>
       </div>
     </PopupForm>}
-    {taskFor && staffReady && <TaskComposerModal heading={`Create task · ${taskFor.milestone.title}`} maxTasks={1} initial={[draftFor(taskFor.plan, taskFor.milestone, taskFor.goal)]} onClose={()=>setTaskFor(null)}
+    {taskFor && staffReady && <TaskComposerModal heading={`Send to Taskmandu · ${taskFor.milestone.title}`} maxTasks={1} initial={[draftFor(taskFor.plan, taskFor.milestone, taskFor.goal)]} onClose={()=>setTaskFor(null)}
       onCreated={({ results }) => {
         const result = results[0];
         const { plan, milestone } = taskFor;
@@ -387,7 +394,7 @@ export default function StrategicRoadmapWorkspace() {
 
       <section className="rounded-2xl border border-slate-200 bg-white">
         <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({shownGoals.length})</h3>
-        {!shownGoals.length && <p className="px-4 py-5 text-sm text-slate-500">{narrowed ? 'No goal has a matching milestone.' : 'No goals yet.'}</p>}
+        {!shownGoals.length && <p className="px-4 py-5 text-sm text-slate-500">{narrowed ? 'No goal has a matching task.' : 'No goals yet.'}</p>}
         <ul className="divide-y divide-slate-100">{shownGoals.map(({ g, summary }) => <li key={g.id} className="px-4 py-2.5">
           <Row open={narrowed || selecting || !!open['g'+g.id]} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
           {(narrowed || selecting || open['g'+g.id]) && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
@@ -396,7 +403,7 @@ export default function StrategicRoadmapWorkspace() {
             <p className="text-xs text-slate-500">{g.start_date||'Start TBD'} → {g.target_date||'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
             <div className="flex gap-2"><button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button><button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button></div>
             {groupsFor(g.id).map(x => planGroup(x.p, x.milestones, x.tasks, g))}
-            {!groupsFor(g.id).length && <p className="text-xs text-slate-500">No plan yet. Add one with “+ New plan”, or tag a milestone to this goal.</p>}
+            {!groupsFor(g.id).length && <p className="text-xs text-slate-500">No plan yet. Add one with “+ New plan”, or tag a task to this goal.</p>}
           </div>}
         </li>)}</ul>
       </section>
@@ -435,6 +442,6 @@ function HealthTracker({ milestones, goals, summaries }: { milestones: PmRoadmap
   return <section aria-label="Health tracker" className="rounded-2xl border border-slate-200 bg-white p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress <span className="font-normal text-slate-500">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
     <div className="mt-2"><ProgressBar summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
-    {next && <p className="mt-2 text-xs text-slate-500">Next milestone: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
+    {next && <p className="mt-2 text-xs text-slate-500">Next task: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
   </section>;
 }
