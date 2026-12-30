@@ -181,13 +181,20 @@ export default function TaskDetail({
   }
 
   const touch = <T,>(fn: (v: T) => void) => (v: T) => { setTouched(true); fn(v); };
-  const ownerSel = (ids: string[], on: (ids: string[]) => void, label: string) => (
-    <select aria-label={label} className={inputCls} value={ids[0] ?? ''} onChange={(e) => on(e.target.value ? [e.target.value] : [])}>
-      <option value="">{label}…</option>
-      {ids[0] && !employees.some((x) => x.employeeId === ids[0]) && <option value={ids[0]}>{nameFor(ids[0])}</option>}
-      {employees.map((x) => <option key={x.employeeId} value={x.employeeId}>{x.name}</option>)}
-    </select>
-  );
+  // Taskmandu may store an assignee as the employeeId OR the Mongo _id. Match either form so the select
+  // shows the person's name, never the raw id; an id nobody matches shows as "Unknown user".
+  const matchEmployee = (id?: string) => (id ? employees.find((x) => x.employeeId === id || (!!x.id && x.id === id)) : undefined);
+  const ownerSel = (ids: string[], on: (ids: string[]) => void, label: string) => {
+    const current = ids[0] ?? '';
+    const hit = matchEmployee(current);
+    return (
+      <select aria-label={label} className={inputCls} value={hit ? hit.employeeId : current} onChange={(e) => on(e.target.value ? [e.target.value] : [])}>
+        <option value="">{label}…</option>
+        {current && !hit && <option value={current}>{employees.length ? `Unknown user (${current.slice(0, 6)}…)` : 'Loading name…'}</option>}
+        {employees.map((x) => <option key={x.employeeId} value={x.employeeId}>{x.name}</option>)}
+      </select>
+    );
+  };
   const patchRow = (x: SubTask, p: Partial<SubDraft>) => { setTouched(true); setSubD((m) => ({ ...m, [x._id]: { ...(m[x._id] ?? subDraft(x)), ...p } })); };
   const patchNew = (key: string, p: Partial<NewSub>) => { setTouched(true); setNewSubs((list) => list.map((v) => (v.key === key ? { ...v, ...p } : v))); };
   const statusSel = (v: TaskStatus, on: (s: TaskStatus) => void, disabled = false) => (
