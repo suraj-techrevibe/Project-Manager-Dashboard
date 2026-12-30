@@ -172,14 +172,14 @@ class PmOperationWorkspaceTest extends TestCase
         $goalC = $this->postJson('/pm/api/operation/goals', ['title' => 'Goal C'])->assertCreated()->json('goal.id');
 
         $this->postJson('/pm/api/operation/goals/reorder', ['ids' => [$goalC, $goalA]])->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame([$goalC, $goalB, $goalA], \\App\\Models\\PmOperationGoal::query()->orderBy('sequence')->pluck('id')->all());
+        $this->assertSame([$goalC, $goalB, $goalA], \App\Models\PmOperationGoal::query()->orderBy('sequence')->pluck('id')->all());
 
         $planA = $this->postJson('/pm/api/operation/plans', ['title' => 'Plan A'])->assertCreated()->json('plan.id');
         $planB = $this->postJson('/pm/api/operation/plans', ['title' => 'Plan B'])->assertCreated()->json('plan.id');
         $planC = $this->postJson('/pm/api/operation/plans', ['title' => 'Plan C'])->assertCreated()->json('plan.id');
 
         $this->postJson('/pm/api/operation/plans/reorder', ['ids' => [$planC, $planA]])->assertOk()->assertJsonPath('ok', true);
-        $this->assertSame([$planC, $planB, $planA], \\App\\Models\\PmOperationPlan::query()->orderBy('sequence')->pluck('id')->all());
+        $this->assertSame([$planC, $planB, $planA], \App\Models\PmOperationPlan::query()->orderBy('sequence')->pluck('id')->all());
 
         $this->postJson('/pm/api/operation/goals/reorder', ['ids' => [$goalA, 999999]])->assertStatus(409);
         Http::assertNothingSent();
