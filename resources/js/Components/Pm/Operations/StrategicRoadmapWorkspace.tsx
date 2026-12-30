@@ -344,7 +344,7 @@ export default function StrategicRoadmapWorkspace() {
     };
   };
 
-  const planGroup = (p: PmOperationPlan, milestones: PmRoadmapItem[], tasks: PmOperationPlan['proposed_tasks'], goal: PmOperationGoal | null) => {
+  const planGroup = (p: PmOperationPlan, milestones: PmRoadmapItem[], goal: PmOperationGoal | null) => {
     const key = `${goal?.id ?? 'none'}:${p.id}`;
     const shown = !open[key] && dragging !== 'plan';
     const visible = applyFilters(milestones, filters, today);
@@ -382,10 +382,6 @@ export default function StrategicRoadmapWorkspace() {
             : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
           <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
         </div>}/>
-        {tasks.map((t) => { const ti = p.proposed_tasks.indexOf(t); return <div key={ti}>
-          <p className="text-xs font-semibold text-slate-600">{t.title}</p>
-          {checklistOf(t).map((c, ci) => <label key={ci} className="mt-1 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={c.done} onChange={e=>void tickTask(p, ti, ci, c.text, e.target.checked)}/><span className={c.done?'text-slate-400 line-through':'text-slate-800'}>{c.text}</span></label>)}
-        </div>; })}
         <button className={smallClass} onClick={()=>editMilestone(p, undefined, goal?.id)}>+ Add task</button>
       </div>}
     </div>;
@@ -512,7 +508,7 @@ export default function StrategicRoadmapWorkspace() {
                       rowClassName="py-1"
                       onReorder={ids => void reorderPlans(ids)}
                       onDragState={a => setDragging(a ? 'plan' : null)}
-                      render={item => planGroup(item.p, item.milestones, item.tasks, g)}
+                      render={item => planGroup(item.p, item.milestones, g)}
                     />
                   : <p className="text-xs text-slate-500">No plan yet. Use “+ New plan” to create the first plan for this goal.</p>}
               </div>}
@@ -530,7 +526,7 @@ export default function StrategicRoadmapWorkspace() {
           rowClassName="py-1"
           onReorder={ids => void reorderPlans(ids)}
           onDragState={a => setDragging(a ? 'plan' : null)}
-          render={item => planGroup(item.p, item.milestones, item.tasks, null)}
+          render={item => planGroup(item.p, item.milestones, null)}
         />
       </section>}
     </>}
