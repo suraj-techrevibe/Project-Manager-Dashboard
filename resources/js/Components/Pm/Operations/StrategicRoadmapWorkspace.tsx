@@ -77,6 +77,11 @@ export default function StrategicRoadmapWorkspace() {
     finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const refresh = () => { void load(true); };
+    window.addEventListener('pm:operations-imported', refresh);
+    return () => window.removeEventListener('pm:operations-imported', refresh);
+  }, []);
 
   const visibleGoals = useMemo(() => businessFilter === 'all' ? goals : goals.filter(g => String(g.business_id ?? 'none') === businessFilter), [goals, businessFilter]);
   const visiblePlans = useMemo(() => businessFilter === 'all' ? plans : plans.filter(p => String(p.business_id ?? 'none') === businessFilter || goals.some(g => g.business_id === Number(businessFilter) && ((p.goal_id === g.id) || (p.goal_ids || []).includes(g.id)))), [plans, goals, businessFilter]);
