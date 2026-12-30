@@ -259,7 +259,7 @@ export default function StrategicRoadmapWorkspace() {
     .map(p => ({ p, milestones: milestonesOf(p).filter(m => m.goal_id === goalId), tasks: p.goal_id === goalId ? p.proposed_tasks : [] }))
     .filter(x => x.milestones.length || x.p.goal_id === goalId);
   /** Anything no goal would show: untagged milestones, and plans with nothing under any goal. */
-  const looseGroups = [...visiblePlans].sort((x,y)=>(x.start_date||'9999').localeCompare(y.start_date||'9999')).map(p => {
+  const looseGroups = sortedPlans.filter(p => visiblePlans.some(v => v.id === p.id)).map(p => {
     const all = milestonesOf(p);
     const milestones = all.filter(m => !m.goal_id || !goalIds.has(m.goal_id));
     const primary = !!p.goal_id && goalIds.has(p.goal_id);
