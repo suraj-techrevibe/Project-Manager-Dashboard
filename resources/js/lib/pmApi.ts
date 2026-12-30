@@ -185,6 +185,7 @@ export const pmApi = {
   // Independent system planning specifications (separate from legacy goals/plans).
   systemSpecifications: () => api.get<{ specifications: SystemSpecification[] }>('/system-specifications'),
   createSystemSpecification: (data: SystemSpecificationInput) => api.post<{ specification: SystemSpecification }>('/system-specifications', data),
+  convertSystemSpecification: (id: number, data: { goal: Record<string, unknown>; plan: Record<string, unknown>; milestones: Record<string, unknown>[]; open_questions?: string[] }) => api.post<{ conversion: SystemSpecificationConversion; goal: { id: number; title: string }; plan: { id: number; title: string }; milestones_created: number }>(`/system-specifications/${id}/convert`, data),
   updateSystemSpecification: (id: number, data: SystemSpecificationInput) => api.patch<{ specification: SystemSpecification }>(`/system-specifications/${id}`, data),
   deleteSystemSpecification: (id: number) => api.delete<{ deleted: boolean }>(`/system-specifications/${id}`),
 
