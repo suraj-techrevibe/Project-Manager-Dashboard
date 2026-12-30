@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { matchByName } from '../../../lib/planImport';
-import { TASK_PRIORITIES, type Employee, type PmMilestoneSubtask, type PmMilestoneTask, type Project } from '../../../types/pm';
+import { TASK_PRIORITIES, type Employee, type PmMilestoneTask, type Project } from '../../../types/pm';
 import TaskForm, { taskInputCls } from '../TaskForm';
 
 const label = 'block text-xs text-slate-600';
@@ -14,14 +14,12 @@ export default function MilestoneTaskFields({ title, onTitle, description, onDes
 }) {
   const ownerId = (id?: string | null, name?: string | null) => id || matchByName(employees, name)?.employeeId || '';
   const projectId = task.project_id || matchByName(projects, task.project_name)?._id || '';
-  const subtasks = task.subtasks ?? [];
-  const change = (i: number, patch: Partial<PmMilestoneSubtask>) => onTask({ subtasks: subtasks.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   const pick = (id: string) => ({ owner_id: id || null, owner_name: employees.find(e => e.employeeId === id)?.name ?? null });
   const ownerSelect = (id: string, aria: string, set: (v: string) => void) => <select aria-label={aria} className={`${taskInputCls} w-full`} value={id} onChange={e => set(e.target.value)}>
     <option value="">Owner…</option>{employees.map(e => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}
   </select>;
   const unknown = [
-    ...(employees.length ? [task, ...subtasks].filter(x => x.owner_name && !ownerId(x.owner_id, x.owner_name)).map(x => `Owner "${x.owner_name}" is not in Taskmandu staff.`) : []),
+    ...(employees.length ? [task].filter(x => x.owner_name && !ownerId(x.owner_id, x.owner_name)).map(x => `Owner "${x.owner_name}" is not in Taskmandu staff.`) : []),
     ...(projects.length && task.project_name && !projectId ? [`Project "${task.project_name}" was not found.`] : []),
   ];
 
@@ -42,13 +40,6 @@ export default function MilestoneTaskFields({ title, onTitle, description, onDes
       <label className={`${label} md:col-span-2`}>Notes / how to test<textarea className={`${taskInputCls} w-full`} rows={2} value={task.notes ?? ''} onChange={e => onTask({ notes: e.target.value })}/></label>
     </div>}
     notices={unknown.length > 0 ? <p className="mt-2 text-xs text-amber-700">{[...new Set(unknown)].join(' ')}</p> : undefined}
-    subtaskCols="md:grid-cols-[1fr_180px_140px_auto]"
-    onAddSubtask={() => onTask({ subtasks: [...subtasks, { title: '' }] })}
-    subtasks={subtasks.map((s, i) => ({ key: i, cells: [
-      <input aria-label="Subtask" className={`${taskInputCls} w-full`} placeholder="Action Item" value={s.title} onChange={e => change(i, { title: e.target.value })}/>,
-      ownerSelect(ownerId(s.owner_id, s.owner_name), 'Subtask owner', v => change(i, pick(v))),
-      <input aria-label="Subtask due date" type="date" className={`${taskInputCls} w-full`} value={s.due_date ?? ''} onChange={e => change(i, { due_date: e.target.value || null })}/>,
-      <button type="button" className="text-sm text-red-600" onClick={() => onTask({ subtasks: subtasks.filter((_, k) => k !== i) })}>Remove</button>,
-    ] }))}
+
   />;
 }
