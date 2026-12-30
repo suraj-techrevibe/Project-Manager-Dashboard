@@ -171,7 +171,7 @@ export default function SystemSpecificationConversionModal({ specification, onCl
 
   const dirty = JSON.stringify(draft) !== initial.current;
   return <PopupForm title={'Convert ' + specification.name + ' to Goals & Plans'} dirty={dirty} saving={saving} saveLabel="Create goal, plan and milestones" error={error} onSave={() => void save()} onClose={onClose}
-    extra={<span className="text-xs text-emerald-700">Built from saved system design · No AI</span>}
+    extra={<span className="text-xs text-emerald-700">Built from saved system design · No AI</span>}>
     <>
       <p className="mb-3 text-xs text-slate-500">Review and edit the proposal before saving. Nothing is created in Goals & Plans until you press Create. No Taskmandu tickets are sent at this stage.</p>
       <section className="space-y-3 rounded-xl border border-slate-200 p-3">
