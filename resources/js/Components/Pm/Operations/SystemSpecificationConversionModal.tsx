@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import PopupForm from './PopupForm';
 import { pmApi, type SystemSpecification, type SystemSpecificationConversion } from '../../../lib/pmApi';
 
