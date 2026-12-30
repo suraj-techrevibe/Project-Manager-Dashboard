@@ -15,6 +15,11 @@ class PmSystemSpecification extends Model
         return $this->belongsTo(PmBusiness::class, 'business_id');
     }
 
+    public function conversion(): HasOne
+    {
+        return $this->hasOne(PmSystemSpecificationConversion::class, 'specification_id');
+    }
+
     protected $casts = [
         'structure' => 'array',
         'references' => 'array',
