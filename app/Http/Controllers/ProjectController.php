@@ -61,7 +61,7 @@ class ProjectController extends Controller
             return $this->fail($e);
         }
 
-        return response()->json(['projects' => array_map(fn ($p) => $this->present($p), $projects)]);
+        return response()->json(['projects' => app(\App\Services\Pm\ArchiveService::class)->stub(array_map(fn ($p) => $this->present($p), $projects))]);
     }
 
     public function show(string $project): JsonResponse

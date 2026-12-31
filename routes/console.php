@@ -9,6 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('pm:sync')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('pm:archive')->dailyAt('02:00')->timezone('Australia/Sydney')->withoutOverlapping();
 Schedule::command('pm:report')->weekdays()->dailyAt('18:00');
 Schedule::command('pm:report --weekly')->fridays()->at('18:30');
 

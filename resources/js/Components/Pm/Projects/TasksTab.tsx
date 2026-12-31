@@ -1,3 +1,4 @@
+import { restoreTask } from '../../../lib/pmArchive';
 import { useState } from 'react';
 import { setUrlParams, useUrlParam } from '../../../lib/urlState';
 import { TaskComposerModal } from '../TaskComposer';
@@ -63,14 +64,21 @@ export default function TasksTab({
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivedLimit, setArchivedLimit] = useState(50);
 
   const openTask = project.tasks.find((t) => t._id === openTaskId) ?? null;
-  const sortedTasks = sort === 'default'
+  const ordered = sort === 'default'
     ? project.tasks
     : [...project.tasks].sort((a, b) => {
         const [key, dir] = sort.split('-') as ['due' | 'created', 'asc' | 'desc'];
         return compareDates(key === 'due' ? a.dueDate : a.createdAt, key === 'due' ? b.dueDate : b.createdAt, dir);
       });
+
+  // Archived tasks stay in project.tasks so totals are unchanged; only this list leaves them out.
+  const archivedTasks = ordered.filter((t) => t.archived);
+  const shownArchived = new Set((showArchived ? archivedTasks.slice(0, archivedLimit) : []).map((t) => t._id));
+  const sortedTasks = ordered.filter((t) => !t.archived || shownArchived.has(t._id));
 
   if (openTask) {
     return (
@@ -128,6 +136,8 @@ export default function TasksTab({
         </div>
         <div className="flex items-center gap-2">
           <SortSelect value={sort} onChange={setSort} options={TASK_SORTS} className="rounded-md border border-slate-200 bg-white px-2 py-1 text-sm text-slate-600" />
+          {archivedTasks.length > 0 && <button type="button" onClick={() => setShowArchived((v) => !v)} className="text-sm text-slate-600 underline">{showArchived ? 'Hide archived' : `Show archived (${archivedTasks.length})`}</button>}
+          {showArchived && archivedTasks.length > archivedLimit && <button type="button" onClick={() => setArchivedLimit((n) => n + 50)} className="text-sm text-slate-600 underline">Show 50 more</button>}
           <button onClick={() => setCreateStatus('Assigned')} className={primaryBtn}>Add task</button>
         </div>
       </div>
@@ -290,6 +300,7 @@ function TaskList({
             return (
               <tr key={t._id} className="border-b border-slate-100 last:border-0">
                 <td className="px-3 py-2">
+                  {t.archived && <button type="button" className="mr-2 rounded border border-slate-300 px-1.5 text-xs text-slate-600" onClick={(e) => { e.stopPropagation(); void restoreTask(t._id); }}>Restore</button>}
                   <button onClick={() => onOpen(t._id)} className="text-left text-slate-900 hover:underline">{t.title}</button>
                 </td>
                 <td className="px-3 py-2">
