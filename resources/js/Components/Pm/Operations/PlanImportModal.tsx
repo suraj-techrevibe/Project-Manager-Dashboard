@@ -24,14 +24,17 @@ export default function PlanImportModal({ businesses, employees = [], projects =
   const businessWarnings = useMemo(() => {
     if (!parsed) return [] as string[];
     const names = new Set([parsed.business, ...parsed.goals.map(g => g.business), ...parsed.systems.map(s => s.business)].filter(Boolean));
-    return [...names].filter(n => !findBusiness(n, businesses)).map(n => `Business "${n}" is not in the PM app, so those items are created without a business.`);
+    return [
+      ...[...names].filter(n => !findBusiness(n, businesses)).map(n => `Business "${n}" is not in the PM app, so those items are created without a business.`),
+      ...(parsed.systems.length ? [`${parsed.systems.length} SYSTEM block${parsed.systems.length === 1 ? ' is' : 's are'} ignored: system designs are no longer part of this app.`] : []),
+    ];
   }, [parsed, businesses]);
 
   const flash = (m: string) => { setNote(m); window.setTimeout(() => setNote(''), 2500); };
 
   async function createAll() {
     if (!parsed || !counts) { setError('Replace the template text with your filled version first.'); return; }
-    if (!counts.goals && !counts.plans && !counts.systems) { setError('Nothing to create yet. Fill in at least one GOAL, PLAN or SYSTEM title.'); return; }
+    if (!counts.goals && !counts.plans) { setError('Nothing to create yet. Fill in at least one GOAL or PLAN title.'); return; }
     setSaving(true); setError('');
     const failures: string[] = [];
     const made = { goals: 0, plans: 0, milestones: 0, tasks: 0, systems: 0 };
@@ -65,12 +68,8 @@ export default function PlanImportModal({ businesses, employees = [], projects =
       } catch (e) { failures.push(`Plan "${p.title}": ${errText(e)}`); }
     }
 
-    for (const s of parsed.systems) {
-      try {
-        await pmApi.createSystemSpecification({ name: s.name, business_id: bizId(s.business), system_type: s.system_type, purpose: s.purpose, structure: s.structure.map(x => ({ title: x.title, description: x.description ?? '', requirements: x.requirements ?? '' })), references: s.references, ideas: s.ideas, discussion_notes: s.discussion_notes });
-        made.systems++;
-      } catch (e) { failures.push(`System "${s.name}": ${errText(e)}`); }
-    }
+    // System designs are no longer part of this app (the System planning tab was replaced by Proposals).
+    if (parsed.systems.length) failures.push(`${parsed.systems.length} SYSTEM block${parsed.systems.length === 1 ? '' : 's'} skipped: system designs are no longer part of this app.`);
 
     setSaving(false);
     const parts = [[made.goals, 'goal'], [made.plans, 'plan'], [made.milestones, 'task'], [made.tasks, 'plan task'], [made.systems, 'system design']].filter(([n]) => (n as number) > 0).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`);

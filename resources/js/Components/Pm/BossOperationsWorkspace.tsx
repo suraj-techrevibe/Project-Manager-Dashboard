@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import StrategicRoadmapWorkspace from './Operations/StrategicRoadmapWorkspace';
-import SystemPlanningWorkspace from './Operations/SystemPlanningWorkspace';
+import ProposalsWorkspace from './Proposals/ProposalsWorkspace';
 
-const tabs = [['roadmap', 'Goals & plans'], ['systems', 'System planning']] as const;
+const tabs = [['roadmap', 'Goals & plans'], ['proposals', 'Proposals']] as const;
 
 /**
- * Strategic roadmap and independent system planning, one at a time.
+ * Strategic roadmap and proposals for the boss and business owners, one at a time.
  * Delivery tasks, weekly capacity planning and QA remain in their existing workspaces.
  */
 export default function BossOperationsWorkspace() {
@@ -16,6 +16,6 @@ export default function BossOperationsWorkspace() {
     </div>
     {/* Both stay mounted so switching tabs does not lose an unsaved form. */}
     <div hidden={tab !== 'roadmap'}><StrategicRoadmapWorkspace /></div>
-    <div hidden={tab !== 'systems'}><SystemPlanningWorkspace /></div>
+    <div hidden={tab !== 'proposals'}><ProposalsWorkspace /></div>
   </div>;
 }

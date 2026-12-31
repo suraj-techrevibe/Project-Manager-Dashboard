@@ -10,6 +10,7 @@ use App\Http\Controllers\PmOperationsController;
 use App\Http\Controllers\PmOperationWorkspaceController;
 use App\Http\Controllers\PmOperationDiscoveryController;
 use App\Http\Controllers\PmSystemSpecificationController;
+use App\Http\Controllers\PmProposalController;
 use App\Http\Controllers\PmAssistantController;
 use App\Http\Controllers\PmAutomationController;
 use App\Http\Controllers\PmDraftController;
@@ -151,6 +152,14 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::patch('{investigation}/findings', [PmInvestigationController::class, 'findings'])->name('findings');
         Route::patch('{investigation}/review', [PmInvestigationController::class, 'review'])->name('review');
         Route::post('{investigation}/transition', [PmInvestigationController::class, 'transition'])->name('transition');
+    });
+
+    Route::prefix('proposals')->name('proposals.')->group(function () {
+        Route::get('/', [PmProposalController::class, 'index'])->name('index');
+        Route::post('/', [PmProposalController::class, 'store'])->name('store');
+        Route::patch('{proposal}', [PmProposalController::class, 'update'])->name('update');
+        Route::delete('{proposal}', [PmProposalController::class, 'destroy'])->name('destroy');
+        Route::post('{proposal}/action', [PmProposalController::class, 'act'])->name('act');
     });
 
     Route::prefix('system-specifications')->name('system-specifications.')->group(function () {

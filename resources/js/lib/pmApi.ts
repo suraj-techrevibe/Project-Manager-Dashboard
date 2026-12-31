@@ -86,6 +86,24 @@ api.interceptors.response.use((res) => {
 
 type P = { project: Project };
 
+export type ProposalStatus = 'draft' | 'submitted' | 'changes_requested' | 'approved' | 'rejected' | 'withdrawn';
+export type ProposalRole = 'boss' | 'business_owner';
+export type ProposalApproval = { state: 'pending' | 'approved' | 'changes_requested' | 'rejected'; at: string | null; by: string | null; comment: string | null };
+export type ProposalReview = { id: number; version: number; actor_role: ProposalRole | 'pm'; actor_name: string | null; action: string; comment: string | null; created_at: string };
+export type ProposalInput = {
+  title: string; business_id: number | null; proposal_type: string; priority: string; audience: ProposalRole[]; prepared_by: string;
+  summary: string; problem: string; proposed_solution: string; deliverables: string; expected_benefit: string; risks: string;
+  budget_amount: string; estimated_hours: string; start_date: string; target_date: string; decision_due: string;
+};
+export type Proposal = {
+  id: number; reference: string | null; business_id: number | null; business?: { id: number; name: string } | null; title: string; proposal_type: string; priority: string;
+  status: ProposalStatus; audience: ProposalRole[]; prepared_by: string | null; summary: string | null; problem: string | null; proposed_solution: string | null;
+  deliverables: string | null; expected_benefit: string | null; risks: string | null; budget_amount: string | null; estimated_hours: number | null;
+  start_date: string | null; target_date: string | null; decision_due: string | null; version: number; submitted_at: string | null; decided_at: string | null;
+  created_at: string; updated_at: string; reviews: ProposalReview[]; approvals: Partial<Record<ProposalRole, ProposalApproval>>;
+};
+export type ProposalAction = { action: 'submit' | 'withdraw' | 'reopen' | 'comment' | 'approve' | 'request_changes' | 'reject'; role?: ProposalRole; actor_name?: string; comment?: string };
+
 export type SystemSpecificationItem = { title: string; description?: string; requirements?: string };
 export type SystemSpecificationReference = { title?: string; url: string; notes?: string };
 export type SystemSpecificationConversion = { id: number; goal_id: number; plan_id: number; created_at: string | null };
@@ -181,6 +199,13 @@ export const pmApi = {
   projectHealth: () => api.get<{ health: any[] }>('/automation/health'),
 
   // Requests and ideas are local records; Taskmandu projects are their business identity.
+
+  // Proposals prepared for the boss and business owners to review and approve.
+  proposals: () => api.get<{ proposals: Proposal[] }>('/proposals'),
+  createProposal: (data: ProposalInput) => api.post<{ proposal: Proposal }>('/proposals', data),
+  updateProposal: (id: number, data: ProposalInput) => api.patch<{ proposal: Proposal }>(`/proposals/${id}`, data),
+  deleteProposal: (id: number) => api.delete<{ deleted: boolean }>(`/proposals/${id}`),
+  proposalAction: (id: number, data: ProposalAction) => api.post<{ proposal: Proposal }>(`/proposals/${id}/action`, data),
 
   // Independent system planning specifications (separate from legacy goals/plans).
   systemSpecifications: () => api.get<{ specifications: SystemSpecification[] }>('/system-specifications'),

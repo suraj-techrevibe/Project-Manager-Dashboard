@@ -489,3 +489,60 @@ export function fillSystemForm(text: string, businesses: PmBusiness[]) {
   if (refs) patch.references = referencesOf(refs, w); if (ideas) patch.ideas = bulletLines(ideas); if (disc) patch.discussion_notes = disc;
   return { patch, filled: Object.keys(patch), warnings: w };
 }
+
+
+// ---- Proposals (paste to fill the proposal form) ----
+export const PROPOSAL_TYPES = ['project', 'feature', 'budget', 'hiring', 'process', 'marketing', 'other'] as const;
+export const PROPOSAL_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+
+export const PROPOSAL_TEMPLATE = `Title: <short proposal title>
+Business: <business name, or blank>
+Type: ${PROPOSAL_TYPES.join(' | ')}
+Priority: ${PROPOSAL_PRIORITIES.join(' | ')}
+Approvers: boss | business owner | both
+Prepared by: <your name>
+Budget: <amount in AUD, numbers only>
+Hours: <estimated hours>
+Start: YYYY-MM-DD
+Target: YYYY-MM-DD
+Decision due: YYYY-MM-DD
+Summary:
+<2 to 4 sentences the reader can decide from>
+Problem:
+<what is wrong or missing today, and who it affects>
+Solution:
+<what you propose to do and how>
+Deliverables:
+<what will be delivered, one per line>
+Benefit:
+<what the business gains, in plain words>
+Risks:
+<what could go wrong and what happens if nothing is done>
+`;
+
+export function fillProposalForm(text: string, businesses: PmBusiness[]) {
+  const w: string[] = [];
+  const f = formFields(text, ['title', 'business', 'type', 'priority', 'approvers', 'prepared by', 'budget', 'hours', 'start', 'target', 'decision due', 'summary', 'problem', 'solution', 'deliverables', 'benefit', 'risks']);
+  const patch: Record<string, string | number | string[] | null> = {};
+  if (f.title) patch.title = cap(f.title, 200);
+  if (f.business) { const b = findBusiness(f.business, businesses); if (b) patch.business_id = b.id; else w.push(`Business "${f.business}" was not found.`); }
+  if (f.type) patch.proposal_type = enumValue(f.type, PROPOSAL_TYPES, 'project', 'Type', w);
+  if (f.priority) patch.priority = enumValue(f.priority, PROPOSAL_PRIORITIES, 'medium', 'Priority', w);
+  if (f.approvers) {
+    const t = f.approvers.toLowerCase();
+    const roles = [/boss/.test(t) || /both/.test(t) ? 'boss' : '', /owner/.test(t) || /both/.test(t) ? 'business_owner' : ''].filter(Boolean);
+    if (roles.length) patch.audience = roles; else w.push(`Approvers: "${f.approvers}" is not boss, business owner or both.`);
+  }
+  if (f['prepared by']) patch.prepared_by = cap(f['prepared by'], 160);
+  if (f.budget) { const n = parseFloat(f.budget.replace(/[^0-9.]/g, '')); if (Number.isFinite(n) && n >= 0) patch.budget_amount = String(n); else w.push(`Budget: "${f.budget}" is not a number, left empty.`); }
+  if (f.hours) { const n = parseInt(f.hours.replace(/[^0-9]/g, ''), 10); if (Number.isFinite(n) && n >= 0) patch.estimated_hours = String(n); else w.push(`Hours: "${f.hours}" is not a number, left empty.`); }
+  const s = dateValue(f.start, 'Start', w); const t = dateValue(f.target, 'Target', w); const d = dateValue(f['decision due'], 'Decision due', w);
+  if (s) patch.start_date = s; if (t) patch.target_date = t; if (d) patch.decision_due = d;
+  if (f.summary) patch.summary = cap(f.summary, 5000);
+  if (f.problem) patch.problem = cap(f.problem, 20000);
+  if (f.solution) patch.proposed_solution = cap(f.solution, 30000);
+  if (f.deliverables) patch.deliverables = cap(f.deliverables, 20000);
+  if (f.benefit) patch.expected_benefit = cap(f.benefit, 20000);
+  if (f.risks) patch.risks = cap(f.risks, 20000);
+  return { patch, filled: Object.keys(patch), warnings: w };
+}
