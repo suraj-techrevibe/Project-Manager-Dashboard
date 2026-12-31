@@ -396,13 +396,24 @@ export default function AllTasksPanel({
 
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-slate-500">
         {anyFilter && <button type="button" className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button>}
-        <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total
-        <label className="flex items-center gap-1.5"><input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} />Include archived in search</label>
-        {archivedIds.size > 0 && !wantsCompleted && <button type="button" className="underline" onClick={() => setShowArchived((v) => !v)}>{showArchived ? 'Hide archived' : `Show archived (${archivedIds.size})`}</button>}
-        {showsArchived && archivedIds.size > archivedLimit && <button type="button" className="underline" onClick={() => setArchivedLimit((n) => n + 50)}>Load 50 more archived</button>}
-        <button type="button" className="underline" onClick={() => void archiveCompleted()}>Archive all completed</button>
-        {archivedIds.size > 0 && <button type="button" className="underline" onClick={() => void restoreAll()}>Restore all</button>}
-        {filterActive && ' · sub-tasks that match your staff filter are highlighted'}</span>
+        <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total{filterActive && ' · matching sub-tasks are highlighted'}</span>
+      </div>
+      <div className="mx-4 mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
+            <span className="text-slate-500">Archive</span><span className="tabular-nums">{archivedIds.size}</span>
+          </span>
+          <button type="button" className={showArchived ? 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700' : btnSecondary} onClick={() => { setShowArchived((v) => !v); setArchivedLimit(50); }}>
+            {showArchived ? 'Hide archived' : 'Show archived'}
+          </button>
+          <button type="button" className={btnSecondary} onClick={() => void archiveCompleted()}>Archive completed</button>
+          {showsArchived && archivedIds.size > archivedLimit && <button type="button" className={btnSecondary} onClick={() => setArchivedLimit((n) => n + 50)}>Load 50 more</button>}
+          {archivedIds.size > 0 && <button type="button" className={btnSecondary} onClick={() => void restoreAll()}>Restore all</button>}
+          <label className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-slate-600">
+            <input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} />Include archived in search
+          </label>
+        </div>
+        {archivedIds.size > 0 && <p className="mt-2 text-xs font-medium text-emerald-700">{archivedIds.size} task(s) archived.</p>}
       </div>
 
       {loading && rows.length === 0 ? (
