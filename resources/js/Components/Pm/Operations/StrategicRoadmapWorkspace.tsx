@@ -4,10 +4,9 @@ import { pmApi, type RoadmapWeek } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
 import PasteFill from './PasteFill';
 import PlanImportModal from './PlanImportModal';
-import { GOAL_TEMPLATE, PLAN_TEMPLATE, MILESTONE_TEMPLATE, fillGoalForm, fillPlanForm, fillMilestoneForm, resolveTaskIds } from '../../../lib/planImport';
+import { GOAL_TEMPLATE, PLAN_TEMPLATE, fillGoalForm, fillPlanForm } from '../../../lib/planImport';
 import { TaskComposerModal, useTaskContext } from '../TaskComposer';
-import MilestoneTaskFields from './MilestoneTaskFields';
-import MilestoneTaskModal from './MilestoneTaskModal';
+import PlanTaskEditor from './PlanTaskEditor';
 import GoalBudget from './GoalBudget';
 import HoursPlanner from './HoursPlanner';
 import { DEFAULT_NPR_PER_AUD, aud, goalMoney, goalTasks, hoursShort, taskHours } from '../../../lib/goalBudget';
@@ -34,7 +33,6 @@ type PlanForm = {
 };
 const emptyGoal = (): GoalForm => ({ title: '', business_id: '', description: '', goal_type: 'business_goal', start_date: '', target_date: '', priority: 'high', status: 'active', source_notes: '', price: '', gst_included: true, margin_pct: '', other_costs: '', npr_per_aud: String(DEFAULT_NPR_PER_AUD) });
 const emptyPlan = (): PlanForm => ({ title: '', business_id: '', goal_id: '', goal_ids: [], start_date: '', target_date: '', priority: 'high', objective: '', background: '', proposed_approach: '', expected_outcomes: '', risks: '', resource_requirements: '' });
-type MilestoneForm = { plan: PmOperationPlan; id: number | null; title: string; goal_id: string; target_date: string; status: PmRoadmapItem['status']; success_measure: string; description: string; task: PmMilestoneTask };
 const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900';
 const buttonClass = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50';
 const primaryClass = 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700';
@@ -52,7 +50,6 @@ export default function StrategicRoadmapWorkspace() {
   const [planForm, setPlanForm] = useState<PlanForm | null>(null);
   const [editingPlan, setEditingPlan] = useState<number | null>(null);
   const { employees, projects: taskProjects, ready: staffReady } = useTaskContext();
-  const [milestoneForm, setMilestoneForm] = useState<MilestoneForm | null>(null);
   const [formError, setFormError] = useState('');
   const [importOpen, setImportOpen] = useState(false);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -191,31 +188,8 @@ export default function StrategicRoadmapWorkspace() {
     try { await pmApi.updateRoadmapItem(p.id, m.id, { status: done ? 'completed' : 'planned' }); await load(true); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to update task.'); }
   };
-  const [taskView, setTaskView] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem } | null>(null);
-  const editMilestone = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) =>
-    m?.task?.project_id && m.task.task_id ? setTaskView({ plan, milestone: m }) : editSettings(plan, m, goalId);
-  const editSettings = (plan: PmOperationPlan, m?: PmRoadmapItem, goalId?: number) => openForm<MilestoneForm>(setMilestoneForm, {
-    plan, id: m?.id ?? null, title: m?.title ?? '', goal_id: m?.goal_id ? String(m.goal_id) : goalId ? String(goalId) : '', target_date: m?.target_date ?? '', status: m?.status ?? 'planned', success_measure: m?.success_measure ?? '', description: m?.description ?? '', task: m?.task_details ?? {},
-  });
-  const saveMilestone = async () => {
-    if (!milestoneForm) return;
-    const { plan, id, title, goal_id, target_date, status, success_measure, description, task } = milestoneForm;
-    if (!title.trim()) return setFormError('Enter a task title.');
-    const due = task.due_date || target_date || null;
-    const data = { title: title.trim(), goal_id: goal_id ? Number(goal_id) : null, target_date: due, status, success_measure: success_measure || null, description: description || null, task_details: { ...resolveTaskIds(task, employees, taskProjects), due_date: due } };
-    setSaving(true); setFormError('');
-    try {
-      if (id) await pmApi.updateRoadmapItem(plan.id, id, data);
-      else await pmApi.createRoadmapItem(plan.id, { ...data, item_type: 'milestone', sequence: Math.max(-1, ...(plan.roadmap_items || []).map(m => m.sequence)) + 1 });
-      setMilestoneForm(null); await load(true);
-    } catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to save task.'); }
-    finally { setSaving(false); }
-  };
-  const removeMilestone = async () => {
-    if (!milestoneForm?.id || !window.confirm(`Delete task "${milestoneForm.title}"?`)) return;
-    try { await pmApi.deleteRoadmapItem(milestoneForm.plan.id, milestoneForm.id); setMilestoneForm(null); await load(true); }
-    catch (e: any) { setFormError(e?.response?.data?.message || 'Unable to delete task.'); }
-  };
+  const [editingTask, setEditingTask] = useState<{ plan: PmOperationPlan; milestone?: PmRoadmapItem; goalId?: number } | null>(null);
+  const editMilestone = (plan: PmOperationPlan, milestone?: PmRoadmapItem, goalId?: number) => setEditingTask({ plan, milestone, goalId });
 
   const goalEditor = goalForm && <PopupForm title={editingGoal ? 'Edit goal' : 'New goal'} dirty={dirty(goalForm)} saving={saving} saveLabel="Save goal" error={formError} onSave={() => void saveGoal()} onClose={() => { setGoalForm(null); setEditingGoal(null); }}>
     <PasteFill template={GOAL_TEMPLATE} onFill={t => { const r = fillGoalForm(t, businesses); setGoalForm(f => f && ({ ...f, ...r.patch } as GoalForm)); return r; }}/>
@@ -432,28 +406,8 @@ export default function StrategicRoadmapWorkspace() {
     {goalEditor}{planEditor}
     {planning !== null && goals.some(g => g.id === planning) && <HoursPlanner goal={goals.find(g => g.id === planning)!} plans={sortedPlans} tasks={goalTasks(planning, plans)} people={people}
       onClose={() => { setPlanning(null); void load(true); }} onSaved={() => { setPlanning(null); void load(true); }}/>}
-    {taskView && <MilestoneTaskModal projectId={taskView.milestone.task!.project_id!} taskId={taskView.milestone.task!.task_id!} employees={employees}
-      onRemove={() => {
-        if (!window.confirm(`Remove "${taskView.milestone.title}" from this plan? The Taskmandu task is kept.`)) return;
-        void pmApi.deleteRoadmapItem(taskView.plan.id, taskView.milestone.id).then(() => { setTaskView(null); void load(true); }).catch(() => setError('Unable to remove the task.'));
-      }} onClose={() => { setTaskView(null); void load(true); }}/>}
-    {milestoneForm && <PopupForm title={milestoneForm.id ? 'Edit task' : 'New task'} dirty={dirty(milestoneForm)} saving={saving} saveLabel="Save task" error={formError} onSave={() => void saveMilestone()} onClose={() => setMilestoneForm(null)}
-      extra={milestoneForm.id ? <button type="button" className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50" onClick={() => void removeMilestone()}>Delete</button> : undefined}>
-      <p className="mb-3 text-xs text-slate-500">{milestoneForm.plan.title}</p>
-      <PasteFill template={MILESTONE_TEMPLATE} onFill={t => { const r = fillMilestoneForm(t, goals); setMilestoneForm(f => f && ({ ...f, ...r.patch, task: { ...f.task, ...r.task,
-        ...(r.task.owner_name ? { owner_id: null } : {}), ...(r.task.project_name ? { project_id: null } : {}) } } as MilestoneForm)); return r; }}/>
-      <MilestoneTaskFields employees={employees} projects={taskProjects}
-        title={milestoneForm.title} onTitle={title=>setMilestoneForm(f => f && ({ ...f, title }))}
-        description={milestoneForm.description} onDescription={description=>setMilestoneForm(f => f && ({ ...f, description }))}
-        due={milestoneForm.task.due_date || milestoneForm.target_date}
-        onDue={due=>setMilestoneForm(f => f && ({ ...f, target_date: due, task: { ...f.task, due_date: due || null } }))}
-        task={milestoneForm.task} onTask={patch=>setMilestoneForm(f => f && ({ ...f, task: { ...f.task, ...patch } }))}
-        extra={<>
-          <label className="block text-xs text-slate-600">Goal it counts towards<select className={inputClass} value={milestoneForm.goal_id} onChange={e=>setMilestoneForm({...milestoneForm,goal_id:e.target.value})}><option value="">No goal</option>{goals.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
-          <label className="block text-xs text-slate-600">Status<select className={inputClass} value={milestoneForm.status} onChange={e=>setMilestoneForm({...milestoneForm,status:e.target.value as PmRoadmapItem['status']})}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="cancelled">Cancelled</option></select></label>
-          <label className="block text-xs text-slate-600 md:col-span-2">Success measure<textarea className={inputClass} rows={2} value={milestoneForm.success_measure} onChange={e=>setMilestoneForm({...milestoneForm,success_measure:e.target.value})}/></label>
-        </>}/>
-    </PopupForm>}
+    {editingTask && <PlanTaskEditor {...editingTask} goals={goals} employees={employees} projects={taskProjects}
+      onClose={changed => { setEditingTask(null); if (changed) void load(true); }}/>}
     {taskFor && staffReady && <TaskComposerModal heading={`Send to Taskmandu · ${taskFor.milestone.title}`} maxTasks={1} initial={[draftFor(taskFor.plan, taskFor.milestone, taskFor.goal)]} onClose={()=>setTaskFor(null)}
       onCreated={({ results }) => {
         const result = results[0];

@@ -253,6 +253,7 @@ class PmOperationWorkspaceController extends Controller
         $data = $this->validateRoadmapItem($request, true);
         $data['updated_by'] = $request->user()?->id;
         $item->fill($data)->save();
+        $this->updateRoadmapCopies($item, array_keys($data));
         return response()->json(['item' => $this->presentRoadmapItem($item->fresh()->load('taskCard'))]);
     }
 
@@ -282,6 +283,67 @@ class PmOperationWorkspaceController extends Controller
             }
             if ($changed) $row->update(['data' => $doc, 'revision' => $row->revision + 1]);
         });
+    }
+
+    /**
+     * Keeps the Plan manager copy of an edited milestone in step until it is sent. After that Taskmandu owns it.
+     * Only the fields that were saved are copied.
+     */
+    private function updateRoadmapCopies(PmRoadmapItem $item, array $changed): void
+    {
+        if (! array_intersect($changed, ['title', 'description', 'target_date', 'task_details', 'success_measure'])) return;
+
+        DB::transaction(function () use ($item, $changed) {
+            $row = PmPlanWorkspace::query()->lockForUpdate()->first();
+            if (! $row) return;
+            $doc = $row->data;
+            $details = $item->task_details ?? [];
+            $dirty = false;
+
+            foreach ($doc['tasks'] ?? [] as $i => $task) {
+                if ((int) ($task['roadmap_item_id'] ?? 0) !== $item->id || ! empty($task['tmid'])) continue;
+                $before = $task;
+
+                if (in_array('title', $changed, true)) $task['title'] = $item->title;
+                if (array_intersect($changed, ['description', 'success_measure', 'task_details'])) {
+                    $task['desc'] = trim(implode("\n\n", array_filter([
+                        $item->description,
+                        $item->success_measure ? "Success measure: {$item->success_measure}" : null,
+                        ! empty($details['dependencies']) ? "Dependencies: {$details['dependencies']}" : null,
+                        ! empty($details['notes']) ? "Notes: {$details['notes']}" : null,
+                    ])));
+                }
+                if (array_intersect($changed, ['target_date', 'task_details'])) {
+                    $task['due'] = (string) ($details['due_date'] ?? $item->target_date?->toDateString() ?? '');
+                }
+                if (in_array('task_details', $changed, true)) {
+                    if (! empty($details['priority'])) $task['pri'] = $details['priority'];
+                    $owner = collect($doc['staff'] ?? [])->first(fn ($s) => (! empty($details['owner_id']) && ($s['employee_id'] ?? null) === $details['owner_id'])
+                        || (! empty($details['owner_name']) && mb_strtolower((string) ($s['name'] ?? '')) === mb_strtolower($details['owner_name'])));
+                    if ($owner) $task['who'] = (string) $owner['id'];
+                    $task['subs'] = $this->scaledHours($task['subs'] ?? [], (float) ($details['estimate_hours'] ?? 0));
+                }
+
+                if ($task !== $before) {
+                    $doc['tasks'][$i] = $task;
+                    $dirty = true;
+                }
+            }
+
+            if ($dirty) $row->update(['data' => $doc, 'revision' => $row->revision + 1]);
+        });
+    }
+
+    /** New total for a task, keeping the split between its subtasks. No estimate leaves them as they are. */
+    private function scaledHours(array $subs, float $hours): array
+    {
+        $total = array_sum(array_map(fn ($s) => (float) ($s['hrs'] ?? 0), $subs));
+        if ($hours <= 0 || abs($total - $hours) < 0.01) return $subs;
+        foreach ($subs as $i => $sub) {
+            $subs[$i]['hrs'] = $total > 0 ? round((float) ($sub['hrs'] ?? 0) * $hours / $total, 2) : ($i === 0 ? $hours : 0);
+        }
+
+        return $subs;
     }
 
     private function validateRoadmapItem(Request $request, bool $partial = false): array

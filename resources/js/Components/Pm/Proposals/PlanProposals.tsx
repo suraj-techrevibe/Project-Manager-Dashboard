@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { pmApi } from '../../../lib/pmApi';
 import type { PmOperationGoal, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 import PopupForm from '../Operations/PopupForm';
+import PlanTaskEditor from '../Operations/PlanTaskEditor';
+import { useTaskContext } from '../TaskComposer';
 
 /**
  * Proposals are a live view of Goals & plans: nothing is copied, so an edit on either tab shows on both.
@@ -19,7 +21,7 @@ const STATUS: Record<string, [string, string]> = {
   completed: ['Completed', 'bg-emerald-100 text-emerald-700'], archived: ['Archived', 'bg-slate-100 text-slate-500'],
 };
 
-type Field = { key: string; label: string; type?: 'text' | 'date' | 'number' | 'area' | 'status' };
+type Field = { key: string; label: string; type?: 'text' | 'date' | 'area' };
 type Editing = { title: string; fields: Field[]; values: Record<string, string>; original: string; save: (v: Record<string, string>) => Promise<unknown> };
 type GoalGroup = { goal: PmOperationGoal | null; plans: PmOperationPlan[] };
 type BusinessGroup = { key: string; name: string; goals: GoalGroup[]; plans: PmOperationPlan[] };
@@ -101,6 +103,8 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const focused = useRef<HTMLDivElement>(null);
+  const { employees, projects } = useTaskContext();
+  const [task, setTask] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem } | null>(null);
 
   async function load() {
     try {
@@ -140,14 +144,6 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
     (v) => pmApi.updateOperationGoal(g.id, v as any));
   const editPlan = (p: PmOperationPlan) => edit('Edit plan', [{ key: 'title', label: 'Plan' }, { key: 'start_date', label: 'Start', type: 'date' }, { key: 'target_date', label: 'Target', type: 'date' }, { key: 'objective', label: 'Objective', type: 'area' }, { key: 'background', label: 'Background', type: 'area' }, { key: 'proposed_approach', label: 'Proposed approach', type: 'area' }, { key: 'expected_outcomes', label: 'Expected outcomes', type: 'area' }, { key: 'resource_requirements', label: 'Resources', type: 'area' }, { key: 'risks', label: 'Risks', type: 'area' }], p as any,
     (v) => pmApi.updateOperationPlan(p.id, v as any));
-  // A task sent to Taskmandu takes its title, status and due date from there, so only its description is edited here.
-  const editTask = (p: PmOperationPlan, t: PmRoadmapItem) => t.task
-    ? edit('Edit task (title, status and dates come from Taskmandu)', [{ key: 'description', label: 'Description', type: 'area' }], t as any, (v) => pmApi.updateRoadmapItem(p.id, t.id, { description: v.description }))
-    : edit('Edit task', [{ key: 'title', label: 'Task' }, { key: 'due', label: 'Due', type: 'date' }, { key: 'hours', label: 'Estimated hours', type: 'number' }, { key: 'status', label: 'Status', type: 'status' }, { key: 'description', label: 'Description', type: 'area' }],
-      { ...t, due: t.task_details?.due_date || t.target_date, hours: t.task_details?.estimate_hours },
-      (v) => pmApi.updateRoadmapItem(p.id, t.id, { title: v.title, description: v.description, status: v.status as PmRoadmapItem['status'], target_date: v.due || null,
-        task_details: { ...(t.task_details ?? {}), due_date: v.due || null, estimate_hours: v.hours ? Number(v.hours) : null } as PmRoadmapItem['task_details'] }));
-
   async function saveEdit() {
     if (!editing) return;
     if ('title' in editing.values && !editing.values.title.trim()) return setFormError('Enter a title.');
@@ -178,7 +174,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
       </div>
       {isOpen && <div className="border-t border-slate-100 p-3">
-        <PlanDocument plan={p} onEditTask={p.status === 'rejected' ? undefined : (t) => editTask(p, t)}/>
+        <PlanDocument plan={p} onEditTask={p.status === 'rejected' ? undefined : (t) => setTask({ plan: p, milestone: t })}/>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {p.status !== 'rejected' && <button type="button" className={btn} onClick={() => editPlan(p)}>Edit plan</button>}
           {p.status === 'submitted_for_approval' && <>
@@ -217,13 +213,13 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
       </section>;
     })}
     {report && tree.find((b) => b.key === report) && <Report business={tree.find((b) => b.key === report)!} picked={picked} onClose={() => setReport(null)}/>}
+    {task && <PlanTaskEditor {...task} goals={goals} employees={employees} projects={projects} onClose={(changed) => { setTask(null); if (changed) void load(); }}/>}
     {editing && <PopupForm title={editing.title} dirty={JSON.stringify(editing.values) !== editing.original} saving={saving} saveLabel="Save" error={formError} onSave={() => void saveEdit()} onClose={() => setEditing(null)}>
       <div className="space-y-3">{editing.fields.map((f) => {
         const set = (value: string) => setEditing((e) => e && ({ ...e, values: { ...e.values, [f.key]: value } }));
         return <label key={f.key} className="block text-xs text-slate-600">{f.label}
           {f.type === 'area' ? <textarea rows={3} className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}/>
-            : f.type === 'status' ? <select className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}>{['planned', 'in_progress', 'completed', 'blocked', 'cancelled'].map((s) => <option key={s} value={s}>{words(s)}</option>)}</select>
-              : <input type={f.type ?? 'text'} className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}/>}
+            : <input type={f.type ?? 'text'} className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}/>}
         </label>;
       })}</div>
     </PopupForm>}

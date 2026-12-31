@@ -213,4 +213,23 @@ class PmOperationWorkspaceTest extends TestCase
         $this->postJson('/pm/api/operation/goals', ['title' => 'Bare goal'])->assertCreated()
             ->assertJsonPath('goal.status', 'active')->assertJsonPath('goal.goal_type', 'other');
     }
+
+    public function test_editing_a_task_updates_its_weekly_plan_copy_until_it_is_sent(): void
+    {
+        $plan = \App\Models\PmOperationPlan::create(['title' => 'P']);
+        $item = \App\Models\PmRoadmapItem::create(['plan_id' => $plan->id, 'title' => 'Old']);
+        $copy = ['id' => 1, 'title' => 'Old', 'desc' => '', 'who' => '', 'due' => '', 'pri' => 'Medium', 'roadmap_item_id' => $item->id,
+            'subs' => [['id' => 2, 'hrs' => 2], ['id' => 3, 'hrs' => 2]]];
+        $row = \App\Models\PmPlanWorkspace::current();
+        $row->update(['data' => ['staff' => [['id' => 's1', 'employee_id' => 'E1', 'name' => 'Dev']], 'tasks' => [$copy, ['tmid' => 'T1'] + $copy]]]);
+
+        $this->actingAs(\App\Models\User::factory()->create())->patchJson("/pm/api/operation/plans/{$plan->id}/roadmap-items/{$item->id}", [
+            'title' => 'New', 'task_details' => ['owner_id' => 'E1', 'estimate_hours' => 8, 'due_date' => '2027-01-05'],
+        ])->assertOk();
+
+        [$unsent, $sent] = $row->fresh()->data['tasks'];
+        $this->assertSame(['New', 's1', '2027-01-05'], [$unsent['title'], $unsent['who'], $unsent['due']]);
+        $this->assertEquals([4, 4], array_column($unsent['subs'], 'hrs'));
+        $this->assertSame('Old', $sent['title']);
+    }
 }
