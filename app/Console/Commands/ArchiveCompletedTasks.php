@@ -9,7 +9,7 @@ class ArchiveCompletedTasks extends Command
 {
     protected $signature = 'pm:archive';
 
-    protected $description = 'Archive tasks that have been done for longer than the configured number of days';
+    protected $description = 'Archive QA-passed completed tasks after the configured waiting period';
 
     public function handle(ArchiveService $archive): int
     {
