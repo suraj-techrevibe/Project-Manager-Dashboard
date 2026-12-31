@@ -174,7 +174,7 @@ export default function StrategicRoadmapWorkspace() {
     let feedback: string | null = null;
     if (['changes_requested', 'rejected'].includes(status)) { feedback = window.prompt(`${label}: note for the team (optional)`, p.boss_comments ?? ''); if (feedback === null) return; }
     else if (status === 'archived' && !window.confirm(`Archive plan "${p.title}"? Archived plans cannot be edited.`)) return;
-    try { await pmApi.transitionOperationPlan(p.id, { status, ...(feedback ? { boss_feedback: feedback } : {}) }); await load(true); }
+    try { await pmApi.transitionOperationPlan(p.id, { status, ...(feedback ? { boss_feedback: feedback } : {}) }); await load(true); if (status === 'submitted_for_approval') window.dispatchEvent(new CustomEvent('pm:plan-submitted', { detail: p.id })); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to change the plan status.'); }
   };
   const copyPlan = async (p: PmOperationPlan) => {
