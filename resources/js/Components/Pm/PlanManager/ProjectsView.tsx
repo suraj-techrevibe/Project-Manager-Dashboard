@@ -43,9 +43,9 @@ export function ProjectsView({ api, ctx, go }: Props) {
 }
 
 const FIELD = (api: Props['api'], pr: Project, key: keyof Project, label: string, w = 'w-40', ph?: string) =>
-  <label className={lbl}>{label}<input className={`${inputCls} mt-1 block ${w}`} placeholder={ph} value={String(pr[key] ?? '')} onChange={(e) => api.update((d) => { const x = d.projects.find((p) => p.id === pr.id); if (x) (x as any)[key] = e.target.value; })} /></label>;
+  <label className={lbl}>{label}<input className={`${inputCls} mt-1 block w-full sm:${w}`} placeholder={ph} value={String(pr[key] ?? '')} onChange={(e) => api.update((d) => { const x = d.projects.find((p) => p.id === pr.id); if (x) (x as any)[key] = e.target.value; })} /></label>;
 const NUM = (api: Props['api'], pr: Project, key: 'budget' | 'monthly_budget' | 'rev' | 'exp' | 'days', label: string, w = 'w-36', ph?: string) =>
-  <label className={lbl}>{label}<NumField className={`mt-1 block ${w}`} placeholder={ph} value={pr[key] ?? 0} onCommit={(n) => api.update((d) => { const x = d.projects.find((p) => p.id === pr.id); if (x) x[key] = n; })} /></label>;
+  <label className={lbl}>{label}<NumField className={`mt-1 block w-full sm:${w}`} placeholder={ph} value={pr[key] ?? 0} onCommit={(n) => api.update((d) => { const x = d.projects.find((p) => p.id === pr.id); if (x) x[key] = n; })} /></label>;
 
 export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
   const pr = ctx.doc.projects.find((p) => p.id === id); const sel = useChipSelection(); const { send, busy, msg } = useSend(api); const [adding, setAdding] = useState<number | null>(null);
@@ -54,7 +54,7 @@ export function ProjectEdit({ api, ctx, go, id }: Props & { id: number }) {
   const ts = all.filter((t) => passes(sel.selected, bucket(ctx, t)));
   const c = live.reduce((a, t) => a + cost(ctx, t), 0), u = pr.budget ? Math.round(c / pr.budget * 100) : 0;
   const unsent = live.filter((t) => !t.tmid && t.title.trim() && ctx.people.find((p) => p.id === t.who)?.employee_id);
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Edit project</h2><p className={muted}>Each task has one person and one due date. All subtasks are done by that person. Changes save automatically.</p></div>
       <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })}>‹ Projects</button></div>
     <Card>
