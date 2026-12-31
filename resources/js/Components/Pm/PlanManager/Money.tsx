@@ -8,8 +8,13 @@ const Bar = ({ p }: { p: number }) => <div className="mt-1 h-1.5 overflow-hidden
 const Cell = ({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) => <div className="min-w-[8rem]"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-sm font-semibold tabular-nums ${warn ? 'text-red-700' : 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>;
 
 /** Labour cost against budget for one project. An ongoing business is held to a monthly budget; a client job to its one fixed budget. */
-export function ProjectMoney({ api, ctx, pid, plan, ym }: { api: PlanApi; ctx: Ctx; pid: number; plan?: Plan; ym: string }) {
-  const [more, setMore] = useState(false); const [editing, setEditing] = useState(false);
+/** A closed money box: one line that says where the budget stands, and opens for the detail. */
+const Fold = ({ title, note, warn, onOpen }: { title: string; note: string; warn?: boolean; onOpen: () => void }) => <button type="button" aria-expanded={false} onClick={onOpen} className="mt-2 flex w-full flex-wrap items-center gap-x-3 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm hover:bg-slate-50">
+  <span className="font-semibold text-slate-900"><span className="mr-1.5 text-slate-400">▸</span>{title}</span><span className={`text-xs ${warn ? 'font-semibold text-red-700' : 'text-slate-500'}`}>{note}</span></button>;
+const Unfold = ({ title, onClose }: { title: string; onClose: () => void }) => <button type="button" aria-expanded onClick={onClose} className="mb-1 text-sm font-semibold text-slate-900"><span className="mr-1.5 text-slate-400">▾</span>{title}</button>;
+
+export function ProjectMoney({ api, ctx, pid, plan, ym, collapsible }: { api: PlanApi; ctx: Ctx; pid: number; plan?: Plan; ym: string; collapsible?: boolean }) {
+  const [more, setMore] = useState(false); const [editing, setEditing] = useState(false); const [shown, setShown] = useState(false);
   const pr = ctx.doc.projects.find((x) => x.id === pid); if (!pr) return null;
   const client = isClient(pr); const budget = budgetOf(pr);
   const wk = plan ? weekLines(ctx, plan).filter((l) => l.pid === pid) : []; const mo = monthLines(ctx, ym).filter((l) => l.pid === pid);
@@ -19,7 +24,9 @@ export function ProjectMoney({ api, ctx, pid, plan, ym }: { api: PlanApi; ctx: C
   const setBudget = (n: number) => api.update((d) => { const x = d.projects.find((y) => y.id === pid); if (x) { if (client) x.budget = n; else x.monthly_budget = n; } });
   const people = [...new Set([...wk, ...mo].map((l) => l.who))].map((id) => ({ id, name: person(ctx, id).name, w: total(wk, (l) => l.who === id), m: total(mo, (l) => l.who === id) })).sort((a, b) => b.m.cost - a.m.cost);
   const label = client ? 'Whole project' : monthName(ym);
+  if (collapsible && !shown) return <Fold title="Budget" warn={budget > 0 && p > 100} onOpen={() => setShown(true)} note={`${plan ? `${money(week.cost)} this week · ` : ''}${budget > 0 ? `${money(budget - used)} ${budget - used >= 0 ? 'left' : 'over'} (${p}% used)` : 'no budget yet'}${missing.length ? ' · missing cost rates' : ''}`} />;
   return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+    {collapsible && <Unfold title="Budget" onClose={() => setShown(false)} />}
     <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
       {plan && <Cell label="This week" value={money(week.cost)} note={hr(week.hours)} />}
       <Cell label={client ? 'Planned, whole project' : `${label} so far`} value={money(used)} note={client ? hr(whole.hours) : hr(month.hours)} />
@@ -38,13 +45,16 @@ export function ProjectMoney({ api, ctx, pid, plan, ym }: { api: PlanApi; ctx: C
 }
 
 /** What one team member costs this week and this month: against their weekly capacity and their monthly pay, split by project. */
-export function PersonMoney({ ctx, staffId, plan, ym, targetHours }: { ctx: Ctx; staffId: string; plan: Plan; ym: string; targetHours?: number }) {
+export function PersonMoney({ ctx, staffId, plan, ym, targetHours, collapsible }: { ctx: Ctx; staffId: string; plan: Plan; ym: string; targetHours?: number; collapsible?: boolean }) {
+  const [shown, setShown] = useState(false);
   const s = ctx.people.find((x) => x.id === staffId); if (!s) return null;
   const r = rate(s); const wk = weekLines(ctx, plan).filter((l) => l.who === staffId); const mo = monthLines(ctx, ym).filter((l) => l.who === staffId);
   const week = total(wk); const month = total(mo); const cap = (targetHours ?? weeklyOf(s)) * r; const pw = pct(week.cost, cap); const pm = pct(month.cost, s.monthly);
   const byProject = [...new Set(wk.map((l) => l.pid))].map((pid) => ({ name: ctx.doc.projects.find((x) => x.id === pid)?.name ?? 'Project', ...total(wk, (l) => l.pid === pid) })).sort((a, b) => b.cost - a.cost);
   if (!(r > 0)) return <p className="mt-2 text-xs text-amber-700">No cost rate for {s.name}, so cost shows NPR 0. Set monthly cost in Staff rates.</p>;
+  if (collapsible && !shown) return <Fold title="Cost" warn={pw > 100 || pm > 100} onOpen={() => setShown(true)} note={`${money(week.cost)} this week · ${pm}% of monthly cost planned`} />;
   return <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2">
+    {collapsible && <Unfold title="Cost" onClose={() => setShown(false)} />}
     <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
       <div className="min-w-[12rem] flex-1"><Cell label="This week" value={money(week.cost)} note={`${hr(week.hours)} of ${money(cap)} capacity (${hr(targetHours ?? weeklyOf(s))})`} /><Bar p={pw} /></div>
       <div className="min-w-[12rem] flex-1"><Cell label={`${monthName(ym)} planned`} value={money(month.cost)} note={`${pm}% of ${money(s.monthly)} monthly cost · ${hr(month.hours)}`} /><Bar p={pm} /></div>

@@ -13,7 +13,9 @@ import { closePlan } from './planOps';
 import { addExternal, linkExternal } from './extActions';
 import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { FilterChips, useChipSelection } from './TaskFilters';
-import { Card, HealthBar, LabelBadge, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
+import MasterDetail, { type Entry } from './MasterDetail';
+import Menu from '../Operations/Menu';
+import { Bar, Card, HealthBar, LabelBadge, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
 
 export const ADHOC = 'Ad-hoc / random work';
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -39,7 +41,9 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const isReturned = (t: Task) => (t.tmid ? ctx.live[t.tmid] : ctx.matches?.[String(t.id)])?.review === 'CHANGES_REQUESTED';
   const planOk = (t: Task) => !extOnlySel && (!anyPick || stageSel.includes(stage(ctx, t)) || (retSel && isReturned(t)));
   const extOk = (x: ExtCard) => !anyPick || stageSel.includes(extStage(x)) || (retSel && x.review === 'CHANGES_REQUESTED');
-  const [shut, setShut] = useState<number[]>([]); const toggle = (pid: number) => setShut((l) => (l.includes(pid) ? l.filter((x) => x !== pid) : [...l, pid]));
+  /** The project or person being looked at; null shows the list on a phone. */
+  const [pickP, setPickP] = useState<string | null>(null); const [pickT, setPickT] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [extra, setExtra] = useState<number[]>([]); const [drafts, setDrafts] = useState<number[]>([]);
   const onDraft = (t: number, on: boolean) => setDrafts((l) => (on ? [...l, t] : l.filter((x) => x !== t)));
   const { send, busy, msg } = useSend(api);
@@ -119,20 +123,23 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
 
   const row = (t: Task, showProject = false) => {
     const who = ctx.people.find((s) => s.id === t.who);
-    return <div key={t.id} className="min-w-0 border-t border-slate-100 py-3 first:border-t-0">
-      <div className="flex min-w-0 flex-col items-stretch gap-2 rounded-xl bg-slate-50/70 p-2.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:bg-transparent sm:p-0">
-        <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
-        <StagePill ctx={ctx} t={t} /><LabelBadge t={t} plan={p} />
-        {showProject && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{doc.projects.find((x) => x.id === t.pid)?.name ?? 'Project'}</span>}
-        <span className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">
-          <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
-          <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-20 !py-1" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
-          <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} !py-1`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
-          {!locked && <><button type="button" className="text-xs text-indigo-700 underline" title="Move to the previous open week and shift the due date" onClick={() => move(t, -1)}>← Prev week</button>
-            <button type="button" className="text-xs text-indigo-700 underline" title="Move to the next open week and shift the due date" onClick={() => move(t, 1)}>Next week →</button>
-            <button type="button" className="text-xs text-slate-500 underline" title="Back to the project backlog" onClick={() => remove(t.id)}>Remove</button></>}
-        </span></div>
-      {!who && <p className="mt-1 text-xs text-amber-700">No owner yet</p>}
+    return <div key={t.id} className="border-t border-slate-100 py-2.5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <button type="button" className="block w-full break-words text-left text-sm font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+            <StagePill ctx={ctx} t={t} /><LabelBadge t={t} plan={p} />
+            {showProject && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{doc.projects.find((x) => x.id === t.pid)?.name ?? 'Project'}</span>}
+            {!who && <span className="text-xs text-amber-700">No owner yet</span>}
+          </div>
+        </div>
+        {!locked && <Menu label={`Move ${t.title || 'task'}`} items={[{ label: 'Move to next week →', onSelect: () => move(t, 1) }, { label: '← Move to previous week', onSelect: () => move(t, -1) }, { label: 'Remove from this week', onSelect: () => remove(t.id) }]} />}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="col-span-2 min-w-0 sm:w-52 [&_input]:min-w-0 [&_select]:w-full"><PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} /></div>
+        <label className={`${muted} flex items-center gap-1.5`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-full !py-1.5 sm:w-20" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
+        <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} min-w-0 !py-1.5`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
+      </div>
       {open === t.id && <TaskEditor api={api} ctx={ctx} task={t} send={send} busy={busy} />}
     </div>;
   };
@@ -140,20 +147,21 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const extRow = (x: ExtCard) => { const s = STAGES.find((y) => y.key === extStage(x))!; const who = (x.assignee ?? '').split(',')[0]?.trim() || 'Unassigned';
     const local = doc.tasks.find((t) => t.tmid === x.task_id); const isOpen = !!local && open === local.id;
     const toggleExt = () => { if (local) { setOpen(isOpen ? null : local.id); return; } const id = linkExternal(api, ctx, x); if (id !== undefined) setOpen(id); };
-    return <div key={x.task_id} className="-mx-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2">
-     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={toggleExt} aria-expanded={isOpen} title="Open to view and edit">{x.title}</button>
-      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
-      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800" title="Open in Taskmandu, not part of this plan yet">In Taskmandu, not in plan</span>
-      <span className="ml-auto flex flex-wrap items-center gap-3"><span className={muted}>{who}</span><span className={muted}>{x.hours ? hr(x.hours) : 'no estimate'}</span><span className={muted}>{x.due ? dn(x.due) : ''}</span>
-        {!locked && <button type="button" className="text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}</span></div>
-     {isOpen && local && <div>{x.url && <p className={`${muted} mt-1`}><a href={x.url} target="_blank" rel="noreferrer" className="underline hover:text-indigo-700">Open in Taskmandu ↗</a></p>}<TaskEditor api={api} ctx={ctx} task={local} send={send} busy={busy} /></div>}</div>; };
+    return <div key={x.task_id} className="-mx-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2.5">
+      <button type="button" className="block w-full break-words text-left text-sm font-medium text-slate-900 hover:text-indigo-700" onClick={toggleExt} aria-expanded={isOpen} title="Open to view and edit">{x.title}</button>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
+        <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800" title="Open in Taskmandu, not part of this plan yet">In Taskmandu, not in plan</span>
+        <span className={muted}>{who} · {x.hours ? hr(x.hours) : 'no estimate'}{x.due ? ` · ${dn(x.due)}` : ''}</span>
+        {!locked && <button type="button" className="ml-auto text-xs font-semibold text-indigo-700 underline" title="Link it into this week's plan (never created again)" onClick={() => addExternal(api, ctx, p, [x])}>+ Add to plan</button>}
+      </div>
+      {isOpen && local && <div>{x.url && <p className={`${muted} mt-1`}><a href={x.url} target="_blank" rel="noreferrer" className="underline hover:text-indigo-700">Open in Taskmandu ↗</a></p>}<TaskEditor api={api} ctx={ctx} task={local} send={send} busy={busy} /></div>}</div>; };
 
   const healthOf = (ts: Task[], ex: ExtCard[]) => { const h: Record<string, number> = {}; ts.forEach((t) => { const k = stage(ctx, t); const kk = k === 'cancelled' ? 'unpushed' : k; h[kk] = (h[kk] || 0) + planHours(p, t); }); ex.forEach((x) => { h.ext = (h.ext || 0) + (x.hours || 0); }); return h; };
   // --- Team view: every person with what they carry this week and the hours it adds up to ---
   const nameKey = (v: string | null | undefined) => (v ?? '').trim().toLowerCase();
   const staffOfExt = (x: ExtCard) => { const names = (x.assignee ?? '').split(',').map(nameKey).filter(Boolean); return ctx.people.find((st) => names.includes(nameKey(st.name))); };
-  const teamCard = (key: string, title: string, mine: Task[], theirExt: ExtCard[], capRow?: (typeof people)[number]) => {
+  const teamCard = (key: string, title: string, mine: Task[], theirExt: ExtCard[], capRow?: (typeof people)[number], full = true) => {
     const visible = mine.filter(planOk);
     const visibleExt = theirExt.filter(extOk);
     const planned = mine.reduce((a, t) => a + planHours(p, t), 0); const extH = theirExt.reduce((a, x) => a + (x.hours || 0), 0);
@@ -165,7 +173,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         <div className="text-right"><div className={`text-lg font-semibold tabular-nums ${over ? 'text-amber-700' : 'text-slate-900'}`}>{hr(total)}{target > 0 && <span className="text-sm font-normal text-slate-500"> / {hr(target)}</span>}</div>
           {target > 0 && <p className={`text-xs ${over ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>{over ? `${hr(total - target)} over, warning only` : `${hr(target - total)} free`}</p>}</div></div>
       <HealthBar hours={healthOf(mine, theirExt)} cap={target > 0 ? target : undefined} />
-      {key !== 'none' && <PersonMoney ctx={ctx} staffId={key} plan={p} ym={weekMonth(p)} targetHours={target > 0 ? target : undefined} />}
+      {full && key !== 'none' && <PersonMoney collapsible ctx={ctx} staffId={key} plan={p} ym={weekMonth(p)} targetHours={target > 0 ? target : undefined} />}
       {capRow && capRow.leave_hours > 0 && <p className="mt-1 text-xs text-amber-700">On leave: {Math.round(capRow.leave_hours / 6 * 10) / 10} day(s), {hr(capRow.leave_hours)} off. Capacity {hr(capRow.weekly_hours)} → {hr(capRow.paid_hours)}.</p>}
       {visible.map((t) => row(t, true))}
       {visibleExt.map(extRow)}
@@ -174,102 +182,138 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       {(visible.length > 0 || visibleExt.length > 0) && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
     </Card>;
   };
-  const teamView = () => {
+  // Searching or filtering looks across everything, so it replaces the list and detail with one column.
+  const across = !!needle || selected.length > 0;
+  const hoursOf = (mine: Task[], ex: ExtCard[]) => mine.reduce((n, t) => n + planHours(p, t), 0) + ex.reduce((n, x) => n + (x.hours || 0), 0);
+  const teamRows = () => {
     const live = inWeek.filter((t) => t.pid !== undefined);
-    const cards = ctx.people.map((st) => ({ st, mine: live.filter((t) => t.who === st.id), ext: weekExt.filter((x) => staffOfExt(x)?.id === st.id), cap: people.find((c) => c.id === st.id) }))
+    const rows = ctx.people.map((st) => ({ key: st.id, name: st.name, mine: live.filter((t) => t.who === st.id), ext: weekExt.filter((x) => staffOfExt(x)?.id === st.id), cap: people.find((c) => c.id === st.id) }))
       .filter((r) => r.mine.length || r.ext.length || (r.cap && r.cap.weekly_hours > 0))
-      .sort((a, b) => (b.mine.reduce((n, t) => n + planHours(p, t), 0) + b.ext.reduce((n, x) => n + (x.hours || 0), 0)) - (a.mine.reduce((n, t) => n + planHours(p, t), 0) + a.ext.reduce((n, x) => n + (x.hours || 0), 0)));
+      .sort((a, b) => hoursOf(b.mine, b.ext) - hoursOf(a.mine, a.ext));
     const none = live.filter((t) => !ctx.people.some((st) => st.id === t.who)); const noneExt = weekExt.filter((x) => !staffOfExt(x));
-    const cp = cards.map((r) => r.cap).filter(Boolean) as typeof people; const tw = cp.reduce((a, c) => a + c.weekly_hours, 0); const tl = cp.reduce((a, c) => a + c.leave_hours, 0); const tp = cp.reduce((a, c) => a + c.paid_hours, 0);
-    return <>{tw > 0 && <Card><p className="text-sm"><b>Team capacity this week: {hr(tp)}</b> <span className={muted}>({hr(tw)} standard{tl > 0 ? `, minus ${hr(tl)} leave` : ''})</span></p></Card>}
-      {cards.map((r) => teamCard(r.st.id, r.st.name, r.mine, r.ext, r.cap))}
-      {(none.length > 0 || noneExt.length > 0) && teamCard('none', 'Unassigned', none, noneExt)}
-      {!cards.length && !none.length && !noneExt.length && <Card><p className="text-sm text-slate-600">No tasks in this week yet.</p></Card>}</>;
+    if (none.length || noneExt.length) rows.push({ key: 'none', name: 'Unassigned', mine: none, ext: noneExt, cap: undefined });
+    return rows;
+  };
+  const teamView = () => {
+    const rows = teamRows();
+    const cp = rows.map((r) => r.cap).filter(Boolean) as typeof people; const tw = cp.reduce((a, c) => a + c.weekly_hours, 0); const tl = cp.reduce((a, c) => a + c.leave_hours, 0); const tp = cp.reduce((a, c) => a + c.paid_hours, 0);
+    const total = tw > 0 && <p className="text-sm"><b>Team capacity this week: {hr(tp)}</b> <span className={muted}>({hr(tw)} standard{tl > 0 ? `, minus ${hr(tl)} leave` : ''})</span></p>;
+    if (!rows.length) return <Card><p className="text-sm text-slate-600">No tasks in this week yet.</p></Card>;
+    if (across) return <div className="space-y-3">{rows.filter((r) => r.mine.some(planOk) || r.ext.some(extOk)).map((r) => teamCard(r.key, r.name, r.mine, r.ext, r.cap, false))}</div>;
+    return <>{total}<MasterDetail heading="People" noun="people" value={pickT} onChange={setPickT}
+      entries={rows.map((r) => { const h = hoursOf(r.mine, r.ext); const target = r.cap?.target_hours ?? 0; const n = r.mine.length + r.ext.length;
+        return { key: r.key, title: r.name, meta: <span className={target > 0 && h > target + 0.001 ? 'font-semibold text-amber-700' : ''}>{hr(h)}{target > 0 ? ` / ${hr(target)}` : ''} · {n} task{n === 1 ? '' : 's'}</span>, extra: <HealthBar compact hours={healthOf(r.mine, r.ext)} cap={target > 0 ? target : undefined} /> }; })}
+      detail={(key) => { const r = rows.find((x) => x.key === key)!; return teamCard(r.key, r.name, r.mine, r.ext, r.cap); }} /></>;
   };
 
-  const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
+  const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = [], full = true) => {
     const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter((t) => planOk(t) && !isArchived(ctx, t)); const h = all.reduce((a, t) => a + planHours(p, t), 0);
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
-    const isShut = shut.includes(pid);
     return <Card key={pid}>
-      <div className="flex min-w-0 flex-col items-start justify-between gap-2 sm:flex-row sm:items-center"><div className="min-w-0"><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
-        {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
-        {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /></div>}</div>
-      {!isShut && !adhoc && pid > 0 && <ProjectMoney api={api} ctx={ctx} pid={pid} plan={p} ym={weekMonth(p)} />}
-      <HealthBar hours={healthOf(all, extRows)} compact={isShut} />
-      {!isShut && ts.map((t) => row(t))}
-      {!isShut && extRows.map(extRow)}
-      {!isShut && !ts.length && !extRows.length && <p className={`${muted} mt-2`}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog above.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}
-      {!isShut && ts.length > 0 && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
-      {adhoc && !locked && !isShut && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-        <input aria-label="Ad-hoc task title" className={`${inputCls} min-w-[14rem] flex-1`} placeholder="Quick task: what is it? (Enter to add)" value={qa.title} onChange={(e) => setQa({ ...qa, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }} />
-        <PersonPicker api={api} ctx={ctx} value={qa.who} label="Who" from={p.start} to={p.end} strict onChange={(v) => setQa({ ...qa, who: v })} />
-        <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label="Ad-hoc hours" step="0.5" className="w-20 !py-1" value={qa.h} onCommit={(n) => setQa((q) => ({ ...q, h: n }))} /></label>
+      <h3 className="break-words text-base font-semibold text-slate-900">{title}</h3>
+      <p className={muted}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</p>
+      <HealthBar hours={healthOf(all, extRows)} />
+      {full && !adhoc && pid > 0 && <ProjectMoney collapsible api={api} ctx={ctx} pid={pid} plan={p} ym={weekMonth(p)} />}
+      <div className="mt-2 flex flex-wrap items-center gap-2 empty:hidden">
+        {!locked && !adhoc && pid > 0 && <AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} />}
+        {p.status === 'approved' && todo.length > 0 && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
+      </div>
+      <div className="mt-2">
+        {ts.map((t) => row(t))}
+        {extRows.filter(extOk).map(extRow)}
+      </div>
+      {!ts.length && !extRows.length && <p className={muted}>{all.length === 0 ? (adhoc ? 'Nothing ad-hoc this week.' : 'No tasks from this project yet. Add one, or pull from the backlog.') : `${hidden} task${hidden === 1 ? ' is' : 's are'} hidden by the status filter.`}</p>}
+      {ts.length > 0 && hidden > 0 && <p className={`${muted} mt-2 border-t border-slate-100 pt-2`}>{hidden} more hidden by the status filter.</p>}
+      {adhoc && !locked && <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:flex sm:flex-wrap sm:items-center">
+        <input aria-label="Ad-hoc task title" className={`${inputCls} col-span-2 min-w-0 sm:min-w-[14rem] sm:flex-1`} placeholder="Quick task: what is it? (Enter to add)" value={qa.title} onChange={(e) => setQa({ ...qa, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }} />
+        <div className="col-span-2 min-w-0 sm:w-48 [&_input]:min-w-0 [&_select]:w-full"><PersonPicker api={api} ctx={ctx} value={qa.who} label="Who" from={p.start} to={p.end} strict onChange={(v) => setQa({ ...qa, who: v })} /></div>
+        <label className={`${muted} flex items-center gap-1.5`}>Hours<NumField aria-label="Ad-hoc hours" step="0.5" className="w-full !py-1.5 sm:w-20" value={qa.h} onCommit={(n) => setQa((q) => ({ ...q, h: n }))} /></label>
         <button type="button" className={btnSecondary} disabled={!qa.title.trim()} onClick={quickAdd}>Add</button></div>}
     </Card>;
   };
 
-  return <div className="mx-auto w-full min-w-0 space-y-5">
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={btnSecondary} disabled={idx <= 0} onClick={() => go({ v: 'week', id: plans[idx - 1].id })} aria-label="Previous week">‹</button>
-      <select aria-label="Week" className={`${inputCls} min-w-0 flex-1 font-semibold sm:flex-none sm:min-w-64`} value={p.id} onChange={(e) => go({ v: 'week', id: +e.target.value })}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {dn(x.start)} – {dn(x.end)}</option>)}</select>
-      <button type="button" className={btnSecondary} disabled={idx >= plans.length - 1} onClick={() => go({ v: 'week', id: plans[idx + 1].id })} aria-label="Next week">›</button>
-      <Status p={p} /><span className={muted}>{R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{weekExt.length ? ` · +${weekExt.length} in Taskmandu, not planned` : ''}</span>
-      <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
-        <button type="button" className={btnSecondary} onClick={newWeek}>+ New week</button>
-        <button type="button" className={btnSecondary} onClick={() => go({ v: 'edit', id: p.id })} title="Dates, notes, leave, meeting and QA hours, change log">Week settings</button>
-        <button type="button" className={btnSecondary} onClick={() => go({ v: 'plans' })}>All weeks</button>
-        {p.status === 'draft' && <button type="button" className={btnPrimary} onClick={() => void approvePlan(api, ctx, p, setErr)}>Approve week</button>}
-        {p.status === 'approved' && <button type="button" className={btnPrimary} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
-        {p.status === 'approved' && <button type="button" className={btnSecondary} onClick={() => setClosing(p)}>Close week</button>}
-      </span></div>
-    <GoalBudgetLines people={ctx.people} />
-    <div className="flex flex-wrap items-center gap-2">
-      <input type="search" aria-label="Search this week's tasks" placeholder="Search tasks, people, projects…" className={`${inputCls} w-64 max-w-full`} value={q} onChange={(e) => setQ(e.target.value)} />
-      <label className="flex items-center gap-1.5 text-xs text-slate-500">Sort<select aria-label="Sort tasks" className={`${inputCls} !py-1.5`} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
+  const projects = [
+    ...pids.map((pid) => ({ pid, title: projName(pid) || 'Project', adhoc: false, ext: extByPid[pid] ?? [] })),
+    { pid: adhocId ?? -1, title: ADHOC, adhoc: true, ext: [] as ExtCard[] },
+    ...extOnly.map((g) => ({ pid: g.pid, title: g.title, adhoc: false, ext: g.rows })),
+  ];
+  const entries: Entry[] = projects.map((pr) => { const all = inWeek.filter((t) => t.pid === pr.pid); const n = all.length + pr.ext.length;
+    return { key: `p${pr.pid}`, title: pr.title, meta: `${n} task${n === 1 ? '' : 's'} · ${hr(hoursOf(all, pr.ext))}`, extra: <HealthBar compact hours={healthOf(all, pr.ext)} /> }; });
+  const footer = !locked && <>
+    {(addable.length > 0 || freeTm.length > 0) && <select aria-label="Add a project to this week" className={`${inputCls} w-full`} value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v.startsWith('tm:')) { const nid = doc.nid; addTmProject(v.slice(3)); setPickP(`p${nid}`); } else { setExtra([...extra, +v]); setPickP(`p${v}`); } }}><option value="">+ Add a project to this week…</option>
+      {addable.length > 0 && <optgroup label="In Plan manager">{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
+      {freeTm.length > 0 && <optgroup label="From Taskmandu (added automatically)">{freeTm.map((x) => <option key={x._id} value={`tm:${x._id}`}>{x.name}</option>)}</optgroup>}</select>}
+    <button type="button" className={`${btnSecondary} w-full`} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>
+    {pull && <div>{backlog.length ? backlog.map((t) => <div key={t.id} className="flex items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span className="min-w-0 flex-1 break-words">{t.title || 'Untitled'} <span className={muted}>· {projName(t.pid)} · {hr(hours(t))}</span></span><button type="button" className={btnSecondary} onClick={() => { include(t.id); if (!pids.includes(t.pid)) setExtra([...extra, t.pid]); }}>Add</button></div>) : <p className="text-sm text-slate-500">The backlog is empty.</p>}</div>}
+  </>;
+  const projectView = () => {
+    if (!across) return <MasterDetail heading="Projects" noun="projects" entries={entries} value={pickP} onChange={setPickP} footer={footer}
+      detail={(key) => { const pr = projects.find((x) => `p${x.pid}` === key)!; return card(pr.pid, pr.title, pr.adhoc, pr.ext); }} />;
+    const hit = projects.filter((pr) => inWeek.some((t) => t.pid === pr.pid && planOk(t)) || pr.ext.some(extOk));
+    return <div className="space-y-3">{hit.map((pr) => card(pr.pid, pr.title, pr.adhoc, pr.ext, false))}{!hit.length && <Card><p className="text-sm text-slate-600">No task in this week matches.</p></Card>}</div>;
+  };
+
+  // A phone or tablet gives an opened project or person the whole screen: the week's totals and tools stay with the list.
+  const inside = !across && (group === 'project' ? entries.some((e) => e.key === pickP) : teamRows().some((r) => r.key === pickT));
+  const away = inside ? 'hidden lg:block' : '';
+  const done = R.tasks.filter((t) => stage(ctx, t) === 'done').length;
+  const menu = [
+    { label: '+ New week', onSelect: newWeek },
+    { label: 'Week settings', onSelect: () => go({ v: 'edit', id: p.id }) },
+    { label: 'All weeks', onSelect: () => go({ v: 'plans' }) },
+    { label: 'New or open project', onSelect: () => go({ v: 'projects' }) },
+    ...(!locked ? [{ label: 'Paste weekly plan', onSelect: () => go({ v: 'weekpaste', plan: p.id }) }, { label: room ? 'Close "Make room"' : 'Make room (40h)', onSelect: () => setRoom(!room) }] : []),
+    ...(p.status === 'approved' ? [{ label: 'Close week', onSelect: () => setClosing(p) }] : []),
+  ];
+
+  return <div className="space-y-3">
+    <div className={`${inside ? 'hidden lg:flex' : 'flex'} flex-wrap items-center gap-2`}>
+      <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+        <button type="button" className={btnSecondary} disabled={idx <= 0} onClick={() => go({ v: 'week', id: plans[idx - 1].id })} aria-label="Previous week">‹</button>
+        <select aria-label="Week" className={`${inputCls} min-w-0 flex-1 truncate font-semibold`} value={p.id} onChange={(e) => go({ v: 'week', id: +e.target.value })}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {dn(x.start)} – {dn(x.end)}</option>)}</select>
+        <button type="button" className={btnSecondary} disabled={idx >= plans.length - 1} onClick={() => go({ v: 'week', id: plans[idx + 1].id })} aria-label="Next week">›</button>
+      </div>
+      <span className="hidden flex-1 sm:block" />
+      {p.status === 'draft' && <button type="button" className={`${btnPrimary} flex-1 sm:flex-none`} onClick={() => void approvePlan(api, ctx, p, setErr)}>Approve week</button>}
+      {p.status === 'approved' && <button type="button" className={`${btnPrimary} flex-1 sm:flex-none`} disabled={busy || !unsent.length} onClick={() => void send(unsent.map((t) => t.id), false)}>{busy ? 'Sending…' : unsent.length ? `Send ${unsent.length} to Taskmandu` : 'All sent to Taskmandu'}</button>}
+      {p.status === 'closed' && <span className="flex-1 sm:flex-none" />}
+      <Menu label="Week actions" items={menu} />
+    </div>
+    <div className={away}><Card>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Status p={p} /><span className={muted}>{R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{weekExt.length ? ` · +${weekExt.length} in Taskmandu, not planned` : ''}</span>
+        <label className={`${muted} flex items-center gap-1.5 sm:ml-auto`}>Week label<select aria-label="Week label" className={`${inputCls} !py-1 text-xs`} value={p.label ?? ''} disabled={locked} onChange={(e) => { const v = (e.target.value || undefined) as Label | undefined; api.update((d) => { const x = d.plans.find((y) => y.id === p.id); if (!x) return; const old = x.label; x.label = v; d.tasks.forEach((t) => { if (x.tids.includes(t.id) && (!t.label || t.label === old)) t.label = v; }); }); }}><option value="">No label (Regular)</option>{LABELS.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select></label>
+      </div>
+      {R.tasks.length > 0 && <div className="mt-2"><Bar pct={done / R.tasks.length * 100} color="#059669" /></div>}
+      <div className="mt-2 empty:hidden"><GoalBudgetLines people={ctx.people} /></div>
+    </Card></div>
+    <div className={`${inside ? 'hidden lg:flex' : 'flex'} flex-wrap items-center gap-2`}>
+      <input type="search" aria-label="Search this week's tasks" placeholder="Search tasks, people, projects…" className={`${inputCls} w-full min-w-0 sm:w-auto sm:flex-1`} value={q} onChange={(e) => setQ(e.target.value)} />
+      <button type="button" className={`${btnSecondary} flex-1 sm:flex-none`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>Filters{selected.length + (sortBy !== 'plan' ? 1 : 0) ? ` (${selected.length + (sortBy !== 'plan' ? 1 : 0)})` : ''}</button>
+      <div className="flex flex-1 rounded-lg border border-slate-200 bg-white p-0.5 sm:flex-none" role="group" aria-label="Group this week by">
+        {([['project', 'By project'], ['team', 'By person']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={group === k} onClick={() => setGroup(k)}
+          className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${group === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{label}</button>)}
+      </div>
+    </div>
+    {filtersOpen && <div className={away}><Card>
+      <label className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">Sort<select aria-label="Sort tasks" className={`${inputCls} !py-1.5`} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
         <option value="plan">Plan order</option><option value="due">Due date</option><option value="priority">Priority</option><option value="hours">Hours (most first)</option><option value="status">Status</option><option value="person">Person</option><option value="title">Title A–Z</option></select></label>
-      {needle && <span className="text-xs text-amber-700">Search is on: hours and counts below cover matching tasks only.</span>}
-      {(q || sortBy !== 'plan') && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => { setQ(''); setSortBy('plan'); }}>Reset</button>}
-    </div>
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Group this week by">
-      <span className="mr-1 text-xs text-slate-500">View</span>
-      {([['project', 'By project'], ['team', 'By team member']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={group === k} onClick={() => setGroup(k)}
-        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${group === k ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200 ring-offset-1' : 'bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200 hover:brightness-95'}`}>{label}</button>)}
-    </div>
-    <FilterChips
-      chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
-        { key: 'returned', label: 'Failed QA', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200', on: 'bg-rose-600 text-white', count: inWeek.filter(isReturned).length + weekExt.filter((x) => x.review === 'CHANGES_REQUESTED').length },
-        { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
-      selected={selected} onToggle={toggleSel} onReset={resetSel}
-      hint="Showing all tasks. Pick a badge to filter." />
+      <FilterChips
+        chips={[...STAGES.map((st) => ({ key: st.key, label: st.label, cls: st.cls, on: st.on, count: inWeek.filter((t) => stage(ctx, t) === st.key).length })),
+          { key: 'returned', label: 'Failed QA', cls: 'bg-rose-50 text-rose-800 ring-1 ring-rose-200', on: 'bg-rose-600 text-white', count: inWeek.filter(isReturned).length + weekExt.filter((x) => x.review === 'CHANGES_REQUESTED').length },
+          { key: 'ext', label: 'In Taskmandu only', cls: 'bg-sky-50 text-sky-800 ring-1 ring-sky-300', on: 'bg-sky-600 text-white', count: weekExt.length }]}
+        selected={selected} onToggle={toggleSel} onReset={resetSel}
+        hint="Showing all tasks. Pick a badge to filter." />
+    </Card></div>}
+    {(needle || selected.length > 0) && <p className="text-xs text-amber-700">{needle ? 'Search is on: hours and counts cover matching tasks only. ' : 'A status filter is on. '}<button type="button" className="font-semibold underline" onClick={() => { setQ(''); setSortBy('plan'); resetSel(); }}>Clear</button></p>}
     {matched.length > 0 && !locked && <Warn tone="i">{matched.length} task{matched.length === 1 ? ' in this week already exists' : 's in this week already exist'} in Taskmandu (same title). They are not counted as unsent and will never be created twice. <button type="button" className="ml-1 font-semibold underline" disabled={busy} onClick={() => void send(matched.map((t) => t.id), false)}>Link {matched.length === 1 ? 'it' : 'them'} now</button></Warn>}
     {locked && <Warn>This week is closed and locked. Use the arrows to open another week.</Warn>}
     {msg && <Warn tone="i">{msg}</Warn>}
     {room && !locked && <RebalancePanel api={api} ctx={ctx} plan={p} onClose={() => setRoom(false)} setMsg={setRoomMsg} />}
     {roomMsg && <Warn tone="i">{roomMsg}</Warn>}
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
-    {warns.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2"><summary className="cursor-pointer text-sm font-semibold text-amber-900">{warns.length} warning{warns.length === 1 ? '' : 's'} for this week</summary><div className="mt-2 space-y-1.5">{warns.slice(0, 12).map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{warns.length > 12 && <p className={muted}>and {warns.length - 12} more in Week settings.</p>}</div></details>}
-    <div>
-      <div className="grid min-w-0 grid-cols-1 gap-3 2xl:grid-cols-2 2xl:items-start">
-        {<div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
-          <label className={`${muted} flex items-center gap-1`}>Week label<select aria-label="Week label" className={`${inputCls} !py-1`} value={p.label ?? ''} disabled={locked} onChange={(e) => { const v = (e.target.value || undefined) as Label | undefined; api.update((d) => { const x = d.plans.find((y) => y.id === p.id); if (!x) return; const old = x.label; x.label = v; d.tasks.forEach((t) => { if (x.tids.includes(t.id) && (!t.label || t.label === old)) t.label = v; }); }); }}><option value="">No label (Regular)</option>{LABELS.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select></label>
-          {!locked && <button type="button" className={btnSecondary} aria-expanded={room} onClick={() => setRoom(!room)} title="Keep every person within their weekly hours: Important first, started work stays, the rest moves to later weeks">Make room (40h)</button>}
-          {!locked && <button type="button" className={btnSecondary} onClick={() => go({ v: 'weekpaste', plan: p.id })} title="Paste a whole weekly note: several projects with their tasks, added to this week">Paste weekly plan</button>}
-          {!locked && <><button type="button" className={btnSecondary} onClick={() => { const all = [...pids, adhocId ?? -1]; setShut(shut.length >= all.length ? [] : all); }}>{shut.length >= pids.length + 1 ? 'Expand all' : 'Collapse all'}</button>
-          <button type="button" className={btnSecondary} onClick={() => setPull(!pull)} aria-expanded={pull}>{pull ? 'Hide backlog' : `Pull from backlog (${backlog.length})`}</button>
-          {(addable.length > 0 || freeTm.length > 0) && <select aria-label="Add a project to this week" className={inputCls} value="" onChange={(e) => { const v = e.target.value; if (!v) return; if (v.startsWith('tm:')) addTmProject(v.slice(3)); else setExtra([...extra, +v]); }}><option value="">+ Add a project to this week…</option>
-            {addable.length > 0 && <optgroup label="In Plan manager">{addable.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>}
-            {freeTm.length > 0 && <optgroup label="From Taskmandu (added automatically)">{freeTm.map((x) => <option key={x._id} value={`tm:${x._id}`}>{x.name}</option>)}</optgroup>}</select>}</>}</div>}
-        {pull && <Card><p className={`${muted} mb-2`}>Tasks waiting in project backlogs. Add puts them in this week with their full estimate; change the hours after.</p>
-          {backlog.length ? backlog.map((t) => <div key={t.id} className="flex flex-wrap items-center gap-2 border-t border-slate-100 py-1.5 text-sm"><span className="min-w-0 flex-1 truncate">{t.title || 'Untitled'} <span className={muted}>· {doc.projects.find((x) => x.id === t.pid)?.name} · {hr(hours(t))}</span></span><button type="button" className={btnSecondary} onClick={() => { include(t.id); if (!pids.includes(t.pid)) setExtra([...extra, t.pid]); }}>Add</button></div>) : <p className="text-sm text-slate-500">The backlog is empty.</p>}</Card>}
-        {group === 'team' ? teamView() : <>
-        {pids.map((pid) => card(pid, doc.projects.find((x) => x.id === pid)?.name ?? 'Project', false, extByPid[pid] ?? []))}
-        {!pids.length && !extOnly.length && <Card><p className="text-sm text-slate-600">No project work in this week yet. Pull tasks from the backlog or add a project above.</p></Card>}
-        {card(adhocId ?? -1, ADHOC, true)}
-        {extOnly.map((g) => card(g.pid, g.title, false, g.rows))}</>}
-      </div>
-    </div>
+    {warns.length > 0 && <details className={`rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 ${away}`}><summary className="cursor-pointer text-sm font-semibold text-amber-900">{warns.length} warning{warns.length === 1 ? '' : 's'} for this week</summary><div className="mt-2 space-y-1.5">{warns.slice(0, 12).map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{warns.length > 12 && <p className={muted}>and {warns.length - 12} more in Week settings.</p>}</div></details>}
+    {group === 'team' ? teamView() : projectView()}
     {closing && <CarryoverReview ctx={ctx} plan={closing} onCancel={() => setClosing(null)} onConfirm={(items, dues) => { const ids = closePlan(api, ctx, closing, items, dues); setClosing(null); if (ids.length) void send(ids, true); }} />}
   </div>;
 }

@@ -67,7 +67,7 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
         <option value="">Size…</option>{Object.keys(doc.sizes).map((s) => <option key={s}>{s}</option>)}</select>
       <b className="text-sm">{hr(hours(t))} · {money(cost(ctx, t))}</b>
     </>}
-    subtaskCols="md:grid-cols-[130px_1fr_80px_80px_40px]" subtaskHeaders={['Phase', 'Subtask', 'Plan h', 'Actual h', '']}
+    narrow subtaskCols="xl:grid-cols-[120px_1fr_72px_72px_40px]" subtaskHeaders={['Phase', 'Subtask', 'Plan h', 'Actual h', '']}
     onAddSubtask={() => edit((x, d) => { x.subs.push({ id: d.nid++, phase: 'Build', title: '', hrs: 0, act: '' }); })}
     subtaskActions={<button type="button" className="text-sm text-indigo-600" title="Adds planning, requirements, test, QA and rework from the Build hours" onClick={() => edit((x, d) => addStandardPhases(d, x))}>+ Standard phases</button>}
     subtasks={t.subs.map((u) => ({ key: u.id, cells: [
@@ -210,8 +210,13 @@ export function AddTask({ api, ctx, pid, plan, onPlanned, onDraft }: { api: Plan
   const { send, busy, msg } = useSend(api);
   const fresh = api.projects.filter((p) => !ctx.doc.projects.some((x) => x.taskmandu_project_id === p._id));
   // Leaving the page with an untitled new task throws it away instead of leaving a blank one behind.
-  const draft = useRef<number | null>(null); const latest = useRef({ api, ctx }); latest.current = { api, ctx };
-  useEffect(() => () => { const id = draft.current; if (id !== null && !latest.current.ctx.doc.tasks.find((t) => t.id === id)?.title.trim()) latest.current.api.update((d) => { d.tasks = d.tasks.filter((t) => t.id !== id); }); }, []);
+  const draft = useRef<number | null>(null); const latest = useRef({ api, ctx, onPlanned, onDraft }); latest.current = { api, ctx, onPlanned, onDraft };
+  useEffect(() => () => {
+    const id = draft.current; if (id === null) return; const now = latest.current;
+    // A titled task is kept (and added to the week it was being written for), an untitled one thrown away.
+    if (now.ctx.doc.tasks.find((t) => t.id === id)?.title.trim()) now.onPlanned?.(id); else now.api.update((d) => { d.tasks = d.tasks.filter((t) => t.id !== id); });
+    now.onDraft?.(id, false);
+  }, []);
   const finish = () => { if (adding) onDraft?.(adding.task, false); draft.current = null; setAdding(null); setPick(''); };
   const start = () => {
     const made: { v?: { task: number; pid: number } } = {};

@@ -51,27 +51,17 @@ export default function PlanManagerPanel() {
   const tabOf = (view.v === 'paste' || view.v === 'weekpaste') && view.plan ? 'week' : TABS.find((t) => t.group.includes(view.v))?.key;
   const activeTab = TABS.find((t) => t.key === tabOf);
   const tabGuide = PLAN_MANAGER_TAB_GUIDES[view.v === 'week' ? 'plans' : view.v] ?? (view.v === 'proposal' ? PLAN_MANAGER_TAB_GUIDES.projects : undefined);
-  return <div className="mx-auto w-full min-w-0 max-w-[1920px] space-y-5 px-1 sm:px-2 lg:px-4 2xl:px-6">
-    <header className="print:hidden overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-      <div className="flex min-w-0 flex-col gap-3 border-b border-slate-100 bg-gradient-to-r from-white via-indigo-50/40 to-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 lg:px-6">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Plan Manager</h1>
-          <p className="mt-1 max-w-2xl text-sm leading-5 text-slate-500">Plan weekly work, balance team capacity, manage projects and send approved tasks to Taskmandu.</p>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span role="status" className={`mr-auto text-xs ${save === 'saved' ? 'text-slate-500' : save === 'saving' ? 'text-slate-500' : 'font-medium text-red-700'}`}>{saveText}</span>
-          {api.sync !== 'idle' && <span role="status" className={`max-w-full text-xs ${api.sync === 'error' ? 'font-medium text-red-700' : 'text-slate-500'}`}>{{ pending: 'Taskmandu sync pending…', syncing: 'Syncing…', synced: 'Synced to Taskmandu', error: api.syncError ?? 'Taskmandu sync failed' }[api.sync]}</span>}
-          {api.sync === 'error' && <button type="button" className={btnSecondary} onClick={() => void api.syncNow()}>Retry sync</button>}
-          {(save === 'conflict' || save === 'error') && <button type="button" className={btnSecondary} onClick={() => void (save === 'conflict' ? api.reload() : api.retry())}>{save === 'conflict' ? 'Reload' : 'Retry'}</button>}
-          <button type="button" className={btnSecondary} onClick={() => void api.reload()} disabled={save === 'saving'} title="Reload the workspace and Taskmandu status">Refresh{api.loadedAt ? ` · ${api.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</button>
-        </div>
-      </div>
-      <nav className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 sm:p-4 lg:flex lg:items-center" role="tablist" aria-label="Plan Manager sections">
-        {TABS.map((t) => { const on = t.key === tabOf; return <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go({ v: t.to })} className={`flex min-w-0 items-center justify-center rounded-xl px-3 py-3 text-center text-sm font-semibold transition-colors sm:px-4 ${on ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-200 hover:bg-indigo-50'}`}>{t.label}{t.key === 'inbox' && inboxCount > 0 && <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${on ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>{inboxCount}</span>}</button>; })}
-        <div className="col-span-2 flex justify-end sm:col-span-4 lg:col-span-1 lg:ml-auto"><GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div>
-      </nav>
-      {activeTab?.sub && <nav className="flex min-w-0 flex-wrap gap-2 border-t border-slate-100 bg-slate-50/70 px-3 py-2.5 sm:px-4" role="tablist" aria-label={`${activeTab.label} sections`}>{activeTab.sub.map(([v, l]) => { const on = view.v === v || (v === 'projects' && ['pedit', 'proposal'].includes(view.v)); return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => go({ v })} className={`rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors ${on ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>; })}</nav>}
-    </header>
+  return <div className="flex flex-col gap-4">
+    <div className="print:hidden"><div className="flex flex-wrap items-center justify-between gap-2"><div className="hidden sm:block">
+      <p className="max-w-2xl text-xs text-slate-500">Pick a week, put project tasks into it, check the team can carry it, then send to Taskmandu. Staff and projects load from Taskmandu. Nothing is created there until you press Send.</p></div>
+      <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto"><span role="status" className={`text-xs ${save === 'saved' ? 'text-slate-500' : save === 'saving' ? 'text-slate-500' : 'font-medium text-red-700'}`}>{saveText}</span>
+        {api.sync !== 'idle' && <span role="status" className={`text-xs ${api.sync === 'error' ? 'font-medium text-red-700' : 'text-slate-500'}`}>{{ pending: 'Taskmandu sync in a few seconds…', syncing: 'Syncing to Taskmandu…', synced: 'Synced to Taskmandu', error: api.syncError ?? 'Taskmandu sync failed' }[api.sync]}</span>}
+        {api.sync === 'error' && <button type="button" className={btnSecondary} onClick={() => void api.syncNow()}>Retry sync</button>}
+        {(save === 'conflict' || save === 'error') && <button type="button" className={btnSecondary} onClick={() => void (save === 'conflict' ? api.reload() : api.retry())}>{save === 'conflict' ? 'Reload' : 'Retry'}</button>}
+        <button type="button" className={btnSecondary} onClick={() => void api.reload()} disabled={save === 'saving'} title="Reload the workspace and Taskmandu status">Refresh{api.loadedAt ? ` · ${api.loadedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</button></div></div>
+      <div className="mt-2 flex items-center gap-1.5 sm:mt-3 sm:gap-2"><div className="flex min-w-0 gap-1.5 overflow-x-auto sm:gap-2" role="tablist">{TABS.map((t) => { const on = t.key === tabOf; return <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go({ v: t.to })} className={`shrink-0 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm ${on ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t.key === 'projects' ? <><span className="sm:hidden">Projects</span><span className="hidden sm:inline">{t.label}</span></> : t.label}{t.key === 'inbox' && inboxCount > 0 && <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${on ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'}`}>{inboxCount}</span>}</button>; })}</div><GuideButton guide={tabGuide} title={tabGuide ? tabGuide.title : 'Plan manager'} /></div>
+      {activeTab?.sub && <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label={`${activeTab.label} sections`}>{activeTab.sub.map(([v, l]) => { const on = view.v === v || (v === 'projects' && ['pedit', 'proposal'].includes(view.v)); return <button key={v} type="button" role="tab" aria-selected={on} onClick={() => go({ v })} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${on ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200' : 'text-slate-600 hover:bg-slate-100'}`}>{l}</button>; })}</div>}
+    </div>
     <ViewBoundary key={`${view.v}-${view.id ?? ''}-${view.plan ?? ''}`} onBack={() => go({ v: 'projects' })}>
     {view.v === 'week' && <WeekView key={view.id ?? 'now'} {...props} id={view.id} />}
     {view.v === 'plans' && <PlansView {...props} />}
