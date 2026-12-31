@@ -162,6 +162,12 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::post('{proposal}/action', [PmProposalController::class, 'act'])->name('act');
     });
 
+    Route::prefix('archive')->group(function () {
+        Route::post('completed', [\App\Http\Controllers\PmArchiveController::class, 'archiveCompleted']);
+        Route::post('restore', [\App\Http\Controllers\PmArchiveController::class, 'restore']);
+        Route::get('search', [\App\Http\Controllers\PmArchiveController::class, 'search']);
+    });
+
     Route::prefix('system-specifications')->name('system-specifications.')->group(function () {
         Route::get('/', [PmSystemSpecificationController::class, 'index'])->name('index');
         Route::post('/', [PmSystemSpecificationController::class, 'store'])->name('store');

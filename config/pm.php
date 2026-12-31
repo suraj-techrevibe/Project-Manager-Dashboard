@@ -1,6 +1,9 @@
 <?php
 
 return [
+    // Done tasks are archived (hidden from lists, still counted) after this many days.
+    'archive' => ['days' => (int) env('PM_ARCHIVE_DAYS', 14)],
+
     'assistant' => [
         // Groq is primary; OpenRouter is used when Groq is temporarily unavailable.
         'provider' => env('PM_AI_PROVIDER', 'groq'),

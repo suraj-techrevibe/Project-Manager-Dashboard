@@ -80,7 +80,7 @@ export const MEMBER_ROLES:MemberRole[]=['owner','admin','member','viewer'];
 export interface ProjectComment { _id:string; text:string; authorId?:string; authorName?:string; authorRole?:string; createdAt:string; }
 export interface Attachment { name:string; size:string; url:string; }
 export interface SubTask { attachments?:Attachment[]; _id:string; title:string; assignedToId:string[]; assignedByName:string; status:TaskStatus; completedAt:string|null; comments:ProjectComment[]; createdAt:string; }
-export interface ProjectTask { attachments?:Attachment[]; _id:string; title:string; description:string; assignedToId:string[]; assignedByName:string; priority:TaskPriority; dueDate:string; estimatedHours:number; status:TaskStatus; reviewStatus?:'NONE'|'PENDING'|'APPROVED'|'CHANGES_REQUESTED'; tags:string[]; comments:ProjectComment[]; subTasks:SubTask[]; createdAt:string; }
+export interface ProjectTask { archived?:boolean; attachments?:Attachment[]; _id:string; title:string; description:string; assignedToId:string[]; assignedByName:string; priority:TaskPriority; dueDate:string; estimatedHours:number; status:TaskStatus; reviewStatus?:'NONE'|'PENDING'|'APPROVED'|'CHANGES_REQUESTED'; tags:string[]; comments:ProjectComment[]; subTasks:SubTask[]; createdAt:string; }
 export interface ProjectDocument { _id:string; name:string; size:string; uploadedBy:string; uploadedAt:string|null; description?:string; filePath?:string; mimeType?:string; url:string|null; }
 export interface SharedVariable { _id:string; key:string; value:string; isSecret:boolean; type:VariableType; description:string; updatedBy:string; updatedAt:string|null; }
 export interface ProjectMember { _id:string; userId:string; role:MemberRole; name?:string; email?:string; joinedAt:string; }

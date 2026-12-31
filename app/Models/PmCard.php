@@ -15,7 +15,33 @@ class PmCard extends Model
         'verified' => 'boolean',
         'tags' => 'array',
         'estimated_hours' => 'float',
+        'completed_at' => 'datetime',
+        'archived_at' => 'datetime',
+        'restored_at' => 'datetime',
     ];
+
+    /** Reopening a task, or sending it back to review, un-archives it and resets the completion date. */
+    protected static function booted(): void
+    {
+        static::saving(function (self $card) {
+            if ($card->isDone()) {
+                $card->completed_at ??= $card->last_activity_at ?? now();
+            } else {
+                $card->completed_at = $card->archived_at = $card->restored_at = null;
+            }
+        });
+    }
+
+    /** For LIST queries only. Deliberately not a global scope: every calculation must include archived cards. */
+    public function scopeNotArchived($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function scopeArchived($query)
+    {
+        return $query->whereNotNull('archived_at');
+    }
 
     /**
      * The one definition of "done": Completed and no longer waiting for QA. A task that is Completed with a pending
