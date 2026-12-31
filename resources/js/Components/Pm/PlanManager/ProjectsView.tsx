@@ -1,9 +1,9 @@
 import ImportExisting from './ImportExisting';
 import { useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
-import { cost, dn, hours, hr, money, shown, state, type Project } from '../../../lib/pmPlan';
+import { cost, dn, hours, hr, money, shown, state, type Project, stage } from '../../../lib/pmPlan';
 import { addToPlan, newTask, toBacklog } from './actions';
-import { Card, H2, NumField, SentPill, StagePill, StatePill, Warn, inputCls, lbl, muted, type Props } from './shared';
+import { Card, H2, NumField, SentPill, StagePill, StatePill, Warn, inputCls, lbl, muted, type Props, qaMenuItems } from './shared';
 import TaskEditor, { AddTask, NewTaskForm, useSend } from './TaskEditor';
 import { ProjectMoney } from './Money';
 import { budgetOf, isClient, monthLines, monthName, pct, total } from '../../../lib/pmMoney';
@@ -38,7 +38,8 @@ export function ProjectsView({ api, ctx, go }: Props) {
       <div className="mt-2 flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pr.id} onDraft={onDraft} /><PlanAll api={api} ctx={ctx} pid={pr.id} /></div>
       <div className="mt-2">{ts.map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);
         return <div key={t.id} className="border-t border-slate-100 py-2.5">
-          <p className="break-words text-sm text-slate-900">{t.title || 'Untitled'}</p>
+          <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words text-sm text-slate-900">{t.title || 'Untitled'}</p>
+            {stage(ctx, t) === 'review' && <Menu label={`Actions for ${t.title || 'task'}`} items={qaMenuItems(t.tmid || ctx.matches?.[String(t.id)]?.task_id, true)} />}</div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             <StagePill ctx={ctx} t={t} />
             <span className={muted}>{P?.name ?? 'Unassigned'} · {dn(t.due)} · {hr(hours(t))} estimate{t.remaining_hours == null ? '' : ` · ${hr(t.remaining_hours)} remaining`} · {money(cost(ctx, t))}</span>

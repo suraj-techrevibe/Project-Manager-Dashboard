@@ -18,6 +18,7 @@ import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, 
 import RoadmapSortableList from './RoadmapSortableList';
 import { applyOrder } from './applyOrder';
 import Menu from './Menu';
+import { openInQaCenter } from '../../../lib/pmNav';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
 import { HealthPill, ProgressBar, awaitingQa, itemFinished, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
@@ -397,10 +398,11 @@ export default function StrategicRoadmapWorkspace() {
                 {dueOf(m) && <span className={!isClosed(m) && dueOf(m) < today ? 'font-semibold text-rose-600' : ''}>{shortDate(dueOf(m))}</span>}
                 {m.task_details?.owner_name && <span>{m.task_details.owner_name}</span>}
                 {taskHours(m) > 0 && <span className="tabular-nums">{hoursShort(taskHours(m))}h</span>}
-                {m.task && <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>}
+                {m.task && <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">Task: {m.task.in_review ? 'In Review' : m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>}
                 <span className="ml-auto flex gap-1.5">
                   {!m.task && !isClosed(m) && !week.items[m.id] && <button type="button" className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 font-semibold text-indigo-700 hover:bg-indigo-100" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
                   <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
+                  {m.task?.in_review && m.task.task_id && <Menu label={`Actions for ${m.title}`} items={[{ label: 'QA in QA Center', onSelect: () => openInQaCenter(m.task!.task_id!) }]} />}
                 </span>
               </div>
             </div>

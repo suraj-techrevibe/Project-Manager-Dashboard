@@ -102,3 +102,6 @@ export function usePmPage(initial: PmPage = 'today'): PmPage {
 
   return page;
 }
+
+/** Jump to the QA Center with this Taskmandu task's review opened. */
+export const openInQaCenter = (taskId: string) => visitPm('qa', { qa_task: taskId });

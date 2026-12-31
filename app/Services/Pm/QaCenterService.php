@@ -892,7 +892,7 @@ class QaCenterService
     {
         $this->archived ??= \App\Models\PmCard::query()->archived()->pluck('external_id')->flip();
 
-        return ['archived' => $this->archived->has($review->external_id)] + $this->shape($review, self::TASK, $checks, [
+        return ['archived' => $this->archived->has($review->external_id), 'task_id' => (string) $review->task_id] + $this->shape($review, self::TASK, $checks, [
             'title' => $review->qa_title ?: $review->task_title,
             'business' => $review->qa_business ?: $review->business,
             'site' => $review->qa_site ?: (($review->project_id ? $siteByProject->get($review->project_id)?->name : null) ?: $review->project_name),

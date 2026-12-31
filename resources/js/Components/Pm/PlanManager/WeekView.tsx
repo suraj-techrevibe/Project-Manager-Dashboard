@@ -15,7 +15,7 @@ import TaskEditor, { AddTask, PersonPicker, useSend } from './TaskEditor';
 import { FilterChips, useChipSelection } from './TaskFilters';
 import MasterDetail, { type Entry } from './MasterDetail';
 import Menu from '../Operations/Menu';
-import { Bar, Card, HealthBar, LabelBadge, NumField, StagePill, Warn, inputCls, muted, type Props } from './shared';
+import { Bar, Card, HealthBar, LabelBadge, NumField, StagePill, Warn, inputCls, muted, type Props, qaMenuItems } from './shared';
 
 export const ADHOC = 'Ad-hoc / random work';
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -123,6 +123,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
 
   const row = (t: Task, showProject = false) => {
     const who = ctx.people.find((s) => s.id === t.who);
+    const actions = [...qaMenuItems(t.tmid || ctx.matches?.[String(t.id)]?.task_id, stage(ctx, t) === 'review'), ...(locked ? [] : [{ label: 'Move to next week →', onSelect: () => move(t, 1) }, { label: '← Move to previous week', onSelect: () => move(t, -1) }, { label: 'Remove from this week', onSelect: () => remove(t.id) }])];
     return <div key={t.id} className="border-t border-slate-100 py-2.5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -133,7 +134,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
             {!who && <span className="text-xs text-amber-700">No owner yet</span>}
           </div>
         </div>
-        {!locked && <Menu label={`Move ${t.title || 'task'}`} items={[{ label: 'Move to next week →', onSelect: () => move(t, 1) }, { label: '← Move to previous week', onSelect: () => move(t, -1) }, { label: 'Remove from this week', onSelect: () => remove(t.id) }]} />}
+        {actions.length > 0 && <Menu label={`Actions for ${t.title || 'task'}`} items={actions} />}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
         <div className="col-span-2 min-w-0 sm:w-52 [&_input]:min-w-0 [&_select]:w-full"><PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} /></div>
@@ -148,7 +149,10 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     const local = doc.tasks.find((t) => t.tmid === x.task_id); const isOpen = !!local && open === local.id;
     const toggleExt = () => { if (local) { setOpen(isOpen ? null : local.id); return; } const id = linkExternal(api, ctx, x); if (id !== undefined) setOpen(id); };
     return <div key={x.task_id} className="-mx-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2.5">
-      <button type="button" className="block w-full break-words text-left text-sm font-medium text-slate-900 hover:text-indigo-700" onClick={toggleExt} aria-expanded={isOpen} title="Open to view and edit">{x.title}</button>
+      <div className="flex items-start gap-2">
+        <button type="button" className="block min-w-0 flex-1 break-words text-left text-sm font-medium text-slate-900 hover:text-indigo-700" onClick={toggleExt} aria-expanded={isOpen} title="Open to view and edit">{x.title}</button>
+        {extStage(x) === 'review' && <Menu label={`Actions for ${x.title}`} items={qaMenuItems(x.task_id, true)} />}
+      </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`}>{s.label}</span>
         <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800" title="Open in Taskmandu, not part of this plan yet">In Taskmandu, not in plan</span>

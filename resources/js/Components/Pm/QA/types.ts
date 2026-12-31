@@ -13,6 +13,8 @@ export type HistoryEntry = { at: string; message: string; by?: string };
 export type QAItem = {
   key: string;
   kind: 'issue' | 'task';
+  /** Taskmandu task id; only on items that came from a Taskmandu task. */
+  task_id?: string;
   id: number;
   code: string | null;
   stage: Stage;

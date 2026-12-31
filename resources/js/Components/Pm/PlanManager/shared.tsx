@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { btnSecondary } from '../ui/kit';
 import { LABELS, labelOf, STAGES, dn, hr, num, shown, stage, state, type Ctx, type Shown, type Task } from '../../../lib/pmPlan';
 import type { PlanApi } from './usePlanManager';
+import { openInQaCenter } from '../../../lib/pmNav';
 
 export type View = { v: 'week' | 'plans' | 'edit' | 'projects' | 'pedit' | 'proposal' | 'requests' | 'backlog' | 'staff' | 'util' | 'profit' | 'guide' | 'paste' | 'weekpaste' | 'calendar'; id?: number; plan?: number };
 export type Props = { api: PlanApi; ctx: Ctx; go: (v: View) => void };
@@ -82,3 +83,7 @@ export const dueText = (ctx: Ctx, t: Task) => {
   return <span className={late ? 'font-medium text-red-700' : ''}>due {dn(t.due)}{late ? ' · overdue' : ''}</span>;
 };
 export const hrs = hr;
+
+/** The "⋯" entry for a task waiting on review: straight to its QA item. Nothing for other tasks. */
+export const qaMenuItems = (taskId: string | null | undefined, inReview: boolean) => (inReview && taskId ? [{ label: 'QA in QA Center', onSelect: () => openInQaCenter(taskId) }] : []);
+
