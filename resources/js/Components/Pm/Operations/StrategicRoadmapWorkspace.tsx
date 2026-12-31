@@ -407,11 +407,15 @@ export default function StrategicRoadmapWorkspace() {
       {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
       <button className={buttonClass} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
     </div>
-    <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-      <label className="flex items-center gap-1.5"><input type="checkbox" checked={archive.include} onChange={e=>archive.setInclude(e.target.checked)}/>Include archived in search</label>
-      {archivedCount > 0 && <button type="button" className="underline" onClick={()=>archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'} ({archivedCount})</button>}
-      {archive.more && <button type="button" className="underline" onClick={archive.loadMore}>Load 50 more</button>}
-      <button type="button" className="underline" onClick={()=>void archiveAllCompleted().then(done => { if (done) void load(true); }).catch(() => setError('Unable to archive.'))}>Archive all completed</button>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"><span className="text-slate-500">Archive</span><span className="tabular-nums">{archivedCount}</span></span>
+        <button type="button" className={archive.show ? primaryClass : buttonClass} onClick={()=>archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'}</button>
+        <button type="button" className={buttonClass} onClick={()=>void archiveAllCompleted().then(done => { if (done) void load(true); }).catch(() => setError('Unable to archive.'))}>Archive completed</button>
+        {archive.more && <button type="button" className={buttonClass} onClick={archive.loadMore}>Load 50 more</button>}
+        <label className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-slate-600"><input type="checkbox" checked={archive.include} onChange={e=>archive.setInclude(e.target.checked)}/>Include archived in search</label>
+      </div>
+      {archivedCount > 0 && <p className="mt-2 text-xs font-medium text-emerald-700">{archivedCount} item(s) archived.</p>}
     </div>
     {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {selecting && <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
