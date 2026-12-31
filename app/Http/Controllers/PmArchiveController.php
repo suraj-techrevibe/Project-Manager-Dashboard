@@ -21,6 +21,11 @@ class PmArchiveController extends Controller
         return response()->json(['restored' => $archive->restore($data['task_id'])]);
     }
 
+    public function restoreAll(ArchiveService $archive): JsonResponse
+    {
+        return response()->json(['restored' => $archive->restore(null)]);
+    }
+
     /** Server-side search of archived tasks, 50 at a time. */
     public function search(Request $request): JsonResponse
     {

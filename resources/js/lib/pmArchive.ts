@@ -7,6 +7,10 @@ export const archiveCompleted = async () => {
   if (!window.confirm('Archive every completed task? They stay in all totals and can be restored.')) return;
   await axios.post('/pm/api/archive/completed').then(refresh).catch(() => window.alert('Unable to archive. Try again.'));
 };
+export const restoreAll = async () => {
+  if (!window.confirm('Restore every archived task?')) return;
+  await axios.post('/pm/api/archive/restore-all').then(refresh).catch(() => window.alert('Unable to restore. Try again.'));
+};
 export const restoreTask = (taskId: string) =>
   axios.post('/pm/api/archive/restore', { task_id: taskId }).then(refresh).catch(() => window.alert('Unable to restore. Try again.'));
 export const searchArchived = (q: string, page = 1) =>

@@ -123,5 +123,7 @@ class PmArchiveTest extends TestCase
         $this->postJson('/pm/api/archive/completed')->assertOk()->assertJsonPath('archived', 55);
         $this->getJson('/pm/api/archive/search?q=invoice')->assertJsonCount(50, 'task_ids')->assertJsonPath('total', 55);
         $this->getJson('/pm/api/archive/search?q=invoice&page=2')->assertJsonCount(5, 'task_ids');
+        $this->postJson('/pm/api/archive/restore-all')->assertJsonPath('restored', 55);
+        $this->assertSame(0, PmCard::query()->archived()->count());
     }
 }

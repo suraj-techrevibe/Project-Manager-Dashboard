@@ -35,9 +35,9 @@ class ArchiveService
     }
 
     /** A restored task gets a fresh waiting period, so tonight's run does not archive it again. */
-    public function restore(string $taskId): int
+    public function restore(?string $taskId): int
     {
-        return DB::table('pm_cards')->where('task_id', $taskId)->whereNotNull('archived_at')
+        return DB::table('pm_cards')->when($taskId !== null, fn ($q) => $q->where('task_id', $taskId))->whereNotNull('archived_at')
             ->update(['archived_at' => null, 'restored_at' => now()]);
     }
 

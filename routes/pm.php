@@ -165,6 +165,7 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::prefix('archive')->group(function () {
         Route::post('completed', [\App\Http\Controllers\PmArchiveController::class, 'archiveCompleted']);
         Route::post('restore', [\App\Http\Controllers\PmArchiveController::class, 'restore']);
+        Route::post('restore-all', [\App\Http\Controllers\PmArchiveController::class, 'restoreAll']);
         Route::get('search', [\App\Http\Controllers\PmArchiveController::class, 'search']);
     });
 

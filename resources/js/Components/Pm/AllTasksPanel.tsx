@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { archiveCompleted, restoreTask, searchArchived } from '../../lib/pmArchive';
+import { archiveCompleted, restoreAll, restoreTask, searchArchived } from '../../lib/pmArchive';
 import type { Employee, Project, ProjectTask } from '../../types/pm';
 import TaskDetail from './Projects/TaskDetail';
 import { TaskComposerModal } from './TaskComposer';
@@ -326,14 +326,17 @@ export default function AllTasksPanel({
     return [...filtered].sort((a, b) => compareDates(a[field], b[field], dir));
   }, [rows, search, project, staff, status, priority, quick, today, sort, found]);
 
+  // Asking for completed work is asking for the archived ones too.
+  const wantsCompleted = quick === 'done' || status.includes('Completed');
+  const showsArchived = showArchived || wantsCompleted || (includeArchived && search.trim() !== '');
   // Counts above use every row; only the list itself leaves archived ones out.
   const visible = useMemo(() => {
     let archived = 0;
     return matching.filter((t) => {
       if (!t.taskId || !archivedIds.has(t.taskId)) return true;
-      return (showArchived || (includeArchived && search.trim() !== '')) && ++archived <= archivedLimit;
+      return showsArchived && ++archived <= archivedLimit;
     });
-  }, [matching, archivedIds, showArchived, includeArchived, search, archivedLimit]);
+  }, [matching, archivedIds, showsArchived, archivedLimit]);
 
   const subtaskTotal = useMemo(() => rows.reduce((n, t) => n + (t.subs.length || t.subCount), 0), [rows]);
   const reset = () => setLimit(PAGE);
@@ -395,16 +398,21 @@ export default function AllTasksPanel({
         {anyFilter && <button type="button" className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button>}
         <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} />Include archived in search</label>
-        {archivedIds.size > 0 && <button type="button" className="underline" onClick={() => setShowArchived((v) => !v)}>{showArchived ? 'Hide archived' : `Show archived (${archivedIds.size})`}</button>}
-        {(showArchived || includeArchived) && <button type="button" className="underline" onClick={() => setArchivedLimit((n) => n + 50)}>Load 50 more archived</button>}
+        {archivedIds.size > 0 && !wantsCompleted && <button type="button" className="underline" onClick={() => setShowArchived((v) => !v)}>{showArchived ? 'Hide archived' : `Show archived (${archivedIds.size})`}</button>}
+        {showsArchived && archivedIds.size > archivedLimit && <button type="button" className="underline" onClick={() => setArchivedLimit((n) => n + 50)}>Load 50 more archived</button>}
         <button type="button" className="underline" onClick={() => void archiveCompleted()}>Archive all completed</button>
+        {archivedIds.size > 0 && <button type="button" className="underline" onClick={() => void restoreAll()}>Restore all</button>}
         {filterActive && ' · sub-tasks that match your staff filter are highlighted'}</span>
       </div>
 
       {loading && rows.length === 0 ? (
         <EmptyState title="Loading tasks…" />
       ) : visible.length === 0 ? (
-        <p className="p-8 text-center text-sm text-slate-500">No tasks match those filters.</p>
+        <p className="p-8 text-center text-sm text-slate-500">
+          {matching.length > 0
+            ? <>{matching.length} matching tasks are archived. <button type="button" className="font-medium text-indigo-700 underline" onClick={() => setShowArchived(true)}>Show them</button></>
+            : <>No tasks match those filters. <button type="button" className="font-medium text-indigo-700 underline" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button></>}
+        </p>
       ) : (
         <>
           {/* Column labels (desktop only) */}
