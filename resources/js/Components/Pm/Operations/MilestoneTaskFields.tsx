@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { SubtaskRow } from '../TaskForm';
 import { matchByName } from '../../../lib/planImport';
 import { TASK_PRIORITIES, type Employee, type PmMilestoneTask, type Project } from '../../../types/pm';
 import TaskForm, { taskInputCls } from '../TaskForm';
@@ -18,6 +19,17 @@ export default function MilestoneTaskFields({ title, onTitle, description, onDes
   const ownerSelect = (id: string, aria: string, set: (v: string) => void) => <select aria-label={aria} className={`${taskInputCls} w-full`} value={id} onChange={e => set(e.target.value)}>
     <option value="">Owner…</option>{employees.map(e => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}
   </select>;
+  const subtasks = task.subtasks ?? [];
+  const updateSubtask = (index: number, patch: Partial<NonNullable<PmMilestoneTask['subtasks']>[number]>) => onTask({ subtasks: subtasks.map((row, i) => i === index ? { ...row, ...patch } : row) });
+  const subtaskRows: SubtaskRow[] = subtasks.map((row, index) => ({
+    key: index,
+    cells: [
+      <input aria-label={`Subtask ${index + 1} title`} className={taskInputCls} value={row.title} placeholder="Subtask title" onChange={e => updateSubtask(index, { title: e.target.value })} />,
+      ownerSelect(ownerId(row.owner_id, row.owner_name), `Subtask ${index + 1} owner`, v => updateSubtask(index, { ...pick(v) })) ,
+      <input aria-label={`Subtask ${index + 1} due date`} type="date" className={taskInputCls} value={row.due_date ?? ''} onChange={e => updateSubtask(index, { due_date: e.target.value || null })} />,
+      <button type="button" className="text-xs text-red-600" onClick={() => onTask({ subtasks: subtasks.filter((_, i) => i !== index) })}>Remove</button>,
+    ],
+  }));
   const unknown = [
     ...(employees.length ? [task].filter(x => x.owner_name && !ownerId(x.owner_id, x.owner_name)).map(x => `Owner "${x.owner_name}" is not in Taskmandu staff.`) : []),
     ...(projects.length && task.project_name && !projectId ? [`Project "${task.project_name}" was not found.`] : []),
