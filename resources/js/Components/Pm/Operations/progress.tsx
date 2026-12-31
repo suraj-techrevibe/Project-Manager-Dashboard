@@ -100,12 +100,10 @@ export function ProgressBar({ summary }: { summary: Summary }) {
   </div>;
 }
 
-/* ---- Strategic roadmap: milestones live in roadmap_items, older plans keep task checklists. ---- */
+/* ---- Strategic roadmap: visible roadmap task records are the single source of progress. ---- */
 
 const liveItems = (plan: PmOperationPlan) => (plan.roadmap_items ?? []).filter((m) => m.status !== 'cancelled');
 const lateItems = (items: PmRoadmapItem[]) => items.filter((m) => m.status !== 'completed' && m.target_date && m.target_date < localToday()).length;
-const taskTicks = (plan: PmOperationPlan) => (Array.isArray(plan.proposed_tasks) ? plan.proposed_tasks : [])
-  .flatMap((task) => checklistOf(task).map((check) => check.done));
 
 /** Work that has not started yet is neither on track nor late. */
 function upcoming(summary: Summary, start: string | null): Summary {
@@ -117,12 +115,12 @@ export const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDa
 
 export function roadmapPlanSummary(plan: PmOperationPlan): Summary {
   const items = liveItems(plan);
-  const ticks = [...items.map((m) => m.status === 'completed'), ...taskTicks(plan)];
+  const ticks = items.map((m) => m.status === 'completed');
   const dates = items.map((m) => m.target_date).filter(Boolean).sort() as string[];
   const start = plan.start_date ?? plan.created_at?.slice(0, 10) ?? null;
   const target = plan.target_date ?? dates[dates.length - 1] ?? plan.goal?.target_date ?? null;
   const closed = plan.status === 'completed' ? 'done' : ['rejected', 'archived'].includes(plan.status) ? 'cancelled' : null;
-  return upcoming(summarise(ticks, start, target, lateItems(items) + late(plan), closed), start);
+  return upcoming(summarise(ticks, start, target, lateItems(items), closed), start);
 }
 
 /** A goal counts the milestones tagged to it, plus the checklists of plans that have it as primary goal. */
@@ -130,9 +128,9 @@ export function roadmapGoalSummary(goal: PmOperationGoal, plans: PmOperationPlan
   const open = plans.filter((p) => !['rejected', 'archived'].includes(p.status));
   const items = open.flatMap(liveItems).filter((m) => m.goal_id === goal.id);
   const own = open.filter((p) => p.goal_id === goal.id);
-  const ticks = [...items.map((m) => m.status === 'completed'), ...own.flatMap(taskTicks)];
+  const ticks = items.map((m) => m.status === 'completed');
   const closed = goal.status === 'completed' ? 'done' : goal.status === 'cancelled' ? 'cancelled' : null;
-  const summary = summarise(ticks, goal.start_date ?? goal.created_at?.slice(0, 10) ?? null, goal.target_date, lateItems(items) + own.reduce((n, p) => n + late(p), 0), closed);
+  const summary = summarise(ticks, goal.start_date ?? goal.created_at?.slice(0, 10) ?? null, goal.target_date, lateItems(items), closed);
   if (!summary.total && !closed) return { ...summary, health: null, reason: 'No tasks linked' };
   return upcoming(summary, goal.start_date);
 }
