@@ -13,7 +13,7 @@ export default function ProposalView({ ctx, go, id }: Props & { id: number }) {
   ts.forEach((t) => { t.subs.forEach((u) => { ph[u.phase] = (ph[u.phase] ?? 0) + num(u.hrs); }); st[t.who] = (st[t.who] ?? 0) + hours(t); });
   const dd = ts.map((t) => t.due).filter(Boolean).sort();
   const Hd = ({ n, t }: { n: number; t: string }) => <h2 className="mb-2 mt-6 text-base font-semibold text-slate-900">{n}. {t}</h2>;
-  return <div className="space-y-2">
+  return <div className="min-w-0 space-y-4">
     <div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })}>‹ Projects</button><button type="button" className={btnSecondary} onClick={() => go({ v: 'pedit', id: pr.id })}>Edit project</button><button type="button" className={btnPrimary} onClick={() => window.print()}>Print or save as PDF</button></div>
     <p className="text-xs text-slate-500 print:hidden">This proposal lists backlog tasks only, the work that still needs approval.{approved > 0 ? ` ${approved} task${approved === 1 ? ' is' : 's are'} already planned or in progress and not included.` : ''}</p>
     <Card><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">Proposal</p><h1 className="text-2xl font-semibold text-slate-900">{pr.name}</h1>
