@@ -24,7 +24,7 @@ export default function CalendarView({ ctx }: Props) {
   const off = (d: string) => cal?.days_off.find((h) => h.start <= d && h.end >= d);
   const leaveNames = new Set(people.filter((p) => leaveIn(view, p, start, end).length).map((p) => p.id));
   const shown = all ? people : people.filter((p) => leaveNames.has(p.id));
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Team calendar</h2><p className={muted}>Leave and holidays from Taskmandu. Staff on leave are marked when you assign a task, and their leave hours come off their capacity. Read only.</p></div>
       <div className="flex flex-wrap items-center gap-2"><button type="button" className={btnSecondary} onClick={() => setStart(addDays(start, -7))}>‹ Week</button><button type="button" className={btnSecondary} onClick={() => setStart(sunday(ctx.today))}>This week</button><button type="button" className={btnSecondary} onClick={() => setStart(addDays(start, 7))}>Week ›</button>
         <select aria-label="Weeks shown" className={inputCls} value={weeks} onChange={(e) => setWeeks(+e.target.value)}>{[1, 2, 4, 6].map((n) => <option key={n} value={n}>{n} week{n > 1 ? 's' : ''}</option>)}</select>
