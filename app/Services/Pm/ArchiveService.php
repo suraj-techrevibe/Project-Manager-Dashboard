@@ -3,6 +3,7 @@
 namespace App\Services\Pm;
 
 use App\Models\PmCard;
+use App\Services\Pm\QaStage;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -16,16 +17,34 @@ class ArchiveService
     {
         $done = PmCard::query()->done()->select('id');
         DB::table('pm_cards')->whereIn('id', $done)->whereNull('completed_at')->update(['completed_at' => now()]);
-        DB::table('pm_cards')->whereNotIn('id', PmCard::query()->done()->select('id'))
+        // Legacy archived rows must also satisfy the stricter rule: Completed and QA Passed.
+        DB::table('pm_cards')->whereNotIn('id', $this->qaPassedCompletedCards()->select('pm_cards.id'))
             ->where(fn ($q) => $q->whereNotNull('completed_at')->orWhereNotNull('archived_at'))
-            ->update(['completed_at' => null, 'archived_at' => null, 'restored_at' => null]);
+            ->update([
+                'completed_at' => DB::raw("CASE WHEN status = 'Completed' AND (review_status IS NULL OR review_status != 'PENDING') THEN completed_at ELSE NULL END"),
+                'archived_at' => null,
+                'restored_at' => null,
+            ]);
     }
 
-    /** @param int|null $days Done for longer than this; null archives everything that is done. */
+    /**
+     * Only tasks whose current Taskmandu state is Completed and whose matching QA Center
+     * task review has a Passed verdict are eligible for archiving.
+     */
+    private function qaPassedCompletedCards()
+    {
+        return PmCard::query()->done()->whereExists(function ($query) {
+            $query->selectRaw('1')->from('pm_qa_task_reviews')
+                ->whereColumn('pm_qa_task_reviews.external_id', 'pm_cards.external_id')
+                ->where('pm_qa_task_reviews.qa_stage', QaStage::PASSED);
+        });
+    }
+
+    /** @param int|null $days QA-passed completed tasks done for longer than this; null archives all eligible tasks. */
     public function archive(?int $days): int
     {
         $this->reconcile();
-        $query = PmCard::query()->done()->notArchived();
+        $query = $this->qaPassedCompletedCards()->notArchived();
         if ($days !== null) {
             $cutoff = now()->subDays($days);
             $query->where('completed_at', '<', $cutoff)->where(fn ($q) => $q->whereNull('restored_at')->orWhere('restored_at', '<', $cutoff));
