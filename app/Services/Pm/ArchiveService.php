@@ -34,6 +34,42 @@ class ArchiveService
         return DB::table('pm_cards')->whereIn('id', $query->select('id'))->update(['archived_at' => now()]);
     }
 
+    /**
+     * Archives completed goals and plans. A goal only goes once none of its plans is left in the list.
+     * Status and updated_at are never touched.
+     *
+     * @param  int|null  $days  Done for longer than this; null archives everything completed.
+     * @return array{plans:int,goals:int}
+     */
+    public function archiveOperations(?int $days): array
+    {
+        $due = function (string $table) use ($days) {
+            $query = DB::table($table)->where('status', 'completed')->whereNull('archived_at');
+            if ($days !== null) {
+                $cutoff = now()->subDays($days);
+                $query->where('completed_at', '<', $cutoff)->where(fn ($q) => $q->whereNull('restored_at')->orWhere('restored_at', '<', $cutoff));
+            }
+
+            return $query;
+        };
+        $plans = $due('pm_operation_plans')->update(['archived_at' => now()]);
+        $goals = $due('pm_operation_goals')->whereNotIn('id', $this->goalsInUse())->update(['archived_at' => now()]);
+
+        return ['plans' => $plans, 'goals' => $goals];
+    }
+
+    /** Goals that still have an unarchived plan. */
+    public function goalsInUse(): array
+    {
+        $primary = DB::table('pm_operation_plans')->whereNull('archived_at')->whereNotNull('goal_id')->pluck('goal_id');
+        $linked = DB::table('pm_operation_plan_goals')->join('pm_operation_plans', 'pm_operation_plans.id', '=', 'plan_id')
+            ->whereNull('pm_operation_plans.archived_at')->pluck('pm_operation_plan_goals.goal_id');
+        $tagged = DB::table('pm_roadmap_items')->join('pm_operation_plans', 'pm_operation_plans.id', '=', 'plan_id')
+            ->whereNull('pm_operation_plans.archived_at')->whereNotNull('pm_roadmap_items.goal_id')->pluck('pm_roadmap_items.goal_id');
+
+        return $primary->merge($linked)->merge($tagged)->unique()->values()->all();
+    }
+
     /** A restored task gets a fresh waiting period, so tonight's run does not archive it again. */
     public function restore(?string $taskId): int
     {

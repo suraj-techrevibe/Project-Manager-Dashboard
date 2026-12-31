@@ -8,6 +8,7 @@ use App\Models\PmOperationPlan;
 use App\Models\PmOperationPlanRevision;
 use App\Models\PmPlanWorkspace;
 use App\Models\PmRoadmapItem;
+use App\Services\Pm\ArchiveService;
 use App\Services\Pm\MilestoneSync;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,7 +50,11 @@ class PmOperationWorkspaceController extends Controller
         elseif (($filters['sort'] ?? null) === 'deadline') $query->orderByRaw('CASE WHEN target_date IS NULL THEN 1 ELSE 0 END')->orderBy('target_date')->orderBy('id');
         else $query->orderBy('sequence')->orderBy('id');
 
-        $goals = $query->get()->map(fn (PmOperationGoal $goal) => $this->presentGoal($goal));
+        $goals = $query->get()->map(function (PmOperationGoal $goal) {
+            $row = $this->presentGoal($goal);
+
+            return $goal->archived_at ? array_merge($row, ['description' => null, 'source_notes' => null]) : $row;
+        });
         if (!empty($filters['priority'])) {
             $goals = $goals->filter(fn ($goal) => $goal['effective_priority'] === $filters['priority'] || $goal['priority'] === $filters['priority'])->values();
         }
@@ -127,7 +132,10 @@ class PmOperationWorkspaceController extends Controller
         if (!empty($filters['status'])) $query->where('status', $filters['status']);
         if (!empty($filters['from'])) $query->whereDate('updated_at', '>=', $filters['from']);
         if (!empty($filters['to'])) $query->whereDate('updated_at', '<=', $filters['to']);
-        $plans = $query->orderBy('sequence')->orderBy('id')->limit(300)->get()->map(fn (PmOperationPlan $plan) => $this->presentPlan($plan));
+        // Archived plans are still sent, as light rows, because progress, budget and hours are worked out from them.
+        $rows = $query->orderBy('sequence')->orderBy('id')->get();
+        $rows->whereNull('archived_at')->load('revisions');
+        $plans = $rows->map(fn (PmOperationPlan $plan) => $plan->archived_at ? $this->presentStub($plan) : $this->presentPlan($plan));
         if (!empty($filters['priority'])) $plans = $plans->filter(fn ($plan) => $plan['priority'] === $filters['priority'] || $plan['effective_priority'] === $filters['priority'])->values();
 
         return response()->json(['plans' => $plans]);
@@ -169,6 +177,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function updatePlan(Request $request, PmOperationPlan $plan): JsonResponse
     {
+        $this->abortIfArchived($plan);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be edited. Duplicate the plan to continue.');
         $data = $this->validatePlan($request, true);
         $goalIds = $data['goal_ids'] ?? null;
@@ -196,15 +205,16 @@ class PmOperationWorkspaceController extends Controller
         ]);
         $next = $data['status'];
         $allowed = [
-            'draft' => ['submitted_for_approval', 'archived'],
+            'draft' => ['submitted_for_approval'],
             'submitted_for_approval' => ['changes_requested', 'approved', 'rejected', 'draft'],
-            'changes_requested' => ['submitted_for_approval', 'archived'],
-            'approved' => ['in_progress', 'archived'],
-            'rejected' => ['archived'],
-            'in_progress' => ['completed', 'archived'],
-            'completed' => ['archived'],
+            'changes_requested' => ['submitted_for_approval'],
+            'approved' => ['in_progress'],
+            'rejected' => [],
+            'in_progress' => ['completed'],
+            'completed' => [],
             'archived' => [],
         ];
+        $this->abortIfArchived($plan);
         abort_unless(in_array($next, $allowed[$plan->status] ?? [], true), 422, 'That plan status transition is not allowed.');
 
         DB::transaction(function () use ($request, $plan, $data, $next) {
@@ -218,8 +228,6 @@ class PmOperationWorkspaceController extends Controller
             }
             if (array_key_exists('boss_feedback', $data)) $plan->boss_comments = $data['boss_feedback'];
             if (array_key_exists('approval_notes', $data)) $plan->approval_notes = $data['approval_notes'];
-            if ($next === 'archived') $plan->archived_at = now();
-            if ($next !== 'archived') $plan->archived_at = null;
             $plan->status = $next;
             $plan->updated_by = $request->user()?->id;
             $plan->save();
@@ -236,6 +244,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function storeRoadmapItem(Request $request, PmOperationPlan $plan): JsonResponse
     {
+        $this->abortIfArchived($plan);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
         $data = $this->validateRoadmapItem($request);
         $data['plan_id'] = $plan->id;
@@ -248,6 +257,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function updateRoadmapItem(Request $request, PmOperationPlan $plan, PmRoadmapItem $item): JsonResponse
     {
+        $this->abortIfArchived($plan);
         abort_unless((int) $item->plan_id === (int) $plan->id, 404);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
         $data = $this->validateRoadmapItem($request, true);
@@ -259,6 +269,7 @@ class PmOperationWorkspaceController extends Controller
 
     public function deleteRoadmapItem(PmOperationPlan $plan, PmRoadmapItem $item): JsonResponse
     {
+        $this->abortIfArchived($plan);
         abort_unless((int) $item->plan_id === (int) $plan->id, 404);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
         $item->delete();
@@ -395,6 +406,7 @@ class PmOperationWorkspaceController extends Controller
      */
     public function tickPlan(Request $request, PmOperationPlan $plan): JsonResponse
     {
+        $this->abortIfArchived($plan);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'Archived or rejected plans cannot be ticked.');
         $data = $request->validate([
             'kind' => ['required', Rule::in(['task', 'milestone'])],
@@ -437,6 +449,7 @@ class PmOperationWorkspaceController extends Controller
      */
     public function linkPhaseTask(Request $request, PmOperationPlan $plan, int $phase): JsonResponse
     {
+        $this->abortIfArchived($plan);
         abort_unless(in_array($plan->status, ['approved', 'in_progress'], true), 422, 'Approve the plan before dispatching development work.');
         $data = $request->validate([
             'task_id' => 'required|string|max:100',
@@ -639,7 +652,7 @@ class PmOperationWorkspaceController extends Controller
             'title' => $goal->title, 'description' => $goal->description, 'goal_type' => $goal->goal_type,
             'target_date' => $date, 'start_date' => $goal->start_date?->toDateString(),
             'priority' => $goal->priority, 'effective_priority' => $effective, 'status' => $goal->status,
-            'source_notes' => $goal->source_notes, 'budget' => $goal->budget, 'created_at' => $goal->created_at?->toIso8601String(),
+            'source_notes' => $goal->source_notes, 'budget' => $goal->budget, 'archived_at' => $goal->archived_at?->toIso8601String(), 'created_at' => $goal->created_at?->toIso8601String(),
             'updated_at' => $goal->updated_at?->toIso8601String(),
         ];
     }
@@ -667,6 +680,100 @@ class PmOperationWorkspaceController extends Controller
             })->values()->all();
             return $phase;
         }, $phases);
+    }
+
+    private function abortIfArchived(PmOperationPlan $plan): void
+    {
+        abort_if((bool) $plan->archived_at, 422, 'This plan is archived. Restore it first.');
+    }
+
+    public function archivePlan(PmOperationPlan $plan): JsonResponse
+    {
+        abort_if($plan->status === 'submitted_for_approval', 422, 'This plan is waiting for review. Record a decision first.');
+        DB::table('pm_operation_plans')->where('id', $plan->id)->whereNull('archived_at')->update(['archived_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function restorePlan(PmOperationPlan $plan): JsonResponse
+    {
+        DB::transaction(function () use ($plan) {
+            $change = ['archived_at' => null, 'restored_at' => now()];
+            // Plans archived before archiving became a flag lost their status; they come back as drafts.
+            if ($plan->status === 'archived') $change['status'] = 'draft';
+            DB::table('pm_operation_plans')->where('id', $plan->id)->update($change);
+            $goals = $plan->linkedGoals()->pluck('pm_operation_goals.id')->push($plan->goal_id)
+                ->merge($plan->roadmapItems()->pluck('goal_id'))->filter()->unique();
+            DB::table('pm_operation_goals')->whereIn('id', $goals)->whereNotNull('archived_at')->update(['archived_at' => null, 'restored_at' => now()]);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function archiveGoal(PmOperationGoal $goal, ArchiveService $archive): JsonResponse
+    {
+        abort_if(in_array($goal->id, $archive->goalsInUse()), 422, 'Archive the plans under this goal first.');
+        DB::table('pm_operation_goals')->where('id', $goal->id)->whereNull('archived_at')->update(['archived_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function restoreGoal(PmOperationGoal $goal): JsonResponse
+    {
+        DB::table('pm_operation_goals')->where('id', $goal->id)->update(['archived_at' => null, 'restored_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function archiveCompletedOperations(ArchiveService $archive): JsonResponse
+    {
+        return response()->json($archive->archiveOperations(null));
+    }
+
+    /** Full details of archived plans (50 a page) and goals, loaded only when asked for. */
+    public function archived(Request $request): JsonResponse
+    {
+        $data = $request->validate(['q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1']);
+        $query = PmOperationPlan::query()->whereNotNull('archived_at')
+            ->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard', 'revisions']);
+        $goals = PmOperationGoal::query()->whereNotNull('archived_at')->with('business:id,name,slug');
+        if (! empty($data['q'])) {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($data['q'])).'%';
+            $match = fn ($q, array $columns) => collect($columns)->each(fn ($c) => $q->orWhereRaw("lower({$c}) like ? escape '!'", [$like]));
+            $query->where(function ($q) use ($match) {
+                $match($q, ['title', 'objective', 'background']);
+                $q->orWhereHas('roadmapItems', fn ($items) => $items->where(fn ($w) => $match($w, ['title', 'description'])));
+            });
+            $goals->where(fn ($q) => $match($q, ['title', 'description']));
+        }
+        $page = $query->orderByDesc('archived_at')->orderByDesc('id')->paginate(50);
+
+        return response()->json([
+            'plans' => collect($page->items())->map(fn (PmOperationPlan $plan) => $this->presentPlan($plan))->values(),
+            'goals' => $goals->get()->map(fn (PmOperationGoal $goal) => $this->presentGoal($goal))->values(),
+            'total' => $page->total(), 'more' => $page->hasMorePages(),
+        ]);
+    }
+
+    /** An archived plan without its text and history. Keeps everything that is counted. */
+    private function presentStub(PmOperationPlan $plan): array
+    {
+        $plan->setRelation('revisions', $plan->newCollection());
+        $row = $this->presentPlan($plan);
+        foreach (['objective', 'background', 'proposed_approach', 'expected_outcomes', 'resource_requirements', 'risks', 'boss_comments', 'approval_notes', 'additional_notes'] as $field) {
+            $row[$field] = null;
+        }
+        if ($row['goal']) $row['goal']['description'] = null;
+        $row['proposed_tasks'] = array_map(fn (array $task) => [
+            'title' => $task['title'] ?? '', 'description' => '', 'due_date' => $task['due_date'] ?? null, 'checklist' => $this->checklistOf($task),
+        ], $row['proposed_tasks']);
+        $row['roadmap_items'] = collect($row['roadmap_items'])->map(function (array $item) {
+            $details = $item['task_details'] ? array_diff_key($item['task_details'], array_flip(['dependencies', 'notes', 'subtasks'])) : $item['task_details'];
+
+            return array_merge($item, ['description' => null, 'success_measure' => null, 'task_details' => $details]);
+        })->values();
+
+        return $row;
     }
 
     private function presentPlan(PmOperationPlan $plan): array

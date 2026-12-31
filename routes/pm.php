@@ -191,6 +191,12 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
         Route::post('plans/{plan}/apply-ai-draft', [PmOperationDiscoveryController::class, 'applyDraft'])->name('plans.ai.apply');
         Route::post('plans/{plan}/revisions/{revision}/restore', [PmOperationDiscoveryController::class, 'restoreRevision'])->name('plans.revisions.restore');
         Route::post('plans/reorder', [PmOperationWorkspaceController::class, 'reorderPlans'])->name('plans.reorder');
+        Route::get('archived', [PmOperationWorkspaceController::class, 'archived'])->name('archived');
+        Route::post('archive-completed', [PmOperationWorkspaceController::class, 'archiveCompletedOperations'])->name('archive-completed');
+        Route::post('plans/{plan}/archive', [PmOperationWorkspaceController::class, 'archivePlan'])->name('plans.archive');
+        Route::post('plans/{plan}/restore', [PmOperationWorkspaceController::class, 'restorePlan'])->name('plans.restore');
+        Route::post('goals/{goal}/archive', [PmOperationWorkspaceController::class, 'archiveGoal'])->name('goals.archive');
+        Route::post('goals/{goal}/restore', [PmOperationWorkspaceController::class, 'restoreGoal'])->name('goals.restore');
         Route::get('plans', [PmOperationWorkspaceController::class, 'plans'])->name('plans.index');
         Route::get('plans/{plan}/roadmap-items', [PmOperationWorkspaceController::class, 'roadmapItems'])->name('plans.roadmap-items.index');
         Route::post('plans/{plan}/roadmap-items', [PmOperationWorkspaceController::class, 'storeRoadmapItem'])->name('plans.roadmap-items.store');

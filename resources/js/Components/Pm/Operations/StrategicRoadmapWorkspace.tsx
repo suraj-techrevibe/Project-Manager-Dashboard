@@ -7,6 +7,7 @@ import PlanImportModal from './PlanImportModal';
 import { GOAL_TEMPLATE, PLAN_TEMPLATE, fillGoalForm, fillPlanForm } from '../../../lib/planImport';
 import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import PlanTaskEditor from './PlanTaskEditor';
+import { archiveAllCompleted, useArchived } from './useArchived';
 import GoalBudget from './GoalBudget';
 import HoursPlanner from './HoursPlanner';
 import { DEFAULT_NPR_PER_AUD, aud, goalMoney, goalTasks, hoursShort, taskHours } from '../../../lib/goalBudget';
@@ -55,6 +56,7 @@ export default function StrategicRoadmapWorkspace() {
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [taskFor, setTaskFor] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem; goal: PmOperationGoal | null } | null>(null);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const archive = useArchived(filters.q);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [savedStaff, setSavedStaff] = useState<Staff[]>([]);
@@ -75,6 +77,7 @@ export default function StrategicRoadmapWorkspace() {
 
   const load = async (silent = false) => {
     if (!silent) setLoading(true); setError('');
+    archive.reset();
     try {
       // The weekly plan is extra information; the roadmap still works if it cannot be read.
       const weekReq = pmApi.roadmapWeek().then(({ data }) => setWeek(data)).catch(() => {});
@@ -170,9 +173,12 @@ export default function StrategicRoadmapWorkspace() {
   const changeStatus = async (p: PmOperationPlan, status: string, label: string) => {
     let feedback: string | null = null;
     if (['changes_requested', 'rejected'].includes(status)) { feedback = window.prompt(`${label}: note for the team (optional)`, p.boss_comments ?? ''); if (feedback === null) return; }
-    else if (status === 'archived' && !window.confirm(`Archive plan "${p.title}"? Archived plans cannot be edited.`)) return;
     try { await pmApi.transitionOperationPlan(p.id, { status, ...(feedback ? { boss_feedback: feedback } : {}) }); await load(true); if (status === 'submitted_for_approval') window.dispatchEvent(new CustomEvent('pm:plan-submitted', { detail: p.id })); }
     catch (e: any) { setError(e?.response?.data?.message || 'Unable to change the plan status.'); }
+  };
+  const move = async (kind: 'plans' | 'goals', id: number, to: 'archive' | 'restore') => {
+    try { await (to === 'archive' ? pmApi.archiveOperation(kind, id) : pmApi.restoreOperation(kind, id)); await load(true); }
+    catch (e: any) { setError(e?.response?.data?.message || `Unable to ${to}.`); }
   };
   const copyPlan = async (p: PmOperationPlan) => {
     try { await pmApi.duplicateOperationPlan(p.id); await load(true); }
@@ -252,7 +258,7 @@ export default function StrategicRoadmapWorkspace() {
 
   const today = new Date().toLocaleDateString('en-CA');
   /** Every milestone with its plan and goal, in execution order. */
-  const allRows = sortedPlans.flatMap(p => milestonesOf(p).map(m => ({ plan: p, milestone: m, goal: goals.find(g => g.id === (m.goal_id ?? p.goal_id)) ?? null })));
+  const allRows = sortedPlans.filter(p => !p.archived_at).flatMap(p => milestonesOf(p).map(m => ({ plan: p, milestone: m, goal: goals.find(g => g.id === (m.goal_id ?? p.goal_id)) ?? null })));
   const pickedRows = allRows.filter(r => picked.includes(r.milestone.id));
   const owners = [...new Set(allRows.map(r => r.milestone.task_details?.owner_name).filter(Boolean) as string[])].sort();
   const narrowed = isFiltering(filters);
@@ -316,12 +322,31 @@ export default function StrategicRoadmapWorkspace() {
 
   const planGroup = (p: PmOperationPlan, milestones: PmRoadmapItem[], goal: PmOperationGoal | null) => {
     const key = `${goal?.id ?? 'none'}:${p.id}`;
+    if (p.archived_at) {
+      const full = archive.plan(p);
+      const items = [...(full.roadmap_items ?? [])].filter(m => milestones.some(x => x.id === m.id)).sort((a, b) => a.sequence - b.sequence);
+      if (narrowed && !applyFilters(items, filters, today).length) return null;
+      return <div key={p.id} className="rounded-xl border border-slate-200 bg-slate-50">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+          <button type="button" aria-expanded={!!open[key]} onClick={()=>toggle(key)} className="min-w-0 flex-1 text-left">
+            <span className="text-sm font-semibold text-slate-600"><span className="mr-2 inline-block w-3 text-slate-400">{open[key]?'▾':'▸'}</span>{full.title}</span>
+            <span className="block pl-5 text-xs text-slate-500">Archived · {p.status.replaceAll('_',' ')} · {items.filter(m => m.status === 'completed').length}/{items.length} done</span>
+          </button>
+          <button className={smallClass} onClick={()=>void move('plans', p.id, 'restore')}>Restore</button>
+          <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
+        </div>
+        {open[key] && <div className="space-y-1 border-t border-slate-100 px-3 py-2 pl-8 text-sm text-slate-600">
+          {full.objective && <p className="whitespace-pre-wrap break-words">{full.objective}</p>}
+          {items.map((m, i) => <p key={m.id}>{i + 1}. {m.title} <span className="text-xs text-slate-500">· {m.status.replaceAll('_',' ')}{m.task_details?.owner_name ? ` · ${m.task_details.owner_name}` : ''}</span></p>)}
+        </div>}
+      </div>;
+    }
     const shown = !open[key] && dragging !== 'plan';
     const visible = applyFilters(milestones, filters, today);
     if (narrowed && !visible.length) return null;
     const order = milestonesOf(p);
     const nextId = order.find(m => !isClosed(m))?.id;
-    const locked = ['archived', 'rejected'].includes(p.status);
+    const locked = p.status === 'rejected';
     const done = milestones.filter(m => m.status === 'completed').length;
     const planCost = goal?.budget ? goalMoney(goal.budget, milestones.filter(m => m.status !== 'cancelled'), people) : null;
     return <div key={p.id} className="rounded-xl border border-slate-200">
@@ -331,7 +356,7 @@ export default function StrategicRoadmapWorkspace() {
           <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
         </button>
         {(NEXT[p.status] ?? []).map(n => <button key={n.to} className={smallClass} onClick={()=>void changeStatus(p, n.to, n.label)}>{n.label}</button>)}
-        {!['archived', 'submitted_for_approval'].includes(p.status) && <button className={smallClass} onClick={()=>void changeStatus(p, 'archived', 'Archive')}>Archive</button>}
+        {p.status !== 'submitted_for_approval' && <button className={smallClass} onClick={()=>void move('plans', p.id, 'archive')}>Archive</button>}
         <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
         <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
@@ -358,9 +383,14 @@ export default function StrategicRoadmapWorkspace() {
   };
 
   const matching = (list: PmRoadmapItem[]) => applyFilters(list, filters, today).length;
-  const shownGoals = narrowed ? goalRows.filter(({ g }) => groupsFor(g.id).some(x => matching(x.milestones))) : goalRows;
-  const shownLoose = narrowed ? looseGroups.filter(x => matching(x.milestones)) : looseGroups;
-  const shownIds = [...shownGoals.flatMap(({ g }) => groupsFor(g.id).flatMap(x => applyFilters(x.milestones, filters, today))), ...shownLoose.flatMap(x => applyFilters(x.milestones, filters, today))].map(m => m.id);
+  /** Totals above use every row; only the lists leave archived ones out. */
+  const listedGoals = goalRows.filter(({ g }) => archive.goalShown(g));
+  const listedLoose = looseGroups.filter(x => archive.planShown(x.p));
+  const shownPlansOf = (goalId: number) => groupsFor(goalId).filter(x => archive.planShown(x.p));
+  const shownGoals = narrowed ? listedGoals.filter(({ g }) => shownPlansOf(g.id).some(x => matching(x.milestones))) : listedGoals;
+  const shownLoose = narrowed ? listedLoose.filter(x => matching(x.milestones)) : listedLoose;
+  const archivedCount = plans.filter(p => p.archived_at).length + goals.filter(g => g.archived_at).length;
+  const shownIds = [...shownGoals.flatMap(({ g }) => shownPlansOf(g.id).filter(x => !x.p.archived_at).flatMap(x => applyFilters(x.milestones, filters, today))), ...shownLoose.filter(x => !x.p.archived_at).flatMap(x => applyFilters(x.milestones, filters, today))].map(m => m.id);
   const filterClass = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700';
 
   return <div className="space-y-4">
@@ -377,6 +407,13 @@ export default function StrategicRoadmapWorkspace() {
       {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
       <button className={buttonClass} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
     </div>
+    <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+      <label className="flex items-center gap-1.5"><input type="checkbox" checked={archive.include} onChange={e=>archive.setInclude(e.target.checked)}/>Include archived in search</label>
+      {archivedCount > 0 && <button type="button" className="underline" onClick={()=>archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'} ({archivedCount})</button>}
+      {archive.more && <button type="button" className="underline" onClick={archive.loadMore}>Load 50 more</button>}
+      <button type="button" className="underline" onClick={()=>void archiveAllCompleted().then(done => { if (done) void load(true); }).catch(() => setError('Unable to archive.'))}>Archive all completed</button>
+    </div>
+    {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {selecting && <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
       <span className="font-semibold text-indigo-900">{pickedRows.length} selected</span>
       <button className={smallClass+' bg-white'} onClick={()=>setPicked([...new Set(shownIds)])}>Select all shown</button>
@@ -435,21 +472,22 @@ export default function StrategicRoadmapWorkspace() {
           onReorder={ids => void reorderGoals(ids)}
           onDragState={a => setDragging(a ? 'goal' : null)}
           render={({ g, summary }) => {
-            const goalPlans = groupsFor(g.id);
+            const goalPlans = shownPlansOf(g.id);
             const expanded = dragging !== 'goal' && (narrowed || selecting || !!open['g'+g.id]);
             return <div>
-              <Row open={expanded} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
+              <Row open={expanded} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${g.archived_at ? 'Archived · ' : ''}${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
               {expanded && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
-                {g.description && <p className="whitespace-pre-wrap break-words"><Linkify>{g.description}</Linkify></p>}
-                {g.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{g.source_notes}</Linkify></p>}
+                {archive.goal(g).description && <p className="whitespace-pre-wrap break-words"><Linkify>{archive.goal(g).description!}</Linkify></p>}
+                {archive.goal(g).source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{archive.goal(g).source_notes!}</Linkify></p>}
                 <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
                 {g.budget && <GoalBudget budget={g.budget} money={goalMoney(g.budget, goalTasks(g.id, plans), people)}/>}
-                <div className="flex flex-wrap gap-2">
+                {g.archived_at ? <div><button className={smallClass} onClick={()=>void move('goals', g.id, 'restore')}>Restore goal</button></div> : <div className="flex flex-wrap gap-2">
                   <button className={smallClass} onClick={()=>setPlanning(g.id)}>Plan hours</button>
                    <button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button>
                   <button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button>
+                  <button className={smallClass} onClick={()=>void move('goals', g.id, 'archive')}>Archive goal</button>
                   <button className={primaryClass + ' px-2 py-1 text-xs'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
-                </div>
+                </div>}
                 {goalPlans.length > 0
                   ? <RoadmapSortableList
                       items={goalPlans}
@@ -460,7 +498,7 @@ export default function StrategicRoadmapWorkspace() {
                       onDragState={a => setDragging(a ? 'plan' : null)}
                       render={item => planGroup(item.p, item.milestones, g)}
                     />
-                  : <p className="text-xs text-slate-500">No plan yet. Use “+ New plan” to create the first plan for this goal.</p>}
+                  : <p className="text-xs text-slate-500">{groupsFor(g.id).length ? 'Its plans are archived.' : 'No plan yet. Use “+ New plan” to create the first plan for this goal.'}</p>}
               </div>}
             </div>;
           }}

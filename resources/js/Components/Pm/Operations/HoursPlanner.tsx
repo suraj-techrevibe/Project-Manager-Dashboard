@@ -28,8 +28,8 @@ export default function HoursPlanner({ goal, plans, tasks, people, onClose, onSa
   const budgetChanged = JSON.stringify([price, margin, other, fx, gstIncluded]) !== budgetStart.current;
 
   const rows = tasks.map((m) => {
-    // Finished tasks and tasks already in Taskmandu keep their hours; change those on the task itself.
-    const fixed = m.status === 'completed' || !!m.task;
+    // Finished, archived and Taskmandu tasks keep their hours; change those on the task itself.
+    const fixed = m.status === 'completed' || !!m.task || !!plans.find((p) => p.id === m.plan_id)?.archived_at;
     const saved = { who: ownerOf(m, paid)?.id ?? '', hours: taskHours(m) ? String(taskHours(m)) : '' };
     const now = edits[m.id] ?? saved;
     const person = paid.find((s) => s.id === now.who);

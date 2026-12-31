@@ -16,7 +16,7 @@ class PmRoadmapController extends Controller
     /** The given milestones swap places among the positions they already hold, so a filtered list cannot move hidden ones. */
     public function reorder(Request $request, PmOperationPlan $plan): JsonResponse
     {
-        abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
+        abort_if($plan->archived_at || in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
         $ids = $request->validate(['ids' => 'required|array|min:1|max:500', 'ids.*' => 'integer|distinct'])['ids'];
 
         DB::transaction(function () use ($plan, $ids) {

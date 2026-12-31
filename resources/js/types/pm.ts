@@ -230,7 +230,7 @@ export type PmOperationGoalType = 'business_goal' | 'event' | 'launch' | 'market
 export interface PmOperationGoal {
   id:number; sequence:number; business_id:number|null; business:{id:number;name:string;slug:string}|null; title:string; description:string|null;
   goal_type:PmOperationGoalType; target_date:string|null; start_date:string|null; priority:PmOperationPriority;
-  effective_priority:string; status:'active'|'completed'|'cancelled'; source_notes:string|null; budget?:PmGoalBudget|null; created_at:string|null; updated_at:string|null;
+  effective_priority:string; status:'active'|'completed'|'cancelled'; source_notes:string|null; budget?:PmGoalBudget|null; archived_at?:string|null; created_at:string|null; updated_at:string|null;
 }
 /** What the boss gave for the goal (A$) and the margin to keep. npr_per_aud converts staff costs, which are saved in NPR. */
 export interface PmGoalBudget { price:number; gst_included:boolean; margin_pct:number; other_costs:number|null; npr_per_aud:number; }

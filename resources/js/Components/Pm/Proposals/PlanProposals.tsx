@@ -4,6 +4,7 @@ import { pmApi } from '../../../lib/pmApi';
 import type { PmOperationGoal, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 import PopupForm from '../Operations/PopupForm';
 import PlanTaskEditor from '../Operations/PlanTaskEditor';
+import { archiveAllCompleted, useArchived } from '../Operations/useArchived';
 import { useTaskContext } from '../TaskComposer';
 
 /**
@@ -104,9 +105,11 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
   const [formError, setFormError] = useState('');
   const focused = useRef<HTMLDivElement>(null);
   const { employees, projects } = useTaskContext();
+  const archive = useArchived('');
   const [task, setTask] = useState<{ plan: PmOperationPlan; milestone: PmRoadmapItem } | null>(null);
 
   async function load() {
+    archive.reset();
     try {
       const [p, g] = await Promise.all([pmApi.operationPlans(), pmApi.operationGoals()]);
       setPlans(p.data.plans); setGoals(g.data.goals); setError('');
@@ -119,10 +122,11 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
   useEffect(() => { if (active) focused.current?.scrollIntoView({ block: 'center' }); }, [active, focusPlan, plans]);
 
   const tree = useMemo<BusinessGroup[]>(() => {
-    const shown = plans.filter((p) => p.status !== 'archived' && (drafts || p.status !== 'draft'));
+    const shown = plans.filter((p) => (p.archived_at ? !!p.submitted_at && archive.planShown(p) : drafts || p.status !== 'draft')).map(archive.plan);
     const byKey = new Map<string, BusinessGroup>();
     for (const plan of shown) {
-      const goal = goals.find((g) => g.id === plan.goal_id) ?? null;
+      const found = goals.find((g) => g.id === plan.goal_id);
+      const goal = found ? archive.goal(found) : null;
       const id = plan.business_id ?? goal?.business_id ?? null;
       const key = String(id ?? 'none');
       const group = byKey.get(key) ?? { key, name: plan.business?.name ?? goal?.business?.name ?? 'No business linked', goals: [], plans: [] };
@@ -132,7 +136,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
       inGoal.plans.push(plan); group.plans.push(plan);
     }
     return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [plans, goals, drafts]);
+  }, [plans, goals, drafts, archive.show, archive.plan, archive.planShown]);
 
   const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
@@ -153,6 +157,11 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
     finally { setSaving(false); }
   }
 
+  async function move(p: PmOperationPlan, to: 'archive' | 'restore') {
+    try { await (to === 'archive' ? pmApi.archiveOperation('plans', p.id) : pmApi.restoreOperation('plans', p.id)); setPicked((x) => x.filter((id) => id !== p.id)); await load(); }
+    catch (e: any) { setError(e?.response?.data?.message || `Unable to ${to}.`); }
+  }
+
   async function decide(p: PmOperationPlan, status: string, label: string) {
     let feedback: string | null = null;
     if (status !== 'submitted_for_approval') { feedback = window.prompt(`${label}: boss comment (optional)`, ''); if (feedback === null) return; }
@@ -162,7 +171,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
 
   const planCard = (p: PmOperationPlan): ReactNode => {
     const isOpen = open.includes(p.id);
-    const [label, tone] = STATUS[p.status] ?? [p.status, 'bg-slate-100'];
+    const [label, tone] = p.archived_at ? STATUS.archived : STATUS[p.status] ?? [p.status, 'bg-slate-100'];
     const c = progress([p]);
     return <div key={p.id} ref={p.id === focusPlan ? focused : undefined} className={`rounded-lg border ${p.id === focusPlan ? 'border-indigo-400' : 'border-slate-200'}`}>
       <div className="flex flex-wrap items-center gap-2 p-2">
@@ -174,8 +183,9 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{label}</span>
       </div>
       {isOpen && <div className="border-t border-slate-100 p-3">
-        <PlanDocument plan={p} onEditTask={p.status === 'rejected' ? undefined : (t) => setTask({ plan: p, milestone: t })}/>
+        <PlanDocument plan={p} onEditTask={p.status === 'rejected' || p.archived_at ? undefined : (t) => setTask({ plan: p, milestone: t })}/>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+          {p.archived_at ? <button type="button" className={btn} onClick={() => void move(p, 'restore')}>Restore</button> : <>
           {p.status !== 'rejected' && <button type="button" className={btn} onClick={() => editPlan(p)}>Edit plan</button>}
           {p.status === 'submitted_for_approval' && <>
             <button type="button" className={primary} onClick={() => void decide(p, 'approved', 'Record approval')}>Record approval</button>
@@ -183,13 +193,21 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
             <button type="button" className={btn} onClick={() => void decide(p, 'rejected', 'Record rejection')}>Record rejection</button>
           </>}
           {(p.status === 'draft' || p.status === 'changes_requested') && <button type="button" className={primary} onClick={() => void decide(p, 'submitted_for_approval', 'Submit')}>Submit for boss review</button>}
+          {p.status !== 'submitted_for_approval' && <button type="button" className={btn} onClick={() => void move(p, 'archive')}>Archive</button>}
+          </>}
         </div>
       </div>}
     </div>;
   };
 
   return <div className="space-y-4">
-    <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)}/>Also show drafts not yet submitted</label>
+    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+      <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)}/>Also show drafts not yet submitted</label>
+      {plans.some((p) => p.archived_at && p.submitted_at) && <button type="button" className="underline" onClick={() => archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'} ({plans.filter((p) => p.archived_at && p.submitted_at).length})</button>}
+      {archive.more && <button type="button" className="underline" onClick={archive.loadMore}>Load 50 more</button>}
+      <button type="button" className="underline" onClick={() => void archiveAllCompleted().then((done) => { if (done) void load(); }).catch(() => setError('Unable to archive.'))}>Archive all completed</button>
+    </div>
+    {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading proposals…</p>
       : !tree.length && <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No proposals yet. On Goals &amp; plans, press “Submit for boss review” on a plan.</p>}
@@ -205,7 +223,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
           {b.goals.map((g) => <div key={g.goal?.id ?? 'none'} className="space-y-2">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">{g.goal ? `Goal: ${g.goal.title}` : 'Plans without a goal'}</p>
-              {g.goal && <button type="button" className={btn} onClick={() => editGoal(g.goal!)}>Edit goal</button>}
+              {g.goal && !g.goal.archived_at && <button type="button" className={btn} onClick={() => editGoal(g.goal!)}>Edit goal</button>}
             </div>
             <div className="space-y-2 pl-3">{g.plans.map(planCard)}</div>
           </div>)}

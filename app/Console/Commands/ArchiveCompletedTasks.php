@@ -13,7 +13,10 @@ class ArchiveCompletedTasks extends Command
 
     public function handle(ArchiveService $archive): int
     {
-        $this->info($archive->archive((int) config('pm.archive.days', 14)).' task(s) archived.');
+        $days = (int) config('pm.archive.days', 14);
+        $this->info($archive->archive($days).' task(s) archived.');
+        $done = $archive->archiveOperations($days);
+        $this->info("{$done['plans']} plan(s) and {$done['goals']} goal(s) archived.");
 
         return self::SUCCESS;
     }
