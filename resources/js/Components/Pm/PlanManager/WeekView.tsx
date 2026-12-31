@@ -209,7 +209,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     </Card>;
   };
 
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={btnSecondary} disabled={idx <= 0} onClick={() => go({ v: 'week', id: plans[idx - 1].id })} aria-label="Previous week">‹</button>
       <select aria-label="Week" className={`${inputCls} font-semibold`} value={p.id} onChange={(e) => go({ v: 'week', id: +e.target.value })}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {dn(x.start)} – {dn(x.end)}</option>)}</select>
