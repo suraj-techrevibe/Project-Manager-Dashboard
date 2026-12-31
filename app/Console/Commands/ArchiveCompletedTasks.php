@@ -18,6 +18,8 @@ class ArchiveCompletedTasks extends Command
         $done = $archive->archiveOperations($days);
         $this->info("{$done['plans']} plan(s) and {$done['goals']} goal(s) archived.");
 
+        $this->info($archive->archiveActions($days).' action item(s) archived.');
+
         return self::SUCCESS;
     }
 }

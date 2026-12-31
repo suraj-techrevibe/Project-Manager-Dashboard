@@ -7,7 +7,7 @@ import PlanImportModal from './PlanImportModal';
 import { GOAL_TEMPLATE, PLAN_TEMPLATE, fillGoalForm, fillPlanForm } from '../../../lib/planImport';
 import { TaskComposerModal, useTaskContext } from '../TaskComposer';
 import PlanTaskEditor from './PlanTaskEditor';
-import { archiveAllCompleted, useArchived } from './useArchived';
+import { useArchived } from './useArchived';
 import GoalBudget from './GoalBudget';
 import HoursPlanner from './HoursPlanner';
 import { DEFAULT_NPR_PER_AUD, aud, goalMoney, goalTasks, hoursShort, taskHours } from '../../../lib/goalBudget';
@@ -357,13 +357,13 @@ export default function StrategicRoadmapWorkspace() {
           <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
         </button>
         {(NEXT[p.status] ?? []).map(n => <button key={n.to} className={smallClass} onClick={()=>void changeStatus(p, n.to, n.label)}>{n.label}</button>)}
-        {p.status !== 'submitted_for_approval' && <button className={smallClass} onClick={()=>void move('plans', p.id, 'archive')}>Archive</button>}
+
         <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
         <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
       </div>
       {shown && <div className="space-y-2 border-t border-slate-100 px-3 py-2 pl-8">
-        {matched.length > visible.length && <p className="text-xs text-slate-500">{matched.length - visible.length} archived task(s) hidden, still counted. See Tasks → All tasks.</p>}
+        {matched.length > visible.length && <p className="text-xs text-slate-500">{matched.length - visible.length} archived task(s) hidden, still counted. See Archive in the sidebar.</p>}
         <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex flex-wrap items-start gap-2 text-sm">
           {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
           <span className="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>
@@ -411,13 +411,7 @@ export default function StrategicRoadmapWorkspace() {
     </div>
     <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"><span className="text-slate-500">Archive</span><span className="tabular-nums">{archivedCount}</span></span>
-        <button type="button" className={archive.show ? primaryClass : buttonClass} onClick={()=>archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'}</button>
-        <button type="button" className={buttonClass} onClick={()=>void archiveAllCompleted().then(done => { if (done) void load(true); }).catch(() => setError('Unable to archive.'))}>Archive completed</button>
-        {archive.more && <button type="button" className={buttonClass} onClick={archive.loadMore}>Load 50 more</button>}
-        <label className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-slate-600"><input type="checkbox" checked={archive.include} onChange={e=>archive.setInclude(e.target.checked)}/>Include archived in search</label>
       </div>
-      {archivedCount > 0 && <p className="mt-2 text-xs font-medium text-emerald-700">{archivedCount} item(s) archived.</p>}
     </div>
     {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {selecting && <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
@@ -491,7 +485,7 @@ export default function StrategicRoadmapWorkspace() {
                   <button className={smallClass} onClick={()=>setPlanning(g.id)}>Plan hours</button>
                    <button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button>
                   <button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button>
-                  <button className={smallClass} onClick={()=>void move('goals', g.id, 'archive')}>Archive goal</button>
+                  
                   <button className={primaryClass + ' px-2 py-1 text-xs'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
                 </div>}
                 {goalPlans.length > 0

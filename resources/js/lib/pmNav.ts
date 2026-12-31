@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 /** The page's name. Change it here and the sidebar, the page title and the guide all follow. */
 export const CHECKIN_NAME = 'Check-in';
 
-export type PmPage = 'today' | 'team' | 'tasks' | 'operations' | 'projects' | 'minutes' | 'checkin' | 'brief' | 'plan-manager' | 'reports' | 'scope' | 'git' | 'qa' | 'qa-reports' | 'checklist' | 'action-list' | 'dictionary' | 'more';
+export type PmPage = 'today' | 'team' | 'tasks' | 'operations' | 'projects' | 'minutes' | 'checkin' | 'brief' | 'plan-manager' | 'reports' | 'scope' | 'git' | 'qa' | 'qa-reports' | 'checklist' | 'action-list' | 'dictionary' | 'archive' | 'more';
 
 export const PM_PAGES: { key: PmPage; label: string; href: string }[] = [
   { key: 'today', label: 'Today', href: '/pm' },
@@ -30,6 +30,7 @@ export const PM_PAGES: { key: PmPage; label: string; href: string }[] = [
   { key: 'checklist', label: 'Daily Checklist', href: '/pm/checklist' },
   { key: 'action-list', label: 'My Action List', href: '/pm/action-list' },
   { key: 'dictionary', label: 'Dictionary', href: '/pm/dictionary' },
+  { key: 'archive', label: 'Archive', href: '/pm/archive' },
   { key: 'more', label: 'More', href: '/pm/more' },
 ];
 

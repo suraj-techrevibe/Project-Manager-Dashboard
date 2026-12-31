@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import ArchivePanel from '@/Components/Pm/ArchivePanel';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import PmShell from '@/Components/Pm/PmShell';
 import QuickSearch from '@/Components/Pm/QuickSearch';
@@ -428,6 +429,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
         </Pane>}
         {mounted('checklist') && <Pane show={page === 'checklist'}><DailyChecklistPanel today={today} taskCounts={{ overdue: counts.overdue, blocked: counts.blocked, no_owner: counts.unassigned }} scopeLabel={business.selected?.name ?? null} loading={todayLoading} error={todayError} onRetry={() => void loadToday()} onNavigate={(target, params) => visitPm(target, params)} /></Pane>}
         {mounted('action-list') && <Pane show={page === 'action-list'}><MyActionListPanel onNavigate={(p) => visitPm(p)} /></Pane>}
+        {page === 'archive' && <Pane show><ArchivePanel /></Pane>}
         {mounted('more') && <Pane show={page === 'more'}><MorePanel /></Pane>}
         {mounted('dictionary') && <Pane show={page === 'dictionary'}><DictionaryPanel key={gen.dictionary ?? 0} /></Pane>}
       </div>

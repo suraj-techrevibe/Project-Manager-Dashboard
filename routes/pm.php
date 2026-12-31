@@ -36,6 +36,7 @@ Route::middleware('auth')->prefix('pm')->name('pm.')->group(function () {
     Route::get('/', [PmController::class, 'index'])->name('index');
     Route::get('assistant', [PmAssistantController::class, 'page'])->name('page.assistant');
     Route::get('tasks', [PmPageController::class, 'tasks'])->name('page.tasks');
+    Route::get('archive', [PmPageController::class, 'archive'])->name('page.archive');
     Route::get('team', [PmPageController::class, 'team'])->name('page.team');
     Route::get('operations', [PmPageController::class, 'operations'])->name('page.operations');
     Route::get('projects', [PmPageController::class, 'projects'])->name('page.projects');
@@ -165,6 +166,9 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     Route::prefix('archive')->group(function () {
         Route::post('completed', [\App\Http\Controllers\PmArchiveController::class, 'archiveCompleted']);
         Route::post('restore', [\App\Http\Controllers\PmArchiveController::class, 'restore']);
+        Route::get('list', [\App\Http\Controllers\PmArchiveController::class, 'list']);
+        Route::post('run', [\App\Http\Controllers\PmArchiveController::class, 'run']);
+        Route::post('actions/{item}/restore', [\App\Http\Controllers\PmArchiveController::class, 'restoreAction']);
         Route::post('restore-all', [\App\Http\Controllers\PmArchiveController::class, 'restoreAll']);
         Route::get('search', [\App\Http\Controllers\PmArchiveController::class, 'search']);
     });

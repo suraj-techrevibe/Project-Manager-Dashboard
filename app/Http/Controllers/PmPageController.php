@@ -10,6 +10,11 @@ use Inertia\Response;
  */
 class PmPageController extends Controller
 {
+    public function archive(): Response
+    {
+        return Inertia::render('Pm/App', ['page' => 'archive']);
+    }
+
     public function tasks(): Response
     {
         return Inertia::render('Pm/App', ['page' => 'tasks']);

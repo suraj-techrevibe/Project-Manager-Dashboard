@@ -29,13 +29,14 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
   checklist: { icon: 'check-square', blurb: 'Your repeatable daily PM routine' },
   'action-list': { icon: 'clipboard-list', blurb: 'Write anything down, sort it later, never lose a follow-up' },
   dictionary: { icon: 'book', blurb: 'Keyword rules that sort tasks into Development, Research, QA and Maintenance' },
+  archive: { icon: 'folder', blurb: 'Finished work from across the app. It still counts in every total.' },
   more: { icon: 'menu', blurb: 'Everything else, out of your daily way' },
 };
 
 const GROUPS: { title: string; keys: PmPage[] }[] = [
   { title: 'Every day', keys: ['today', 'plan-manager', 'projects'] },
   { title: 'Team and quality', keys: ['team', 'qa', 'minutes', 'checkin'] },
-  { title: 'Insight', keys: ['reports', 'more'] },
+  { title: 'Insight', keys: ['reports', 'archive', 'more'] },
   // Daily Checklist and My Action List open from the bottom dock (they keep their own /pm/... pages).
 ];
 

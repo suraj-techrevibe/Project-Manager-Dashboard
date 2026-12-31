@@ -126,4 +126,21 @@ class PmArchiveTest extends TestCase
         $this->postJson('/pm/api/archive/restore-all')->assertJsonPath('restored', 55);
         $this->assertSame(0, PmCard::query()->archived()->count());
     }
+
+    public function test_finished_plans_archive_by_themselves_and_the_archive_lists_them(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $plan = $this->postJson('/pm/api/operation/plans', ['title' => 'Done plan'])->json('plan.id');
+        $open = $this->postJson('/pm/api/operation/plans', ['title' => 'Open plan'])->json('plan.id');
+        $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'A', 'status' => 'completed']);
+        $this->postJson("/pm/api/operation/plans/{$open}/roadmap-items", ['title' => 'B']);
+
+        $this->travel(20)->days();
+        $this->artisan('pm:archive')->assertSuccessful();
+
+        $this->getJson('/pm/api/archive/list?type=plans')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', 'Done plan')->assertJsonPath('counts.plans', 1);
+        $this->postJson("/pm/api/operation/plans/{$plan}/restore")->assertOk();
+        $this->artisan('pm:archive');
+        $this->getJson('/pm/api/archive/list?type=plans')->assertJsonCount(0, 'items');
+    }
 }

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { archiveCompleted, restoreAll, restoreTask, searchArchived } from '../../lib/pmArchive';
 import type { Employee, Project, ProjectTask } from '../../types/pm';
 import TaskDetail from './Projects/TaskDetail';
 import { TaskComposerModal } from './TaskComposer';
@@ -244,10 +243,6 @@ export default function AllTasksPanel({
   quickParam?: string | null;
 }) {
   const [search, setSearch] = useState('');
-  const [showArchived, setShowArchived] = useState(false);
-  const [includeArchived, setIncludeArchived] = useState(false);
-  const [found, setFound] = useState<string[]>([]);
-  const [archivedLimit, setArchivedLimit] = useState(50);
   const [project, setProject] = useState<string[]>([]);
   const [staff, setStaff] = useState<string[]>([]);
   const [status, setStatus] = useState<string[]>([]);
@@ -297,14 +292,6 @@ export default function AllTasksPanel({
   const subMatches = (s: SubRow) => s.assignees.some((a) => staff.includes(a));
 
   const archivedIds = useMemo(() => new Set(projectRecords.flatMap((p) => p.tasks.filter((t) => t.archived).map((t) => t._id))), [projectRecords]);
-  // Archived descriptions are not loaded, so searching them happens on the server.
-  useEffect(() => {
-    if (!includeArchived || !search.trim()) { setFound([]); return; }
-    let live = true;
-    const timer = window.setTimeout(() => { searchArchived(search.trim()).then((r) => live && setFound(r.task_ids)).catch(() => live && setFound([])); }, 300);
-    return () => { live = false; window.clearTimeout(timer); };
-  }, [includeArchived, search]);
-
   const matching = useMemo(() => {
     const q = search.trim().toLowerCase();
     const test = QUICK.find((x) => x.key === quick)!.test;
@@ -316,7 +303,6 @@ export default function AllTasksPanel({
       if (staff.length && !t.assignees.some((a) => staff.includes(a)) && !t.subs.some((s) => s.assignees.some((a) => staff.includes(a)))) return false;
       if (status.length && !status.includes(t.status)) return false;
       if (!q) return true;
-      if (t.taskId && found.includes(t.taskId)) return true;
       return [t.title, t.description, t.projectName, t.status, t.priority, ...t.assignees, ...t.tags, ...t.subs.map((s) => s.title)]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
@@ -324,19 +310,10 @@ export default function AllTasksPanel({
     if (sort === 'default') return filtered;
     const [field, dir] = sort.split('-') as ['due' | 'created', 'asc' | 'desc'];
     return [...filtered].sort((a, b) => compareDates(a[field], b[field], dir));
-  }, [rows, search, project, staff, status, priority, quick, today, sort, found]);
+  }, [rows, search, project, staff, status, priority, quick, today, sort]);
 
-  // Asking for completed work is asking for the archived ones too.
-  const wantsCompleted = quick === 'done' || status.includes('Completed');
-  const showsArchived = showArchived || wantsCompleted || (includeArchived && search.trim() !== '');
   // Counts above use every row; only the list itself leaves archived ones out.
-  const visible = useMemo(() => {
-    let archived = 0;
-    return matching.filter((t) => {
-      if (!t.taskId || !archivedIds.has(t.taskId)) return true;
-      return showsArchived && ++archived <= archivedLimit;
-    });
-  }, [matching, archivedIds, showsArchived, archivedLimit]);
+  const visible = useMemo(() => matching.filter((t) => !t.taskId || !archivedIds.has(t.taskId)), [matching, archivedIds]);
 
   const subtaskTotal = useMemo(() => rows.reduce((n, t) => n + (t.subs.length || t.subCount), 0), [rows]);
   const reset = () => setLimit(PAGE);
@@ -398,30 +375,13 @@ export default function AllTasksPanel({
         {anyFilter && <button type="button" className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button>}
         <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total{filterActive && ' · matching sub-tasks are highlighted'}</span>
       </div>
-      <div className="mx-4 mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
-            <span className="text-slate-500">Archive</span><span className="tabular-nums">{archivedIds.size}</span>
-          </span>
-          <button type="button" className={showArchived ? 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700' : btnSecondary} onClick={() => { setShowArchived((v) => !v); setArchivedLimit(50); }}>
-            {showArchived ? 'Hide archived' : 'Show archived'}
-          </button>
-          <button type="button" className={btnSecondary} onClick={() => void archiveCompleted()}>Archive QA-passed completed</button>
-          {showsArchived && archivedIds.size > archivedLimit && <button type="button" className={btnSecondary} onClick={() => setArchivedLimit((n) => n + 50)}>Load 50 more</button>}
-          {archivedIds.size > 0 && <button type="button" className={btnSecondary} onClick={() => void restoreAll()}>Restore all</button>}
-          <label className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-slate-600">
-            <input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} />Include archived in search
-          </label>
-        </div>
-        {archivedIds.size > 0 && <p className="mt-2 text-xs font-medium text-emerald-700">{archivedIds.size} task(s) archived.</p>}
-      </div>
 
       {loading && rows.length === 0 ? (
         <EmptyState title="Loading tasks…" />
       ) : visible.length === 0 ? (
         <p className="p-8 text-center text-sm text-slate-500">
           {matching.length > 0
-            ? <>{matching.length} matching tasks are archived. <button type="button" className="font-medium text-indigo-700 underline" onClick={() => setShowArchived(true)}>Show them</button></>
+            ? <>{matching.length} matching tasks are archived. <a className="font-medium text-indigo-700 underline" href="/pm/archive">Open the Archive</a></>
             : <>No tasks match those filters. <button type="button" className="font-medium text-indigo-700 underline" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button></>}
         </p>
       ) : (
@@ -443,7 +403,6 @@ export default function AllTasksPanel({
               const hasSubs = t.subs.length > 0;
               return (
                 <li key={t.key}>
-                  {t.taskId && archivedIds.has(t.taskId) && <p className="px-4 pt-2 text-xs text-slate-500">Archived · <button type="button" className="underline" onClick={() => void restoreTask(t.taskId!)}>Restore</button></p>}
                   <div className="flex w-full flex-col gap-2 px-4 py-3 text-left md:grid md:grid-cols-[minmax(0,1fr)_10rem_8rem_8rem] md:items-center md:gap-4">
                     <div className="min-w-0">
                       <button
