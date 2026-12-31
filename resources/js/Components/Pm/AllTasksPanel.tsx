@@ -406,7 +406,7 @@ export default function AllTasksPanel({
           <button type="button" className={showArchived ? 'rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700' : btnSecondary} onClick={() => { setShowArchived((v) => !v); setArchivedLimit(50); }}>
             {showArchived ? 'Hide archived' : 'Show archived'}
           </button>
-          <button type="button" className={btnSecondary} onClick={() => void archiveCompleted()}>Archive completed</button>
+          <button type="button" className={btnSecondary} onClick={() => void archiveCompleted()}>Archive QA-passed completed</button>
           {showsArchived && archivedIds.size > archivedLimit && <button type="button" className={btnSecondary} onClick={() => setArchivedLimit((n) => n + 50)}>Load 50 more</button>}
           {archivedIds.size > 0 && <button type="button" className={btnSecondary} onClick={() => void restoreAll()}>Restore all</button>}
           <label className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-slate-600">
