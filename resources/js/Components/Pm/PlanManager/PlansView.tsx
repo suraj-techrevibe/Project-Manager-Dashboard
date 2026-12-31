@@ -74,7 +74,7 @@ export function PlansView({ api, ctx, go }: Props) {
   const approve = (p: Plan) => approvePlan(api, ctx, p, setErr);
   const [closing, setClosing] = useState<Plan | null>(null);
   const close = (p: Plan, carry: CarryItem[], dues: Record<number, string>) => { const ids = closePlan(api, ctx, p, carry, dues); setClosing(null); if (ids.length) void send(ids, true); };
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">All weeks</h2><p className={muted}>A plan is the commitment for a period. Tasks live in their project, so unticking one only returns it to the backlog. Approve a plan to lock the baseline, then close it when the period ends.</p></div>
       <div className="flex flex-wrap gap-2"><button type="button" className={btnSecondary} onClick={() => go({ v: 'requests' })}>+ Capture incoming work</button><button type="button" className={btnPrimary} onClick={() => { const w = nextWeek(doc.plans); const id = doc.nid; api.update((d) => { d.plans.push({ id, name: 'New plan', start: w.start, end: w.end, notes: '', tids: [], base: [], status: 'draft' }); }); go({ v: 'edit', id }); }}>+ New plan</button></div></div>
     {msg && <Warn tone="i">{msg}</Warn>}

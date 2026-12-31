@@ -6,13 +6,13 @@ import type { PlanApi } from './usePlanManager';
 export type View = { v: 'week' | 'plans' | 'edit' | 'projects' | 'pedit' | 'proposal' | 'requests' | 'backlog' | 'staff' | 'util' | 'profit' | 'guide' | 'paste' | 'weekpaste' | 'calendar'; id?: number; plan?: number };
 export type Props = { api: PlanApi; ctx: Ctx; go: (v: View) => void };
 
-export const inputCls = 'rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-500';
-export const card = 'rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]';
-export const lbl = 'block text-[11px] font-medium text-slate-500';
+export const inputCls = 'min-h-10 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50 disabled:text-slate-500';
+export const card = 'min-w-0 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-sm sm:p-4 lg:p-5';
+export const lbl = 'block min-w-0 text-xs font-medium text-slate-600';
 export const muted = 'text-xs text-slate-500';
 
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => <section className={`${card} ${className}`}>{children}</section>;
-export const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-sm font-semibold text-slate-900">{children}</h2>;
+export const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-base font-semibold tracking-tight text-slate-900">{children}</h2>;
 export const Stat = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: string }) => (
   <div className={card}><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-2xl font-semibold tabular-nums ${tone ?? 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>
 );
@@ -44,7 +44,7 @@ export const Bar = ({ pct, color = '#4f46e5' }: { pct: number; color?: string })
 export const Warn = ({ tone = 'w', children }: { tone?: 'w' | 'r' | 'i'; children: ReactNode }) => (
   <div className={`rounded-lg px-3 py-2 text-xs ${tone === 'r' ? 'bg-red-50 text-red-700' : tone === 'i' ? 'bg-indigo-50 text-slate-800' : 'bg-amber-50 text-amber-800'}`}>{children}</div>
 );
-export const Table = ({ children, min = 520 }: { children: ReactNode; min?: number }) => <div className="overflow-x-auto"><table className="w-full border-collapse text-sm" style={{ minWidth: min }}>{children}</table></div>;
+export const Table = ({ children, min = 520 }: { children: ReactNode; min?: number }) => <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-slate-100"><table className="w-full border-collapse text-sm" style={{ minWidth: `max(100%, ${min}px)` }}>{children}</table></div>;
 export const th = 'border-b border-slate-200 px-2 py-1.5 text-left text-xs font-semibold text-slate-600';
 export const td = 'border-b border-slate-100 px-2 py-1.5 align-top';
 

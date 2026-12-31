@@ -119,12 +119,12 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
 
   const row = (t: Task, showProject = false) => {
     const who = ctx.people.find((s) => s.id === t.who);
-    return <div key={t.id} className="border-t border-slate-100 py-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    return <div key={t.id} className="min-w-0 border-t border-slate-100 py-3 first:border-t-0">
+      <div className="flex min-w-0 flex-col items-stretch gap-2 rounded-xl bg-slate-50/70 p-2.5 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:bg-transparent sm:p-0">
         <button type="button" className="min-w-0 max-w-[26rem] truncate text-left font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
         <StagePill ctx={ctx} t={t} /><LabelBadge t={t} plan={p} />
         {showProject && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{doc.projects.find((x) => x.id === t.pid)?.name ?? 'Project'}</span>}
-        <span className="ml-auto flex flex-wrap items-center gap-2">
+        <span className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end">
           <PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} />
           <label className={`${muted} flex items-center gap-1`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-20 !py-1" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
           <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} !py-1`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
@@ -192,7 +192,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
     const isShut = shut.includes(pid);
     return <Card key={pid}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
+      <div className="flex min-w-0 flex-col items-start justify-between gap-2 sm:flex-row sm:items-center"><div className="min-w-0"><button type="button" className="mr-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100" aria-expanded={!isShut} aria-label={`${isShut ? 'Expand' : 'Collapse'} ${title}`} onClick={() => toggle(pid)}><span className={`inline-block text-xs transition-transform ${isShut ? '' : 'rotate-90'}`}>▶</span></button><b className="text-sm">{title}</b><span className={`${muted} ml-2`}>{all.length} task{all.length === 1 ? '' : 's'} · {hr(h)} this week{done > 0 ? ` · ${done} completed` : ''}{extRows.length > 0 ? ` · ${extRows.length} more in Taskmandu, not planned` : ''}{todo.length < all.length - done && all.length > 0 ? ` · ${all.length - done - todo.length} in Taskmandu` : ''}</span>{all.length > 0 && done === all.length && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">All done ✓</span>}</div>
         {p.status === 'approved' && todo.length > 0 && !isShut && <button type="button" className={btnSecondary} disabled={busy} title="Only tasks not yet in Taskmandu" onClick={() => void send(todo, false)}>Send {todo.length} to Taskmandu</button>}
         {!locked && !adhoc && pid > 0 && !isShut && <div className="flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pid} plan={p} onPlanned={include} onDraft={onDraft} /></div>}</div>
       {!isShut && !adhoc && pid > 0 && <ProjectMoney api={api} ctx={ctx} pid={pid} plan={p} ym={weekMonth(p)} />}
@@ -209,13 +209,13 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     </Card>;
   };
 
-  return <div className="min-w-0 space-y-4">
+  return <div className="mx-auto w-full min-w-0 space-y-5">
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={btnSecondary} disabled={idx <= 0} onClick={() => go({ v: 'week', id: plans[idx - 1].id })} aria-label="Previous week">‹</button>
-      <select aria-label="Week" className={`${inputCls} font-semibold`} value={p.id} onChange={(e) => go({ v: 'week', id: +e.target.value })}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {dn(x.start)} – {dn(x.end)}</option>)}</select>
+      <select aria-label="Week" className={`${inputCls} min-w-0 flex-1 font-semibold sm:flex-none sm:min-w-64`} value={p.id} onChange={(e) => go({ v: 'week', id: +e.target.value })}>{plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {dn(x.start)} – {dn(x.end)}</option>)}</select>
       <button type="button" className={btnSecondary} disabled={idx >= plans.length - 1} onClick={() => go({ v: 'week', id: plans[idx + 1].id })} aria-label="Next week">›</button>
       <Status p={p} /><span className={muted}>{R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{weekExt.length ? ` · +${weekExt.length} in Taskmandu, not planned` : ''}</span>
-      <span className="ml-auto flex flex-wrap gap-2">
+      <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
         <button type="button" className={btnSecondary} onClick={newWeek}>+ New week</button>
         <button type="button" className={btnSecondary} onClick={() => go({ v: 'edit', id: p.id })} title="Dates, notes, leave, meeting and QA hours, change log">Week settings</button>
         <button type="button" className={btnSecondary} onClick={() => go({ v: 'plans' })}>All weeks</button>
@@ -250,7 +250,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     {err && <Warn tone={err.startsWith('Approved') ? 'w' : 'r'}>{err}</Warn>}
     {warns.length > 0 && <details className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2"><summary className="cursor-pointer text-sm font-semibold text-amber-900">{warns.length} warning{warns.length === 1 ? '' : 's'} for this week</summary><div className="mt-2 space-y-1.5">{warns.slice(0, 12).map(([tone, w], i) => <Warn key={i} tone={tone}>{w}</Warn>)}{warns.length > 12 && <p className={muted}>and {warns.length - 12} more in Week settings.</p>}</div></details>}
     <div>
-      <div className="space-y-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 2xl:grid-cols-2 2xl:items-start">
         {<div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btnSecondary} onClick={() => go({ v: 'projects' })} title="Add or open a project in the Projects tab">+ Project</button>
           <label className={`${muted} flex items-center gap-1`}>Week label<select aria-label="Week label" className={`${inputCls} !py-1`} value={p.label ?? ''} disabled={locked} onChange={(e) => { const v = (e.target.value || undefined) as Label | undefined; api.update((d) => { const x = d.plans.find((y) => y.id === p.id); if (!x) return; const old = x.label; x.label = v; d.tasks.forEach((t) => { if (x.tids.includes(t.id) && (!t.label || t.label === old)) t.label = v; }); }); }}><option value="">No label (Regular)</option>{LABELS.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select></label>

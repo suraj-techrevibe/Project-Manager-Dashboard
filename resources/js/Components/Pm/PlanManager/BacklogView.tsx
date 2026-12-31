@@ -13,7 +13,7 @@ export default function BacklogView({ api, ctx, go }: Props) {
     catch (e: any) { setMsg(e?.response?.data?.message || e?.message || 'Could not reach Taskmandu.'); } finally { setBusy(false); }
   };
   const bl = doc.tasks.filter((t) => shown(ctx, t) === 'backlog' || (hidden && t.st === 'cancelled'));
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-5">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Weekly backlog</h2><p className={muted}>Every task not in an open plan, across all businesses. Edit here, cancel what the boss drops, and delete only tasks that were never in a plan or in Taskmandu. Every task uses the same form as everywhere else.</p></div>
       <label className={`${muted} flex items-center gap-1.5`}><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />Show cancelled ({doc.tasks.filter((t) => t.st === 'cancelled').length})</label></div>
     {msg && <Warn tone="i">{msg}</Warn>}
