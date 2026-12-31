@@ -26,6 +26,7 @@ import MyActionListPanel from '@/Components/Pm/MyActionListPanel';
 import GuidePanel from '@/Components/Pm/GuidePanel';
 import DictionaryPanel from '@/Components/Pm/DictionaryPanel';
 import QACenter from '@/Components/Pm/QACenter';
+import QaTaskModal from '@/Components/Pm/QA/QaTaskModal';
 import QAReportsPanel from '@/Components/Pm/QAReportsPanel';
 import { pmApi } from '@/lib/pmApi';
 import { awaitSync } from '@/lib/awaitSync';
@@ -433,6 +434,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
         {mounted('more') && <Pane show={page === 'more'}><MorePanel /></Pane>}
         {mounted('dictionary') && <Pane show={page === 'dictionary'}><DictionaryPanel key={gen.dictionary ?? 0} /></Pane>}
       </div>
+      <QaTaskModal />
     </PmShell>
   );
 }

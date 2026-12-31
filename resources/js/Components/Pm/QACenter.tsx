@@ -5,7 +5,6 @@ import SummaryTable from './QA/SummaryTable';
 import { ItemPanel, ProjectPanel, SitePanel } from './QA/AddPanels';
 import PrefillBanner from './PrefillBanner';
 import { cancelPrefill, completePrefill, sameName, usePrefill, type Prefill } from '@/lib/pmPrefill';
-import { setUrlParams, useUrlParam } from '../../lib/urlState';
 import { button, dateTime, errorMessage, input, primary, SOURCES, STAGES, stageClass, type Payload, type QAItem, type Source, type Stage } from './QA/types';
 
 type Panel = 'none' | 'project' | 'site' | 'item' | 'summary';
@@ -76,7 +75,6 @@ export default function QACenter() {
       const res = await axios.get<Payload>('/pm/api/qa-center');
       setData({ ...EMPTY, ...res.data });
       setError('');
-      return res.data.items;
     } catch (e) { setError(errorMessage(e, 'Could not load QA Center.')); }
     finally { setLoading(false); }
   }, []);
@@ -90,21 +88,6 @@ export default function QACenter() {
     }, 60000);
     return () => window.clearInterval(id);
   }, [load]);
-
-  // "QA in QA Center" from a task elsewhere (?qa_task=…): reload, then open that task's review.
-  const wanted = useUrlParam('qa_task');
-  const [notice, setNotice] = useState('');
-  useEffect(() => {
-    if (!wanted) return;
-    setUrlParams({ qa_task: null }, { replace: true });
-    clear(); setPanel('none'); setSelectedKey(null); setNotice('');
-    void load(true).then(items => {
-      if (!items) return;
-      const hit = items.find(i => i.kind === 'task' && i.task_id === wanted);
-      if (hit) setSelectedKey(hit.key);
-      else setNotice('That task is not in the QA Center yet. It appears once Taskmandu has it in review; sync and try again.');
-    });
-  }, [wanted]);
 
   // "Send to…" from My Action List: open the Add QA item form, filled in.
   const incoming = usePrefill(['qa']);
@@ -160,9 +143,9 @@ export default function QACenter() {
   const toggle = (p: Panel) => setPanel(cur => (cur === p ? 'none' : p));
 
   const form = panel === 'project'
-    ? <ProjectPanel projects={data.projects} onSaved={async () => { await load(true); }} onClose={() => setPanel('none')}/>
+    ? <ProjectPanel projects={data.projects} onSaved={() => load(true)} onClose={() => setPanel('none')}/>
     : panel === 'site'
-    ? <SitePanel businesses={data.businesses} projects={data.projects} sites={data.sites} onSaved={async () => { await load(true); }} onClose={() => setPanel('none')}/>
+    ? <SitePanel businesses={data.businesses} projects={data.projects} sites={data.sites} onSaved={() => load(true)} onClose={() => setPanel('none')}/>
     : panel === 'item'
       ? <ItemPanel key={fromNote?.key ?? 'new'} initial={noteDraft} banner={fromNote ? <PrefillBanner action="Add to queue" extra="A page URL is required." /> : null}
           members={data.members} staff={data.staff} projects={data.projects} businesses={data.businesses} sites={data.sites} onClose={() => setPanel('none')}
@@ -195,7 +178,6 @@ export default function QACenter() {
     </div>
 
     {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
-    {notice && <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{notice}</div>}
     {data.warnings.map(w => <div key={w} role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{w}</div>)}
 
     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
