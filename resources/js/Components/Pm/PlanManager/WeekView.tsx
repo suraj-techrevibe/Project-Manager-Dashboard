@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
-import { LABELS, STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Label, type Plan, type Stage, type Task } from '../../../lib/pmPlan';
+import { LABELS, STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Label, type Plan, type Stage, type Task, isArchived } from '../../../lib/pmPlan';
 import RebalancePanel from './RebalancePanel';
 import GoalBudgetLines from './GoalBudgetLines';
 import { PersonMoney, ProjectMoney } from './Money';
@@ -105,8 +105,8 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const extStage = (x: ExtCard): Stage => (x.status === 'In Review' ? 'review' : x.status === 'Blocked' ? 'blocked' : x.status === 'In Progress' ? 'progress' : 'assigned');
   const extShown = weekExt.filter(extOk);
   const docPid = (x: ExtCard) => doc.projects.find((pr) => pr.taskmandu_project_id === x.project_id)?.id;
-  const extByPid = extShown.reduce<Record<number, ExtCard[]>>((m, x) => { const k = docPid(x); if (k !== undefined) (m[k] ??= []).push(x); return m; }, {});
-  const extOnly = Object.entries(extShown.filter((x) => docPid(x) === undefined).reduce<Record<string, ExtCard[]>>((m, x) => { (m[x.project_id ?? 'none'] ??= []).push(x); return m; }, {}))
+  const extByPid = extShown.filter((x) => !x.archived).reduce<Record<number, ExtCard[]>>((m, x) => { const k = docPid(x); if (k !== undefined) (m[k] ??= []).push(x); return m; }, {});
+  const extOnly = Object.entries(extShown.filter((x) => !x.archived && docPid(x) === undefined).reduce<Record<string, ExtCard[]>>((m, x) => { (m[x.project_id ?? 'none'] ??= []).push(x); return m; }, {}))
     .map(([k, rows], i) => ({ pid: -(100 + i), title: api.projects.find((pr) => pr._id === k)?.name ?? rows[0].project_name ?? 'Taskmandu project', rows }));
   const pids = [...new Set([...inWeek.map((t) => t.pid), ...extra, ...Object.keys(extByPid).map(Number)])].filter((x) => x !== adhocId);
   const backlog = doc.tasks.filter((t) => shown(ctx, t) === 'backlog' && !p.tids.includes(t.id) && t.pid !== adhocId);
@@ -188,7 +188,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   };
 
   const card = (pid: number, title: string, adhoc = false, extRows: ExtCard[] = []) => {
-    const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter(planOk); const h = all.reduce((a, t) => a + planHours(p, t), 0);
+    const all = inWeek.filter((t) => t.pid === pid); const ts = all.filter((t) => planOk(t) && !isArchived(ctx, t)); const h = all.reduce((a, t) => a + planHours(p, t), 0);
     const done = all.filter((t) => stage(ctx, t) === 'done').length; const hidden = all.length - ts.length; const todo = all.filter((t) => stage(ctx, t) === 'unpushed').map((t) => t.id);
     const isShut = shut.includes(pid);
     return <Card key={pid}>

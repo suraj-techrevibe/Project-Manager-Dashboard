@@ -342,8 +342,9 @@ export default function StrategicRoadmapWorkspace() {
       </div>;
     }
     const shown = !open[key] && dragging !== 'plan';
-    const visible = applyFilters(milestones, filters, today);
-    if (narrowed && !visible.length) return null;
+    const matched = applyFilters(milestones, filters, today);
+    const visible = matched.filter(m => !m.task?.archived);
+    if (narrowed && !matched.length) return null;
     const order = milestonesOf(p);
     const nextId = order.find(m => !isClosed(m))?.id;
     const locked = p.status === 'rejected';
@@ -362,6 +363,7 @@ export default function StrategicRoadmapWorkspace() {
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
       </div>
       {shown && <div className="space-y-2 border-t border-slate-100 px-3 py-2 pl-8">
+        {matched.length > visible.length && <p className="text-xs text-slate-500">{matched.length - visible.length} archived task(s) hidden, still counted. See Tasks → All tasks.</p>}
         <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex flex-wrap items-start gap-2 text-sm">
           {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
           <span className="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>

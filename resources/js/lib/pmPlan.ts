@@ -44,14 +44,16 @@ export type Doc = {
   nid: number; margin: number; uplan: number | null; sizes: Record<string, number>; addon: Record<string, number>;
   staff: Staff[]; exp: Expense[]; projects: Project[]; tasks: Task[]; plans: Plan[]; requests?: ClientRequest[]; pmonth?: string;
 };
-export type Live = { hours?: number; qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { id?: string; title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
+export type Live = { archived?: boolean; hours?: number; qa?: { code: string | null; stage: string | null; remarks: string; at: string | null } | null; title?: string; desc?: string; pri?: string | null; subs?: { id?: string; title: string; done: boolean }[]; status: string; review?: string | null; due: string | null; assignee: string | null; url: string | null; subtasks: number; done: number };
 export type PlanResponse = { revision: number; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; doc?: Doc };
 /** An open task that already exists in Taskmandu (from the local mirror). */
-export type ExtCard = { task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; review?: string | null; priority: string | null; url: string | null };
+export type ExtCard = { archived?: boolean; task_id: string; project_id: string | null; project_name?: string | null; title: string; assignee: string | null; due: string | null; hours: number; status: string | null; review?: string | null; priority: string | null; url: string | null };
 /** Leave and days off from Taskmandu's calendar. */
 export type TeamLeave = { id: string; employee_id: string; name: string; type: string; start: string; end: string; status: 'Approved' | 'Pending'; reason: string };
 export type TeamCal = { from: string; to: string; leaves: TeamLeave[]; days_off: { title: string; start: string; end: string; office_closed: boolean }[]; events: { title: string; start: string; end: string; category: string }[]; notes: string[] };
 export type Ctx = { doc: Doc; people: Staff[]; live: Record<string, Live>; matches?: Record<string, Live & { task_id: string }>; ext: ExtCard[]; today: string; cal?: TeamCal | null };
+/** Hidden from lists only; hours and costs still include it. */
+export const isArchived = (c: Ctx, t: Task) => !!(t.tmid && c.live[String(t.tmid)]?.archived);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

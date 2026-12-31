@@ -396,7 +396,7 @@ class PmOperationWorkspaceController extends Controller
             'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
             'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
             'success_measure' => $item->success_measure, 'task_details' => $item->task_details, 'task_card_id' => $item->task_card_id,
-            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'estimated_hours' => (float) $item->taskCard->estimated_hours, 'project_name' => $item->taskCard->project_name, 'project_id' => $item->taskCard->project_id, 'task_id' => $item->taskCard->task_id, 'url' => $item->taskCard->url] : null,
+            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'estimated_hours' => (float) $item->taskCard->estimated_hours, 'project_name' => $item->taskCard->project_name, 'archived' => $item->taskCard->archived_at !== null, 'project_id' => $item->taskCard->project_id, 'task_id' => $item->taskCard->task_id, 'url' => $item->taskCard->url] : null,
         ];
     }
 

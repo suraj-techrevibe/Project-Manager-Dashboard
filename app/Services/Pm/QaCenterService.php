@@ -31,6 +31,8 @@ class QaCenterService
 {
     public const ISSUE = 'issue';
     public const TASK = 'task';
+
+    private ?Collection $archived = null;
     public const MAX_CHECKS = 40;
     public const DEFAULT_SITE_CHECKS = ['Works on desktop', 'Works on mobile'];
 
@@ -888,7 +890,9 @@ class QaCenterService
 
     private function presentReview(PmQaTaskReview $review, Collection $checks, Collection $siteByProject): array
     {
-        return $this->shape($review, self::TASK, $checks, [
+        $this->archived ??= \App\Models\PmCard::query()->archived()->pluck('external_id')->flip();
+
+        return ['archived' => $this->archived->has($review->external_id)] + $this->shape($review, self::TASK, $checks, [
             'title' => $review->qa_title ?: $review->task_title,
             'business' => $review->qa_business ?: $review->business,
             'site' => $review->qa_site ?: (($review->project_id ? $siteByProject->get($review->project_id)?->name : null) ?: $review->project_name),

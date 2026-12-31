@@ -37,7 +37,7 @@ class PmPlanManagerController extends Controller
             ->limit(3000)
             ->get(['id', 'task_id', 'project_id', 'project_name', 'title', 'assignee', 'due_at', 'estimated_hours', 'status', 'review_status', 'tags', 'priority', 'url']);
 
-        return response()->json(['cards' => $cards->map(fn (PmCard $c) => [
+        return response()->json(['cards' => $cards->map(fn (PmCard $c) => ['archived' => $c->archived_at !== null, 
             'task_id' => (string) $c->task_id,
             'project_id' => $c->project_id,
             'project_name' => $c->project_name,
@@ -374,7 +374,7 @@ class PmPlanManagerController extends Controller
         $qa = \App\Models\PmQaTaskReview::query()->whereIn('task_id', $ids)->get()->keyBy(fn ($r) => (string) $r->task_id);
 
         return PmCard::query()->whereIn('task_id', $ids)->get()->mapWithKeys(fn (PmCard $c) => [
-            (string) $c->task_id => ['title' => (string) $c->title, 'hours' => (float) $c->estimated_hours, 'desc' => (string) ($c->description ?? ''), 'pri' => $c->priority, 'subs' => ($subs[(string) $c->task_id] ?? collect())->map(fn ($u) => ['id' => (string) $u->subtask_id, 'title' => (string) $u->title, 'done' => $u->status === 'Completed'])->values()->all(), 'status' => $this->shownStatus($c), 'review' => strtoupper((string) $c->review_status), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0),
+            (string) $c->task_id => ['title' => (string) $c->title, 'archived' => $c->archived_at !== null, 'hours' => (float) $c->estimated_hours, 'desc' => (string) ($c->description ?? ''), 'pri' => $c->priority, 'subs' => ($subs[(string) $c->task_id] ?? collect())->map(fn ($u) => ['id' => (string) $u->subtask_id, 'title' => (string) $u->title, 'done' => $u->status === 'Completed'])->values()->all(), 'status' => $this->shownStatus($c), 'review' => strtoupper((string) $c->review_status), 'due' => $c->due_at?->toDateString(), 'assignee' => $c->assignee, 'url' => $c->url, 'subtasks' => (int) $c->subtasks_count, 'done' => (int) ($c->subtasks_completed_count ?? 0),
                 'qa' => ($r = $qa->get((string) $c->task_id)) && filled($r->qa_remarks) ? ['code' => $r->qa_code, 'stage' => $r->qa_stage, 'remarks' => $r->qa_remarks, 'at' => $r->updated_at?->toIso8601String()] : null],
         ])->all();
     }

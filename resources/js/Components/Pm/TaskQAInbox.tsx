@@ -16,7 +16,7 @@ type ReviewEvent = {
   tester_name: string | null;
   created_at: string;
 };
-type TaskReview = {
+type TaskReview = { archived?: boolean;
   id: number;
   external_id: string;
   project_id: string | null;
@@ -119,6 +119,7 @@ export default function TaskQAInbox() {
     const now = Date.now();
     const periodDays = period === 'This week' ? 7 : period === 'This month' ? 30 : 0;
     const matched = reviews.filter((r) => {
+      if (r.archived) return false;
       if (business !== 'All' && r.business !== business) return false;
       if (project !== 'All' && r.project_name !== project) return false;
       if (task !== 'All' && r.task_title !== task) return false;
