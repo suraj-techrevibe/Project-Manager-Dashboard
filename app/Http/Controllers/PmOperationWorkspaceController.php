@@ -10,6 +10,7 @@ use App\Models\PmPlanWorkspace;
 use App\Models\PmRoadmapItem;
 use App\Services\Pm\ArchiveService;
 use App\Services\Pm\MilestoneSync;
+use App\Services\Pm\PlanCompletion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,12 +20,16 @@ use Illuminate\Validation\Rule;
 class PmOperationWorkspaceController extends Controller
 {
     private const GOAL_TYPES = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
+    private ?array $qaPassed = null;
+
     private const GOAL_STATUSES = ['active', 'completed', 'cancelled'];
     private const PRIORITIES = ['auto', 'urgent', 'high', 'medium', 'low'];
     private const PLAN_STATUSES = ['draft', 'submitted_for_approval', 'changes_requested', 'approved', 'rejected', 'in_progress', 'completed', 'archived'];
 
     public function goals(Request $request): JsonResponse
     {
+        MilestoneSync::run();
+        PlanCompletion::run();
         $filters = $request->validate([
             'q' => 'nullable|string|max:200',
             'business_id' => 'nullable|integer',
@@ -123,6 +128,7 @@ class PmOperationWorkspaceController extends Controller
             'to' => 'nullable|date_format:Y-m-d',
         ]);
         MilestoneSync::run();
+        PlanCompletion::run();
         $query = PmOperationPlan::query()->with(['business:id,name,slug', 'goal:id,title,description,target_date', 'linkedGoals:id,title', 'roadmapItems.taskCard']);
         if (!empty($filters['q'])) {
             $term = trim($filters['q']);
@@ -239,6 +245,7 @@ class PmOperationWorkspaceController extends Controller
     public function roadmapItems(PmOperationPlan $plan): JsonResponse
     {
         MilestoneSync::run();
+        PlanCompletion::run();
         return response()->json(['items' => $plan->roadmapItems()->with('taskCard')->orderBy('sequence')->orderBy('id')->get()->map(fn (PmRoadmapItem $item) => $this->presentRoadmapItem($item))]);
     }
 
@@ -396,7 +403,7 @@ class PmOperationWorkspaceController extends Controller
             'sequence' => $item->sequence, 'start_date' => $item->start_date?->toDateString(),
             'target_date' => $item->target_date?->toDateString(), 'status' => $item->status,
             'success_measure' => $item->success_measure, 'task_details' => $item->task_details, 'task_card_id' => $item->task_card_id,
-            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'estimated_hours' => (float) $item->taskCard->estimated_hours, 'project_name' => $item->taskCard->project_name, 'archived' => $item->taskCard->archived_at !== null, 'project_id' => $item->taskCard->project_id, 'task_id' => $item->taskCard->task_id, 'url' => $item->taskCard->url] : null,
+            'task' => $item->taskCard ? ['id' => $item->taskCard->id, 'task_id' => $item->taskCard->task_id, 'title' => $item->taskCard->title, 'status' => $item->taskCard->status, 'assignee' => $item->taskCard->assignee, 'estimated_hours' => (float) $item->taskCard->estimated_hours, 'project_name' => $item->taskCard->project_name, 'archived' => $item->taskCard->archived_at !== null, 'qa_passed' => isset(($this->qaPassed ??= PlanCompletion::passedIds())[$item->taskCard->external_id]), 'project_id' => $item->taskCard->project_id, 'task_id' => $item->taskCard->task_id, 'url' => $item->taskCard->url] : null,
         ];
     }
 

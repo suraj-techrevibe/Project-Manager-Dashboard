@@ -135,7 +135,11 @@ class PmArchiveTest extends TestCase
         $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'A', 'status' => 'completed']);
         $this->postJson("/pm/api/operation/plans/{$open}/roadmap-items", ['title' => 'B']);
 
+        // The first run marks it completed; it is archived 14 days after that.
         $this->travel(20)->days();
+        $this->artisan('pm:archive')->assertSuccessful();
+        $this->getJson('/pm/api/archive/list?type=plans')->assertJsonCount(0, 'items');
+        $this->travel(15)->days();
         $this->artisan('pm:archive')->assertSuccessful();
 
         $this->getJson('/pm/api/archive/list?type=plans')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', 'Done plan')->assertJsonPath('counts.plans', 1);

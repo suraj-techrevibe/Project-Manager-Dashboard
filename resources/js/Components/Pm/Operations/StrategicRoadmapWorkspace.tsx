@@ -18,7 +18,7 @@ import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, 
 import RoadmapSortableList from './RoadmapSortableList';
 import { applyOrder } from './applyOrder';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
-import { HealthPill, ProgressBar, roadmapGoalSummary, shortDate, type Summary } from './progress';
+import { HealthPill, ProgressBar, awaitingQa, itemFinished, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 
 type GoalForm = {
@@ -330,7 +330,7 @@ export default function StrategicRoadmapWorkspace() {
         <div className="flex flex-wrap items-center gap-2 px-3 py-2">
           <button type="button" aria-expanded={!!open[key]} onClick={()=>toggle(key)} className="min-w-0 flex-1 text-left">
             <span className="text-sm font-semibold text-slate-600"><span className="mr-2 inline-block w-3 text-slate-400">{open[key]?'▾':'▸'}</span>{full.title}</span>
-            <span className="block pl-5 text-xs text-slate-500">Archived · {p.status.replaceAll('_',' ')} · {items.filter(m => m.status === 'completed').length}/{items.length} done</span>
+            <span className="block pl-5 text-xs text-slate-500">Archived · {p.status.replaceAll('_',' ')} · {items.filter(itemFinished).length}/{items.length} done</span>
           </button>
           <button className={smallClass} onClick={()=>void move('plans', p.id, 'restore')}>Restore</button>
           <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
@@ -348,20 +348,22 @@ export default function StrategicRoadmapWorkspace() {
     const order = milestonesOf(p);
     const nextId = order.find(m => !isClosed(m))?.id;
     const locked = p.status === 'rejected';
-    const done = milestones.filter(m => m.status === 'completed').length;
+    const done = milestones.filter(itemFinished).length;
+    const waiting = awaitingQa(milestones);
     const planCost = goal?.budget ? goalMoney(goal.budget, milestones.filter(m => m.status !== 'cancelled'), people) : null;
     return <div key={p.id} className="rounded-xl border border-slate-200">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <button type="button" aria-expanded={shown} onClick={()=>toggle(key)} className="min-w-0 flex-1 text-left">
           <span className="text-sm font-semibold text-slate-800"><span className="mr-2 inline-block w-3 text-slate-400">{shown?'▾':'▸'}</span>{p.title}</span>
-          <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
+          <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{waiting ? ` · ${waiting} awaiting QA` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
         </button>
-        {(NEXT[p.status] ?? []).map(n => <button key={n.to} className={smallClass} onClick={()=>void changeStatus(p, n.to, n.label)}>{n.label}</button>)}
+        {(NEXT[p.status] ?? []).filter(n => !(n.to === 'completed' && milestones.length)).map(n => <button key={n.to} className={smallClass} onClick={()=>void changeStatus(p, n.to, n.label)}>{n.label}</button>)}
 
         <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
         <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
         <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
       </div>
+      {milestones.length > 0 && <div className="px-3 pb-2 pl-8"><ProgressBar summary={{ ...roadmapPlanSummary(p), reason: '' }}/></div>}
       {shown && <div className="space-y-2 border-t border-slate-100 px-3 py-2 pl-8">
         {matched.length > visible.length && <p className="text-xs text-slate-500">{matched.length - visible.length} archived task(s) hidden, still counted. See Archive in the sidebar.</p>}
         <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex flex-wrap items-start gap-2 text-sm">

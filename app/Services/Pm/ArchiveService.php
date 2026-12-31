@@ -60,8 +60,8 @@ class ArchiveService
      * @param  int|null  $days  Done for longer than this; null archives everything completed.
      * @return array{plans:int,goals:int}
      */
-    /** Rejected plans, and plans whose tasks are all finished, once nothing has changed for the waiting period. */
-    private function archiveFinishedPlans(\DateTimeInterface $cutoff): int
+    /** Rejected plans, once nothing has changed for the waiting period. Completed ones go by completed_at. */
+    private function archiveRejectedPlans(\DateTimeInterface $cutoff): int
     {
         $items = fn () => DB::table('pm_roadmap_items')->whereColumn('pm_roadmap_items.plan_id', 'pm_operation_plans.id');
         $open = fn () => $items()->whereNotIn('status', ['completed', 'cancelled']);
@@ -71,11 +71,11 @@ class ArchiveService
             ->whereExists($open()->whereColumn('pm_roadmap_items.updated_at', '>', 'pm_operation_plans.archived_at'))
             ->update(['archived_at' => null]);
 
-        return DB::table('pm_operation_plans')->whereNull('archived_at')->where('status', '!=', 'submitted_for_approval')
+        return DB::table('pm_operation_plans')->whereNull('archived_at')
             ->where('updated_at', '<', $cutoff)
             ->where(fn ($q) => $q->whereNull('restored_at')->orWhere('restored_at', '<', $cutoff))
             ->whereNotExists($items()->where('updated_at', '>=', $cutoff))
-            ->where(fn ($q) => $q->where('status', 'rejected')->orWhere(fn ($q) => $q->whereExists($items()->where('status', 'completed'))->whereNotExists($open())))
+            ->where('status', 'rejected')
             ->update(['archived_at' => now()]);
     }
 
@@ -98,18 +98,9 @@ class ArchiveService
         };
         $plans = $due('pm_operation_plans')->update(['archived_at' => now()]);
         if ($days !== null) {
-            $plans += $this->archiveFinishedPlans(now()->subDays($days));
+            $plans += $this->archiveRejectedPlans(now()->subDays($days));
         }
         $goals = $due('pm_operation_goals')->whereNotIn('id', $this->goalsInUse())->update(['archived_at' => now()]);
-
-        if ($days !== null) {
-            // Every plan under the goal has been archived. A goal with no plan yet stays.
-            $cutoff = now()->subDays($days);
-            $goals += DB::table('pm_operation_goals')->whereNull('archived_at')->where('updated_at', '<', $cutoff)
-                ->where(fn ($q) => $q->whereNull('restored_at')->orWhere('restored_at', '<', $cutoff))
-                ->whereIn('id', DB::table('pm_operation_plans')->whereNotNull('goal_id')->whereNotNull('archived_at')->select('goal_id'))
-                ->whereNotIn('id', $this->goalsInUse())->update(['archived_at' => now()]);
-        }
 
         return ['plans' => $plans, 'goals' => $goals];
     }

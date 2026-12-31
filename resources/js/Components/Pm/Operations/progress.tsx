@@ -102,6 +102,10 @@ export function ProgressBar({ summary }: { summary: Summary }) {
 
 /* ---- Strategic roadmap: visible roadmap task records are the single source of progress. ---- */
 
+/** Completed and, for a Taskmandu task, passed QA. Must match PlanCompletion::itemFinished(). */
+export const itemFinished = (m: PmRoadmapItem) => m.status === 'completed' && (!m.task || m.task.qa_passed !== false);
+export const awaitingQa = (items: PmRoadmapItem[]) => items.filter((m) => m.status === 'completed' && !itemFinished(m)).length;
+
 const liveItems = (plan: PmOperationPlan) => (plan.roadmap_items ?? []).filter((m) => m.status !== 'cancelled');
 const lateItems = (items: PmRoadmapItem[]) => items.filter((m) => m.status !== 'completed' && m.target_date && m.target_date < localToday()).length;
 
@@ -115,7 +119,7 @@ export const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDa
 
 export function roadmapPlanSummary(plan: PmOperationPlan): Summary {
   const items = liveItems(plan);
-  const ticks = items.map((m) => m.status === 'completed');
+  const ticks = items.map(itemFinished);
   const dates = items.map((m) => m.target_date).filter(Boolean).sort() as string[];
   const start = plan.start_date ?? plan.created_at?.slice(0, 10) ?? null;
   const target = plan.target_date ?? dates[dates.length - 1] ?? plan.goal?.target_date ?? null;
@@ -127,7 +131,7 @@ export function roadmapPlanSummary(plan: PmOperationPlan): Summary {
 export function roadmapGoalSummary(goal: PmOperationGoal, plans: PmOperationPlan[]): Summary {
   const open = plans.filter((p) => !['rejected', 'archived'].includes(p.status));
   const items = open.flatMap(liveItems).filter((m) => m.goal_id === goal.id);
-  const ticks = items.map((m) => m.status === 'completed');
+  const ticks = items.map(itemFinished);
   const closed = goal.status === 'completed' ? 'done' : goal.status === 'cancelled' ? 'cancelled' : null;
   const summary = summarise(ticks, goal.start_date ?? goal.created_at?.slice(0, 10) ?? null, goal.target_date, lateItems(items), closed);
   if (!summary.total && !closed) return { ...summary, health: null, reason: 'No tasks linked' };
