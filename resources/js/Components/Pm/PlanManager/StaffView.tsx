@@ -16,7 +16,7 @@ export default function StaffView({ api, ctx }: Props) {
     if (people.some((s) => sameName(s.name, n))) { setName(''); return; }
     api.update((d) => { d.staff.push(blankStaff({ id: `c:${d.nid++}`, name: n })); }); setName('');
   };
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-5">
     <div><h2 className="text-base font-semibold text-slate-900">Staff rates</h2>
       <p className={muted}>Private. Taskmandu staff load automatically. The team works Sunday to Friday (6 days a week). Hourly rate = monthly cost ÷ (paid hours a week × 52 ÷ 12). Plans cost hours × hourly rate. Utilization is the share of paid time planned for tasks.</p></div>
     <Card className="overflow-x-auto">
