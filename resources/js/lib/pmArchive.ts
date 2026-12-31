@@ -4,7 +4,7 @@ import axios from 'axios';
 const refresh = () => window.dispatchEvent(new Event('pm:synced'));
 
 export const archiveCompleted = async () => {
-  if (!window.confirm('Archive every completed task? They stay in all totals and can be restored.')) return;
+  if (!window.confirm('Archive only tasks that are Completed and have Passed QA? Other completed tasks will stay visible. Archived tasks remain in totals and can be restored.')) return;
   await axios.post('/pm/api/archive/completed').then(refresh).catch(() => window.alert('Unable to archive. Try again.'));
 };
 export const restoreAll = async () => {
