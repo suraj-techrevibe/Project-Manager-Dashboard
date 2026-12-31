@@ -52,6 +52,7 @@ export default function MilestoneTaskFields({ title, onTitle, description, onDes
       <label className={`${label} md:col-span-2`}>Notes / how to test<textarea className={`${taskInputCls} w-full`} rows={2} value={task.notes ?? ''} onChange={e => onTask({ notes: e.target.value })}/></label>
     </div>}
     notices={unknown.length > 0 ? <p className="mt-2 text-xs text-amber-700">{[...new Set(unknown)].join(' ')}</p> : undefined}
-
+    subtasks={subtaskRows} subtaskCols="md:grid-cols-[1fr_180px_140px_70px]" subtaskHeaders={['Subtask', 'Owner', 'Due date', '']}
+    onAddSubtask={() => onTask({ subtasks: [...subtasks, { title: '', owner_id: task.owner_id ?? null, owner_name: task.owner_name ?? null, due_date: task.due_date ?? null }] })}
   />;
 }
