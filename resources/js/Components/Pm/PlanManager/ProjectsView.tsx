@@ -16,7 +16,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
   const free = api.projects.filter((p) => !doc.projects.some((x) => x.taskmandu_project_id === p._id));
   const add = () => { const tm = api.projects.find((p) => p._id === pick); if (!tm) return;
     const id = doc.nid; api.update((d) => { d.projects.push({ id: d.nid++, taskmandu_project_id: tm._id, name: tm.name, to: 'Management', sum: '', terms: '', budget: 0, svc: '', rev: 0, exp: 0, month: '', days: 0, kind: 'internal' }); }); setPick(''); go({ v: 'pedit', id }); };
-  return <div className="space-y-4">
+  return <div className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-base font-semibold text-slate-900">Projects and tasks</h2><p className={muted}>Step 1: each business is a Taskmandu project with its full list of tasks, including backlog. Step 2: pick tasks from here into a Weekly plan. Open the proposal to show your boss.</p></div>
     </div>
     <FilterChips chips={bucketChips(ctx, doc.tasks)} selected={sel.selected} onToggle={sel.toggle} onReset={sel.reset} hint="Showing all tasks. Pick a badge to filter." />
@@ -32,11 +32,11 @@ export function ProjectsView({ api, ctx, go }: Props) {
           <ConfirmButton label="Delete" onConfirm={() => api.update((d) => { const ids = d.tasks.filter((t) => t.pid === pr.id).map((t) => t.id); d.tasks = d.tasks.filter((t) => t.pid !== pr.id); d.plans.forEach((p) => { p.tids = p.tids.filter((x) => !ids.includes(x)); p.base = p.base.filter((x) => !ids.includes(x)); }); d.projects = d.projects.filter((p) => p.id !== pr.id); })} /></div></div>
         <div className="mt-2"><AddTask api={api} ctx={ctx} pid={pr.id} onDraft={onDraft} /></div>
         <div className="mt-2 overflow-x-auto">{ts.filter((t) => !drafts.includes(t.id)).map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);
-          return <div key={t.id} className="grid min-w-[560px] grid-cols-[2fr_1fr_1fr_1fr] items-center gap-2 border-t border-slate-100 py-2 text-sm">
+          return <div key={t.id} className="grid min-w-0 grid-cols-1 items-start gap-1.5 border-t border-slate-100 py-2 text-sm sm:grid-cols-[minmax(0,2fr)_minmax(90px,1fr)_minmax(90px,1fr)_minmax(150px,1fr)] sm:items-center sm:gap-2">
             <span className="flex flex-wrap items-center gap-1.5">{t.title || 'Untitled'} <StagePill ctx={ctx} t={t} />
               {(k === 'planned' || k === 'progress') && !t.tmid && <button type="button" className="text-xs text-indigo-700 underline" onClick={() => toBacklog(api, t.id)}>Send to backlog</button>}
               {k === 'backlog' && <select aria-label="Add to plan" className={`${inputCls} !py-1 text-xs`} value="" onChange={(e) => e.target.value && addToPlan(api, t.id, +e.target.value)}><option value="">Add to plan…</option>{doc.plans.filter((p) => p.status !== 'closed').map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</span>
-            <span>{P?.name ?? 'Unassigned'}</span><span>{dn(t.due)}</span><span>{hr(hours(t))} estimate{t.remaining_hours == null ? '' : ` · ${hr(t.remaining_hours)} remaining`} · {money(cost(ctx, t))}</span></div>; })}</div></Card>;
+            <span className="text-xs text-slate-600 sm:text-sm">{P?.name ?? 'Unassigned'}</span><span className="text-xs text-slate-600 sm:text-sm">{dn(t.due)}</span><span className="text-xs text-slate-600 sm:text-sm">{hr(hours(t))} estimate{t.remaining_hours == null ? '' : ` · ${hr(t.remaining_hours)} remaining`} · {money(cost(ctx, t))}</span></div>; })}</div></Card>;
     })}
     {!doc.projects.length && <Card><p className="text-sm text-slate-500">No projects yet. Add a business from Taskmandu above.</p></Card>}
   </div>;
