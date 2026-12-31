@@ -201,11 +201,15 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
   };
 
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-      <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)}/>Also show drafts not yet submitted</label>
-      {plans.some((p) => p.archived_at && p.submitted_at) && <button type="button" className="underline" onClick={() => archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'} ({plans.filter((p) => p.archived_at && p.submitted_at).length})</button>}
-      {archive.more && <button type="button" className="underline" onClick={archive.loadMore}>Load 50 more</button>}
-      <button type="button" className="underline" onClick={() => void archiveAllCompleted().then((done) => { if (done) void load(); }).catch(() => setError('Unable to archive.'))}>Archive all completed</button>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"><span className="text-slate-500">Archive</span><span className="tabular-nums">{plans.filter((p) => p.archived_at).length + goals.filter((g) => g.archived_at).length}</span></span>
+        <button type="button" className={archive.show ? primary : btn} onClick={() => archive.setShow(!archive.show)}>{archive.show ? 'Hide archived' : 'Show archived'}</button>
+        <button type="button" className={btn} onClick={() => void archiveAllCompleted().then((done) => { if (done) void load(); }).catch(() => setError('Unable to archive.'))}>Archive completed</button>
+        {archive.more && <button type="button" className={btn} onClick={archive.loadMore}>Load 50 more</button>}
+        <label className="ml-auto flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-slate-600"><input type="checkbox" checked={drafts} onChange={(e) => setDrafts(e.target.checked)}/>Also show drafts not yet submitted</label>
+      </div>
+      {(plans.some((p) => p.archived_at) || goals.some((g) => g.archived_at)) && <p className="mt-2 text-xs font-medium text-emerald-700">{plans.filter((p) => p.archived_at).length + goals.filter((g) => g.archived_at).length} item(s) archived.</p>}
     </div>
     {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
