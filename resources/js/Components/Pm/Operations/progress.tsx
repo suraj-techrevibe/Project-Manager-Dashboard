@@ -127,7 +127,6 @@ export function roadmapPlanSummary(plan: PmOperationPlan): Summary {
 export function roadmapGoalSummary(goal: PmOperationGoal, plans: PmOperationPlan[]): Summary {
   const open = plans.filter((p) => !['rejected', 'archived'].includes(p.status));
   const items = open.flatMap(liveItems).filter((m) => m.goal_id === goal.id);
-  const own = open.filter((p) => p.goal_id === goal.id);
   const ticks = items.map((m) => m.status === 'completed');
   const closed = goal.status === 'completed' ? 'done' : goal.status === 'cancelled' ? 'cancelled' : null;
   const summary = summarise(ticks, goal.start_date ?? goal.created_at?.slice(0, 10) ?? null, goal.target_date, lateItems(items), closed);
