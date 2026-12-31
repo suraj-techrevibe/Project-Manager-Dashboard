@@ -17,6 +17,7 @@ import { matchByName } from '../../../lib/planImport';
 import MilestoneList, { NO_FILTERS, applyFilters, dueOf, isClosed, isFiltering, type MilestoneSort } from './MilestoneList';
 import RoadmapSortableList from './RoadmapSortableList';
 import { applyOrder } from './applyOrder';
+import Menu from './Menu';
 import { nextOpenWeekStart } from '../../../lib/pmPlan';
 import { HealthPill, ProgressBar, awaitingQa, itemFinished, roadmapGoalSummary, roadmapPlanSummary, shortDate, type Summary } from './progress';
 import type { PmBusiness, PmOperationGoal, PmOperationGoalInput, PmMilestoneTask, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
@@ -71,8 +72,17 @@ export default function StrategicRoadmapWorkspace() {
   const openForm = <T,>(set: (form: T) => void, form: T) => { initialForm.current = JSON.stringify(form); setFormError(''); set(form); };
   const dirty = (form: unknown) => JSON.stringify(form) !== initialForm.current;
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  /** While a goal or plan is dragged, tall rows are collapsed so the drop target is easy to hit. */
-  const [dragging, setDragging] = useState<'goal' | 'plan' | null>(null);
+  /** While a plan is dragged, tall rows are collapsed so the drop target is easy to hit. */
+  const [dragging, setDragging] = useState(false);
+  /** The goal being looked at. Nothing picked shows the goal list on a phone, the first goal on a wide screen. */
+  const [selected, setSelected] = useState<number | 'loose' | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  /** Below the two-column breakpoint the list and the goal replace each other, so start each at its top. */
+  const show = (id: number | 'loose' | null) => {
+    setSelected(id);
+    if (window.innerWidth < 1024) requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }));
+  };
   const toggle = (key: string) => setOpen(v => ({ ...v, [key]: !v[key] }));
 
   const load = async (silent = false) => {
@@ -341,7 +351,7 @@ export default function StrategicRoadmapWorkspace() {
         </div>}
       </div>;
     }
-    const shown = !open[key] && dragging !== 'plan';
+    const shown = !open[key] && !dragging;
     const matched = applyFilters(milestones, filters, today);
     const visible = matched.filter(m => !m.task?.archived);
     if (narrowed && !matched.length) return null;
@@ -351,37 +361,52 @@ export default function StrategicRoadmapWorkspace() {
     const done = milestones.filter(itemFinished).length;
     const waiting = awaitingQa(milestones);
     const planCost = goal?.budget ? goalMoney(goal.budget, milestones.filter(m => m.status !== 'cancelled'), people) : null;
-    return <div key={p.id} className="rounded-xl border border-slate-200">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <button type="button" aria-expanded={shown} onClick={()=>toggle(key)} className="min-w-0 flex-1 text-left">
-          <span className="text-sm font-semibold text-slate-800"><span className="mr-2 inline-block w-3 text-slate-400">{shown?'▾':'▸'}</span>{p.title}</span>
-          <span className="block pl-5 text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{waiting ? ` · ${waiting} awaiting QA` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
-        </button>
-        {(NEXT[p.status] ?? []).filter(n => !(n.to === 'completed' && milestones.length)).map(n => <button key={n.to} className={smallClass} onClick={()=>void changeStatus(p, n.to, n.label)}>{n.label}</button>)}
-
-        <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
-        <button className={smallClass} onClick={()=>editPlan(p)}>Edit plan</button>
-        <button className={smallClass} onClick={()=>void removePlan(p)}>Delete</button>
+    const steps = (NEXT[p.status] ?? []).filter(n => !(n.to === 'completed' && milestones.length));
+    const actions = [
+      ...steps.slice(1).map(n => ({ label: n.label, onSelect: () => void changeStatus(p, n.to, n.label) })),
+      { label: 'Edit plan', onSelect: () => editPlan(p) },
+      { label: 'Duplicate', onSelect: () => void copyPlan(p) },
+      { label: 'Delete plan', onSelect: () => void removePlan(p), danger: true },
+    ];
+    return <div key={p.id} className="rounded-xl border border-slate-200 bg-white">
+      <div className="space-y-2 px-3 py-2.5">
+        <div className="flex items-start gap-2">
+          <button type="button" aria-expanded={shown} onClick={()=>toggle(key)} className="flex min-w-0 flex-1 gap-2 text-left">
+            <span className="w-3 shrink-0 text-sm text-slate-400">{shown?'▾':'▸'}</span>
+            <span className="min-w-0">
+              <span className="block break-words text-sm font-semibold text-slate-800">{p.title}</span>
+              <span className="block text-xs text-slate-500">{p.start_date ? shortDate(p.start_date) : 'Start TBD'} – {p.target_date ? shortDate(p.target_date) : 'no end date'} · {p.status.replaceAll('_',' ')}{milestones.length ? ` · ${done}/${milestones.length} done` : ''}{waiting ? ` · ${waiting} awaiting QA` : ''}{planCost ? ` · ${hoursShort(planCost.hoursPlanned)}h · ${aud(planCost.plannedLabour)} labour` : ''}</span>
+            </span>
+          </button>
+          <Menu label={`More actions for ${p.title}`} items={actions}/>
+        </div>
+        {milestones.length > 0 && <div className="pl-5"><ProgressBar summary={{ ...roadmapPlanSummary(p), reason: '' }}/></div>}
+        {steps[0] && <div className="pl-5"><button className={smallClass} onClick={()=>void changeStatus(p, steps[0].to, steps[0].label)}>{steps[0].label}</button></div>}
       </div>
-      {milestones.length > 0 && <div className="px-3 pb-2 pl-8"><ProgressBar summary={{ ...roadmapPlanSummary(p), reason: '' }}/></div>}
-      {shown && <div className="space-y-2 border-t border-slate-100 px-3 py-2 pl-8">
-        {matched.length > visible.length && <p className="text-xs text-slate-500">{matched.length - visible.length} archived task(s) hidden, still counted. See Archive in the sidebar.</p>}
-        <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex flex-wrap items-start gap-2 text-sm">
-          {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
-          <span className="w-5 shrink-0 text-right text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>
-          <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5" checked={m.status==='completed'} disabled={!!m.task} title={m.task ? `Follows the task (${m.task.status})` : undefined} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
-          <button type="button" title="Edit task" onClick={()=>editMilestone(p, m)} className={`min-w-[10rem] flex-1 text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{m.title}</button>
-          {m.id === nextId && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Next</span>}
-          {week.items[m.id] && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}
-          {dueOf(m) && <span className={`shrink-0 text-xs ${!isClosed(m) && dueOf(m) < today ? 'font-semibold text-rose-600' : 'text-slate-500'}`}>{shortDate(dueOf(m))}</span>}
-          {m.task_details?.owner_name && <span className="shrink-0 text-xs text-slate-500">{m.task_details.owner_name}</span>}
-          {taskHours(m) > 0 && <span className="shrink-0 text-xs tabular-nums text-slate-500">{hoursShort(taskHours(m))}h</span>}
-          {m.task
-            ? <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>
-            : !isClosed(m) && !week.items[m.id] && <button type="button" className="shrink-0 rounded-md bg-indigo-600 px-2 py-1 text-xs font-semibold text-white hover:bg-indigo-700" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
-          <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
-        </div>}/>
-        <button className={smallClass} onClick={()=>editMilestone(p, undefined, goal?.id)}>+ Add task</button>
+      {shown && <div className="border-t border-slate-100 px-2 py-1 sm:px-3">
+        {matched.length > visible.length && <p className="py-1 text-xs text-slate-500">{matched.length - visible.length} archived task(s) hidden, still counted. See Archive in the sidebar.</p>}
+        <div className="divide-y divide-slate-100">
+          <MilestoneList items={visible} draggable={filters.sort === 'sequence' && !locked && !selecting} onReorder={ids => void reorder(p, ids)} render={m => <div className="flex items-start gap-2 py-2 text-sm">
+            {selecting && <input type="checkbox" aria-label={`Select: ${m.title}`} className="mt-0.5 h-4 w-4 shrink-0 rounded border-indigo-400 text-indigo-600" checked={picked.includes(m.id)} onChange={e=>setPicked(v => e.target.checked ? [...v, m.id] : v.filter(id => id !== m.id))}/>}
+            <input type="checkbox" aria-label={`Complete: ${m.title}`} className="mt-0.5 h-4 w-4 shrink-0" checked={m.status==='completed'} disabled={!!m.task} title={m.task ? `Follows the task (${m.task.status})` : undefined} onChange={e=>void tickMilestone(p, m, e.target.checked)}/>
+            <div className="min-w-0 flex-1 space-y-1">
+              <button type="button" title="Edit task" onClick={()=>editMilestone(p, m)} className={`block w-full break-words text-left hover:underline ${m.status==='completed'||m.status==='cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'}`}><span className="mr-1 text-xs tabular-nums text-slate-400">{order.findIndex(x => x.id === m.id) + 1}.</span>{m.title}</button>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                {m.id === nextId && <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Next</span>}
+                {week.items[m.id] && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{week.items[m.id].week ?? 'Plan manager'}{week.items[m.id].sent ? ' · sent' : ''}</span>}
+                {dueOf(m) && <span className={!isClosed(m) && dueOf(m) < today ? 'font-semibold text-rose-600' : ''}>{shortDate(dueOf(m))}</span>}
+                {m.task_details?.owner_name && <span>{m.task_details.owner_name}</span>}
+                {taskHours(m) > 0 && <span className="tabular-nums">{hoursShort(taskHours(m))}h</span>}
+                {m.task && <a href={m.task.url || undefined} target="_blank" rel="noreferrer" title={m.task.title} className="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">Task: {m.task.status}{m.task.assignee ? ` · ${m.task.assignee}` : ''}</a>}
+                <span className="ml-auto flex gap-1.5">
+                  {!m.task && !isClosed(m) && !week.items[m.id] && <button type="button" className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 font-semibold text-indigo-700 hover:bg-indigo-100" onClick={()=>setTaskFor({ plan: p, milestone: m, goal })}>Send to Taskmandu</button>}
+                  <button type="button" className={smallClass} onClick={()=>editMilestone(p, m)}>Edit</button>
+                </span>
+              </div>
+            </div>
+          </div>}/>
+        </div>
+        <button className={smallClass+' my-2'} onClick={()=>editMilestone(p, undefined, goal?.id)}>+ Add task</button>
       </div>}
     </div>;
   };
@@ -395,25 +420,99 @@ export default function StrategicRoadmapWorkspace() {
   const shownLoose = narrowed ? listedLoose.filter(x => matching(x.milestones)) : listedLoose;
   const archivedCount = plans.filter(p => p.archived_at).length + goals.filter(g => g.archived_at).length;
   const shownIds = [...shownGoals.flatMap(({ g }) => shownPlansOf(g.id).filter(x => !x.p.archived_at).flatMap(x => applyFilters(x.milestones, filters, today))), ...shownLoose.filter(x => !x.p.archived_at).flatMap(x => applyFilters(x.milestones, filters, today))].map(m => m.id);
-  const filterClass = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700';
+  const filterClass = 'min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700';
+  const activeFilters = [filters.status !== 'all', filters.owner !== 'all', filters.due !== 'all', filters.sort !== 'sequence'].filter(Boolean).length;
+  /** Searching, filtering and selecting work across every goal, so they replace the list and detail with one column. */
+  const acrossGoals = narrowed || selecting;
+  const picking = selected === 'loose' ? (shownLoose.length ? selected : null) : (shownGoals.some(x => x.g.id === selected) ? selected : null);
+  const current = picking ?? shownGoals[0]?.g.id ?? (shownLoose.length ? 'loose' as const : null);
+  /** On a phone or tablet an opened goal gets the whole screen: the toolbar and totals stay with the list. */
+  const inGoal = !acrossGoals && picking !== null;
 
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <select aria-label="Filter roadmap by business" className={inputClass+' max-w-xs'} value={businessFilter} onChange={e=>setBusinessFilter(e.target.value)}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-      <div className="flex gap-2"><button className={buttonClass} onClick={()=>{setImportNote(null);setImportOpen(true);}}>Import from template</button><button className={primaryClass} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button></div>
+  const goalDetail = ({ g, summary }: { g: PmOperationGoal; summary: Summary }, full: boolean) => {
+    const goalPlans = shownPlansOf(g.id);
+    const info = archive.goal(g);
+    const long = (info.description?.length ?? 0) + (info.source_notes?.length ?? 0) > 180;
+    const expanded = !!open['d'+g.id];
+    const money = g.budget ? goalMoney(g.budget, goalTasks(g.id, plans), people) : null;
+    return <div className="space-y-3">
+      <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="break-words text-base font-semibold text-slate-900">{g.title}</h3>
+            <p className="text-xs text-slate-500">{g.archived_at ? 'Archived · ' : ''}{businessName(g.business_id)} · {g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
+          </div>
+          <span className="shrink-0"><HealthPill summary={summary}/></span>
+        </div>
+        <ProgressBar summary={summary}/>
+        {full && (info.description || info.source_notes) && <div className="text-sm text-slate-700 [overflow-wrap:anywhere]">
+          <div className={long && !expanded ? 'line-clamp-2' : 'space-y-1'}>
+            {info.description && <p className="whitespace-pre-wrap"><Linkify>{info.description}</Linkify></p>}
+            {info.source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{info.source_notes}</Linkify></p>}
+          </div>
+          {long && <button type="button" className="text-xs font-semibold text-indigo-700 hover:underline" onClick={()=>toggle('d'+g.id)}>{expanded ? 'Show less' : 'Show more'}</button>}
+        </div>}
+        {g.archived_at
+          ? <button className={smallClass} onClick={()=>void move('goals', g.id, 'restore')}>Restore goal</button>
+          : <div className="flex flex-wrap items-center gap-2">
+            <button className={primaryClass + ' py-1.5'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
+            <button className={buttonClass + ' py-1.5'} onClick={()=>setPlanning(g.id)}>Plan hours</button>
+            <span className="ml-auto"><Menu label={`More actions for ${g.title}`} items={[{ label: 'Edit goal', onSelect: () => editGoal(g) }, { label: 'Delete goal', onSelect: () => void removeGoal(g), danger: true }]}/></span>
+          </div>}
+      </section>
+      {full && g.budget && money && <div className="rounded-2xl border border-slate-200 bg-white">
+        <button type="button" aria-expanded={!!open['b'+g.id]} onClick={()=>toggle('b'+g.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm sm:px-4">
+          <span className="font-semibold text-slate-900"><span className="mr-2 inline-block w-3 text-slate-400">{open['b'+g.id] ? '▾' : '▸'}</span>Budget</span>
+          <span className="text-xs text-slate-500">{aud(money.spent)} of {aud(money.spendable)} spent · {hoursShort(money.hoursUsed)} of {hoursShort(money.hoursAvailable)} h used</span>
+          {money.warnings.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{money.warnings.length} warning{money.warnings.length === 1 ? '' : 's'}</span>}
+        </button>
+        {open['b'+g.id] && <div className="px-2 pb-2"><GoalBudget budget={g.budget} money={money}/></div>}
+      </div>}
+      {goalPlans.length > 0
+        ? <RoadmapSortableList
+            items={goalPlans}
+            getId={item => item.p.id}
+            disabled={acrossGoals}
+            rowClassName="pb-3"
+            onReorder={ids => void reorderPlans(ids)}
+            onDragState={setDragging}
+            render={item => planGroup(item.p, item.milestones, g)}
+          />
+        : <p className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">{groupsFor(g.id).length ? 'Its plans are archived.' : 'No plan yet. Use “+ New plan” to create the first plan for this goal.'}</p>}
+    </div>;
+  };
+
+  const looseDetail = <section className="space-y-2">
+    <h3 className="px-1 text-sm font-semibold">Not under a goal</h3>
+    <RoadmapSortableList
+      items={shownLoose}
+      getId={item => item.p.id}
+      disabled={acrossGoals}
+      rowClassName="pb-3"
+      onReorder={ids => void reorderPlans(ids)}
+      onDragState={setDragging}
+      render={item => planGroup(item.p, item.milestones, null)}
+    />
+  </section>;
+
+  return <div ref={top} className="scroll-mt-20 space-y-4">
+    <div className={`${inGoal ? 'hidden lg:flex' : 'flex'} items-center gap-2`}>
+      <select aria-label="Filter roadmap by business" className={inputClass+' min-w-0 flex-1 sm:max-w-xs'} value={businessFilter} onChange={e=>{setBusinessFilter(e.target.value);setSelected(null);}}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
+      <span className="hidden flex-1 sm:block"/>
+      <button className={primaryClass+' shrink-0'} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button>
+      <Menu label="More goal actions" items={[{ label: 'Import from template', onSelect: () => { setImportNote(null); setImportOpen(true); } }]}/>
     </div>
-    <div className="flex flex-wrap items-center gap-2">
-      <input aria-label="Search tasks" placeholder="Search tasks" className={filterClass+' min-w-[12rem] flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
-      <select aria-label="Status" className={filterClass+" pr-8"} value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="all">Any status</option><option value="open">Not finished</option><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
-      <select aria-label="Owner" className={filterClass+" pr-8"} value={filters.owner} onChange={e=>setFilters({...filters,owner:e.target.value})}><option value="all">Any owner</option><option value="none">No owner</option>{owners.map(o=><option key={o} value={o}>{o}</option>)}</select>
-      <select aria-label="Due" className={filterClass+" pr-8"} value={filters.due} onChange={e=>setFilters({...filters,due:e.target.value})}><option value="all">Any due date</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option><option value="none">No date</option></select>
-      <select aria-label="Sort tasks" className={filterClass+" pr-8"} value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value as MilestoneSort})}><option value="sequence">My order (drag)</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select>
-      {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
-      <button className={buttonClass} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
-    </div>
-    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={`${inGoal ? 'hidden lg:flex' : 'flex'} flex-wrap items-center gap-2`}>
+      <input aria-label="Search tasks" placeholder="Search tasks" className={filterClass+' w-full sm:w-auto sm:flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
+      <button type="button" aria-expanded={filtersOpen} className={buttonClass+' flex-1 py-1.5 sm:flex-none xl:hidden'} onClick={()=>setFiltersOpen(v => !v)}>Filters{activeFilters ? ` (${activeFilters})` : ''}</button>
+      <div className={`${filtersOpen ? 'grid' : 'hidden'} order-last w-full grid-cols-2 gap-2 sm:grid-cols-4 xl:order-none xl:flex xl:w-auto`}>
+        <select aria-label="Status" className={filterClass+" pr-8"} value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="all">Any status</option><option value="open">Not finished</option><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
+        <select aria-label="Owner" className={filterClass+" pr-8"} value={filters.owner} onChange={e=>setFilters({...filters,owner:e.target.value})}><option value="all">Any owner</option><option value="none">No owner</option>{owners.map(o=><option key={o} value={o}>{o}</option>)}</select>
+        <select aria-label="Due" className={filterClass+" pr-8"} value={filters.due} onChange={e=>setFilters({...filters,due:e.target.value})}><option value="all">Any due date</option><option value="overdue">Overdue</option><option value="week">Due in 7 days</option><option value="none">No date</option></select>
+        <select aria-label="Sort tasks" className={filterClass+" pr-8"} value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value as MilestoneSort})}><option value="sequence">My order (drag)</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select>
       </div>
+      {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass+' py-1.5'} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
+      <button className={buttonClass+' flex-1 py-1.5 sm:flex-none'} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
     </div>
     {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {selecting && <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
@@ -458,81 +557,50 @@ export default function StrategicRoadmapWorkspace() {
           .catch(() => setError(`The task was created but not linked to “${milestone.title}”. Do not create it again.`));
       }}/>}
     {loading ? <p className="py-8 text-center text-sm text-slate-500">Loading roadmap…</p> : <>
-      <HealthTracker
+      <div className={inGoal ? 'hidden lg:block' : ''}><HealthTracker
         milestones={visiblePlans.flatMap(p => p.roadmap_items || []).filter(m => businessFilter === 'all' || visibleGoals.some(g => g.id === m.goal_id) || visiblePlans.some(p => p.id === m.plan_id && String(p.business_id ?? 'none') === businessFilter))}
         goals={goalRows.map(r => r.summary)}
-        />
+        /></div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white">
-        <h3 className="border-b border-slate-100 px-4 py-3 text-sm font-semibold">Goals ({shownGoals.length})</h3>
-        {!shownGoals.length && <p className="px-4 py-5 text-sm text-slate-500">{narrowed ? 'No goal has a matching task.' : 'No goals yet.'}</p>}
-        <RoadmapSortableList
-          items={shownGoals}
-          getId={item => item.g.id}
-          disabled={narrowed || selecting}
-          rowClassName="border-b border-slate-100 px-4 py-2.5 last:border-0"
-          onReorder={ids => void reorderGoals(ids)}
-          onDragState={a => setDragging(a ? 'goal' : null)}
-          render={({ g, summary }) => {
-            const goalPlans = shownPlansOf(g.id);
-            const expanded = dragging !== 'goal' && (narrowed || selecting || !!open['g'+g.id]);
-            return <div>
-              <Row open={expanded} onToggle={()=>toggle('g'+g.id)} title={g.title} meta={`${g.archived_at ? 'Archived · ' : ''}${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>
-              {expanded && <div className="mt-2 space-y-2 pl-5 text-sm text-slate-700">
-                {archive.goal(g).description && <p className="whitespace-pre-wrap break-words"><Linkify>{archive.goal(g).description!}</Linkify></p>}
-                {archive.goal(g).source_notes && <p className="whitespace-pre-wrap text-xs text-slate-500"><Linkify>{archive.goal(g).source_notes!}</Linkify></p>}
-                <p className="text-xs text-slate-500">{g.start_date ? shortDate(g.start_date) : 'Start TBD'} → {g.target_date ? shortDate(g.target_date) : 'Target TBD'} · {g.effective_priority} priority · {g.status}</p>
-                {g.budget && <GoalBudget budget={g.budget} money={goalMoney(g.budget, goalTasks(g.id, plans), people)}/>}
-                {g.archived_at ? <div><button className={smallClass} onClick={()=>void move('goals', g.id, 'restore')}>Restore goal</button></div> : <div className="flex flex-wrap gap-2">
-                  <button className={smallClass} onClick={()=>setPlanning(g.id)}>Plan hours</button>
-                   <button className={smallClass} onClick={()=>editGoal(g)}>Edit goal</button>
-                  <button className={smallClass} onClick={()=>void removeGoal(g)}>Delete goal</button>
-                  
-                  <button className={primaryClass + ' px-2 py-1 text-xs'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
-                </div>}
-                {goalPlans.length > 0
-                  ? <RoadmapSortableList
-                      items={goalPlans}
-                      getId={item => item.p.id}
-                      disabled={narrowed || selecting}
-                      rowClassName="py-1"
-                      onReorder={ids => void reorderPlans(ids)}
-                      onDragState={a => setDragging(a ? 'plan' : null)}
-                      render={item => planGroup(item.p, item.milestones, g)}
-                    />
-                  : <p className="text-xs text-slate-500">{groupsFor(g.id).length ? 'Its plans are archived.' : 'No plan yet. Use “+ New plan” to create the first plan for this goal.'}</p>}
-              </div>}
-            </div>;
-          }}
-        />
-      </section>
-
-      {shownLoose.length > 0 && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-semibold">Not under a goal</h3>
-        <RoadmapSortableList
-          items={shownLoose}
-          getId={item => item.p.id}
-          disabled={narrowed || selecting}
-          rowClassName="py-1"
-          onReorder={ids => void reorderPlans(ids)}
-          onDragState={a => setDragging(a ? 'plan' : null)}
-          render={item => planGroup(item.p, item.milestones, null)}
-        />
-      </section>}
+      {!shownGoals.length && !shownLoose.length
+        ? <p className="rounded-2xl border border-slate-200 bg-white px-4 py-5 text-sm text-slate-500">{narrowed ? 'No goal has a matching task.' : 'No goals yet.'}</p>
+        : acrossGoals
+          ? <div className="space-y-6">
+              {shownGoals.map(row => <div key={row.g.id}>{goalDetail(row, false)}</div>)}
+              {shownLoose.length > 0 && looseDetail}
+            </div>
+          : <div className="lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+              <nav aria-label="Goals" className={`overflow-hidden rounded-2xl border border-slate-200 bg-white ${picking !== null ? 'hidden lg:block' : ''}`}>
+                <h3 className="border-b border-slate-100 px-3 py-2.5 text-sm font-semibold">Goals ({shownGoals.length})</h3>
+                <RoadmapSortableList
+                  items={shownGoals}
+                  getId={item => item.g.id}
+                  rowClassName="border-b border-slate-100 px-1 last:border-0"
+                  onReorder={ids => void reorderGoals(ids)}
+                  render={({ g, summary }) => <GoalRow active={current === g.id} onClick={()=>show(g.id)} title={g.title} meta={`${g.archived_at ? 'Archived · ' : ''}${businessName(g.business_id)}${g.target_date ? ' · due ' + shortDate(g.target_date) : ''}`} summary={summary}/>}
+                />
+                {shownLoose.length > 0 && <button type="button" aria-current={current === 'loose'} onClick={()=>show('loose')} className={`block w-full border-t border-slate-100 px-3 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 ${current === 'loose' ? 'lg:bg-indigo-50' : ''}`}>Not under a goal <span className="text-slate-400">({shownLoose.length})</span></button>}
+              </nav>
+              <div className={`min-w-0 space-y-3 ${picking === null ? 'hidden lg:block' : ''}`}>
+                <button type="button" className={buttonClass+' bg-white py-1.5 lg:hidden'} onClick={()=>show(null)}>← All goals</button>
+                {current === 'loose' ? looseDetail : shownGoals.filter(x => x.g.id === current).map(row => <div key={row.g.id}>{goalDetail(row, true)}</div>)}
+              </div>
+            </div>}
     </>}
   </div>;
 }
 
 const smallClass = 'rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50';
 
-function Row({ open, onToggle, title, meta, summary }: { open: boolean; onToggle: () => void; title: string; meta: string; summary: Summary }) {
-  return <button type="button" aria-expanded={open} onClick={onToggle} className="grid w-full items-center gap-x-3 gap-y-1 text-left sm:grid-cols-[minmax(0,1fr)_180px_130px]">
-    <span className="min-w-0"><span className="text-sm font-medium text-slate-900"><span className="mr-2 inline-block w-3 text-slate-400">{open ? '▾' : '▸'}</span>{title}</span><span className="block pl-5 text-xs text-slate-500">{meta}</span></span>
-    <span className="flex items-center gap-2 pl-5 sm:pl-0">
-      <span role="progressbar" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full rounded-full ${summary.health==='off_track'?'bg-rose-500':summary.health==='at_risk'?'bg-amber-500':'bg-emerald-500'}`} style={{ width: `${summary.percent}%` }}/></span>
+function GoalRow({ active, onClick, title, meta, summary }: { active: boolean; onClick: () => void; title: string; meta: string; summary: Summary }) {
+  return <button type="button" aria-current={active} onClick={onClick} className={`block w-full rounded-lg px-2 py-2.5 text-left ${active ? 'max-lg:hover:bg-slate-50 lg:bg-indigo-50' : 'hover:bg-slate-50'}`}>
+    <span className="block break-words text-sm font-medium text-slate-900">{title}</span>
+    <span className="block text-xs text-slate-500">{meta}</span>
+    <span className="mt-1.5 flex items-center gap-2">
+      <span role="progressbar" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200"><span className={`block h-full rounded-full ${summary.health==='off_track'?'bg-rose-500':summary.health==='at_risk'?'bg-amber-500':'bg-emerald-500'}`} style={{ width: `${summary.percent}%` }}/></span>
       <span className="w-9 text-right text-xs font-semibold text-slate-700">{summary.total ? `${summary.percent}%` : '–'}</span>
+      <HealthPill summary={summary}/>
     </span>
-    <span className="pl-5 sm:pl-0 sm:text-right"><HealthPill summary={summary}/></span>
   </button>;
 }
 
@@ -546,8 +614,8 @@ function HealthTracker({ milestones, goals }: { milestones: PmRoadmapItem[]; goa
   const today = new Date().toLocaleDateString('en-CA');
   const next = milestones.filter(m => m.target_date && m.target_date >= today && m.status !== 'completed' && m.status !== 'cancelled').sort((a,b)=>a.target_date!.localeCompare(b.target_date!))[0];
   const chips: [string, number, string][] = [['Off track', count('off_track'), 'bg-rose-100 text-rose-700'], ['At risk', count('at_risk'), 'bg-amber-100 text-amber-800'], ['On track', count('on_track') + count('done'), 'bg-emerald-50 text-emerald-700'], ['Not started / not tracked', count(null), 'bg-slate-100 text-slate-600']];
-  return <section aria-label="Health tracker" className="rounded-2xl border border-slate-200 bg-white p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress <span className="font-normal text-slate-500">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
+  return <section aria-label="Health tracker" className="rounded-2xl border border-slate-200 bg-white p-3 sm:px-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress <span className="font-normal text-slate-500">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.filter(([, n]) => n > 0).map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
     <div className="mt-2"><ProgressBar summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
     {next && <p className="mt-2 text-xs text-slate-500">Next task: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
   </section>;

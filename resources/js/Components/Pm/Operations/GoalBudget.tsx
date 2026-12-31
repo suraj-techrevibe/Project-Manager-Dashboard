@@ -22,7 +22,6 @@ export default function GoalBudget({ budget, money: m }: { budget: PmGoalBudget;
   const used = m.spendable > 0 ? Math.min(100, m.spent / m.spendable * 100) : 0;
 
   return <section aria-label="Goal budget" className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-    <h4 className="mb-2 text-sm font-semibold text-slate-900">Budget</h4>
     <div className="grid gap-4 md:grid-cols-2">
       <dl className="text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-slate-200 py-1 last:border-0 last:font-semibold"><dt className="text-slate-600">{k}</dt><dd className="tabular-nums text-slate-900">{v}</dd></div>)}</dl>
       <div>

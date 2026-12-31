@@ -41,10 +41,10 @@ export function applyFilters(list: PmRoadmapItem[], f: MilestoneFilters, today: 
 function SortableRow({ id, draggable, first, last, onMove, children }: { id: number; draggable: boolean; first: boolean; last: boolean; onMove: (by: number) => void; children: ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !draggable });
   const arrow = 'px-1 text-xs text-slate-400 hover:text-slate-800 disabled:opacity-20';
-  return <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={`flex items-start gap-2 rounded-md ${isDragging ? 'relative z-10 bg-indigo-50 shadow' : ''}`}>
+  return <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={`flex items-start gap-1 rounded-md [&>button]:mt-2 [&>span]:mt-2 sm:gap-2 ${isDragging ? 'relative z-10 bg-indigo-50 shadow' : ''}`}>
     {draggable && <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label="Drag to reorder" className="shrink-0 cursor-grab touch-none select-none px-1 text-slate-400 active:cursor-grabbing">⠿</button>}
     <div className="min-w-0 flex-1">{children}</div>
-    {draggable && <span className="flex shrink-0">
+    {draggable && <span className="hidden shrink-0 sm:flex">
       <button type="button" aria-label="Move up" className={arrow} disabled={first} onClick={() => onMove(-1)}>↑</button>
       <button type="button" aria-label="Move down" className={arrow} disabled={last} onClick={() => onMove(1)}>↓</button>
     </span>}

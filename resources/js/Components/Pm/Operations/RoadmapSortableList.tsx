@@ -25,7 +25,7 @@ function SortableRow({ id, disabled, first, last, onMove, rowClassName, children
       className="mt-1 shrink-0 cursor-grab touch-none select-none px-1 text-slate-400 active:cursor-grabbing"
     >⠿</button>}
     <div className="min-w-0 flex-1">{children}</div>
-    {!disabled && <span className="mt-1 flex shrink-0">
+    {!disabled && <span className="mt-1 hidden shrink-0 sm:flex">
       <button type="button" aria-label="Move up" className={arrow} disabled={first} onClick={() => onMove(-1)}>↑</button>
       <button type="button" aria-label="Move down" className={arrow} disabled={last} onClick={() => onMove(1)}>↓</button>
     </span>}
