@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { pmApi } from '../../../lib/pmApi';
 import type { PmOperationGoal, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
 import PopupForm from '../Operations/PopupForm';
+import Menu from '../Operations/Menu';
+import { qaMenuItems } from '../PlanManager/shared';
 import PlanTaskEditor from '../Operations/PlanTaskEditor';
 import { archiveAllCompleted, useArchived } from '../Operations/useArchived';
 import { useTaskContext } from '../TaskComposer';
@@ -61,7 +63,7 @@ function PlanDocument({ plan, onEditTask }: { plan: PmOperationPlan; onEditTask?
           {t.task_details?.subtasks?.length ? <ul className="list-disc pl-4 text-slate-600">{t.task_details.subtasks.map((s, n) => <li key={n}>{s.title}</li>)}</ul> : null}</td>
         <td>{t.task_details?.owner_name || t.task?.assignee || '—'}</td><td>{day(t.task_details?.due_date || t.target_date)}</td>
         <td>{t.task_details?.estimate_hours ?? '—'}</td><td className="capitalize">{words(t.status)}</td>
-        {onEditTask && <td><button type="button" className={btn} onClick={() => onEditTask(t)}>Edit</button></td>}
+        {onEditTask && <td><Menu label={`Actions for ${t.title}`} items={[{ label: 'Edit', onSelect: () => onEditTask(t) }, ...qaMenuItems(t.task?.task_id, !!t.task?.in_review)]} /></td>}
       </tr>)}</tbody>
     </table>}
     <Section title="Boss comments" text={plan.boss_comments}/>
@@ -186,7 +188,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
         <PlanDocument plan={p} onEditTask={p.status === 'rejected' || p.archived_at ? undefined : (t) => setTask({ plan: p, milestone: t })}/>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
           {p.archived_at ? <button type="button" className={btn} onClick={() => void move(p, 'restore')}>Restore</button> : <>
-          {p.status !== 'rejected' && <button type="button" className={btn} onClick={() => editPlan(p)}>Edit plan</button>}
+          {p.status !== 'rejected' && <Menu label={`Actions for ${p.title}`} items={[{ label: 'Edit plan', onSelect: () => editPlan(p) }]} />}
           {p.status === 'submitted_for_approval' && <>
             <button type="button" className={primary} onClick={() => void decide(p, 'approved', 'Record approval')}>Record approval</button>
             <button type="button" className={btn} onClick={() => void decide(p, 'changes_requested', 'Request changes')}>Request changes</button>
@@ -227,7 +229,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
           {b.goals.map((g) => <div key={g.goal?.id ?? 'none'} className="space-y-2">
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700">{g.goal ? `Goal: ${g.goal.title}` : 'Plans without a goal'}</p>
-              {g.goal && !g.goal.archived_at && <button type="button" className={btn} onClick={() => editGoal(g.goal!)}>Edit goal</button>}
+              {g.goal && !g.goal.archived_at && <Menu label={`Actions for ${g.goal.title}`} items={[{ label: 'Edit goal', onSelect: () => editGoal(g.goal!) }]} />}
             </div>
             <div className="space-y-2 pl-3">{g.plans.map(planCard)}</div>
           </div>)}

@@ -3,12 +3,11 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities';
 import type { ReactNode } from 'react';
 
-function SortableRow({ id, disabled, first, last, onMove, rowClassName, children }: {
-  id: number; disabled: boolean; first: boolean; last: boolean; onMove: (by: number) => void;
+function SortableRow({ id, disabled, rowClassName, children }: {
+  id: number; disabled: boolean;
   rowClassName?: string; children: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
-  const arrow = 'px-1 text-xs text-slate-400 hover:text-slate-800 disabled:opacity-20';
   return <div
     ref={setNodeRef}
     style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -25,10 +24,6 @@ function SortableRow({ id, disabled, first, last, onMove, rowClassName, children
       className="mt-1 shrink-0 cursor-grab touch-none select-none px-1 text-slate-400 active:cursor-grabbing"
     >⠿</button>}
     <div className="min-w-0 flex-1">{children}</div>
-    {!disabled && <span className="mt-1 hidden shrink-0 sm:flex">
-      <button type="button" aria-label="Move up" className={arrow} disabled={first} onClick={() => onMove(-1)}>↑</button>
-      <button type="button" aria-label="Move down" className={arrow} disabled={last} onClick={() => onMove(1)}>↓</button>
-    </span>}
   </div>;
 }
 
@@ -77,10 +72,7 @@ export default function RoadmapSortableList<T,>({ items, getId, disabled = false
         key={getId(item)}
         id={getId(item)}
         disabled={disabled || items.length < 2}
-        first={index === 0}
-        last={index === items.length - 1}
         rowClassName={rowClassName}
-        onMove={(by) => move(index, index + by)}
       >{render(item, index)}</SortableRow>)}
     </SortableContext>
   </DndContext>;
