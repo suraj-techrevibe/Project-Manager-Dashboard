@@ -25,8 +25,8 @@ export function GuideButton({ guide, title }: { guide: PageGuideContent | undefi
       <button type="button" onClick={() => setOpen(true)} aria-label={`How to use ${title}`} title="How to use this page"
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-300 text-sm font-semibold text-slate-500 hover:border-indigo-400 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">?</button>
       {open && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-3" role="dialog" aria-modal="true" aria-label={`Guide: ${title}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center pm-veil p-0 sm:items-center sm:p-3" role="dialog" aria-modal="true" aria-label={`Guide: ${title}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain pm-glass rounded-t-2xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">How to use this page</p>

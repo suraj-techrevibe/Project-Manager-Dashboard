@@ -205,8 +205,8 @@ export function TaskComposerModal({ initial, lockedProject, intakeId, heading = 
   }
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label={heading} onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
-      <div className="flex max-h-[94dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+    <div className="pm-veil pm-drawer fixed inset-0 z-[90]" role="dialog" aria-modal="true" aria-label={heading} onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <div className="pm-glass flex w-full flex-col overflow-hidden shadow-2xl [--pm-w:56rem]">
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
           <div><p className="text-xs text-slate-500">Taskmandu{lockedProject ? ` · ${lockedProject.name}` : ''}</p><h2 className="text-sm font-semibold text-slate-900">{heading}</h2></div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">✕</button>

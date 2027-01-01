@@ -52,8 +52,8 @@ export default function QaTaskModal() {
   }, [taskId]);
 
   if (!taskId) return null;
-  return <div role="dialog" aria-modal="true" aria-label="QA details" className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 p-2 sm:p-6">
-    <div className="mx-auto max-w-3xl rounded-2xl bg-slate-100 p-2 shadow-xl sm:p-3">
+  return <div role="dialog" aria-modal="true" aria-label="QA details" className="pm-veil pm-drawer fixed inset-0 z-50">
+    <div className="pm-glass pm-glass-soft w-full p-3 shadow-2xl sm:p-4 [--pm-w:48rem]">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-900">QA details</h2>
         <button type="button" className={button} onClick={close}>Close</button>

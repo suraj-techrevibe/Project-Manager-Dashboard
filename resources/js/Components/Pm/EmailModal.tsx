@@ -105,7 +105,7 @@ export default function EmailModal({
   }
 
   return (
-    <Modal title={title} onClose={onClose} wide>
+    <Modal title={title} onClose={onClose} wide drawer>
       <div className="flex flex-col gap-3">
         <div>
           <div className="mb-1 text-xs font-medium text-slate-500">To</div>

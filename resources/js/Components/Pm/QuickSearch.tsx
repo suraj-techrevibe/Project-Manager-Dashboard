@@ -44,7 +44,7 @@ export default function QuickSearch({ open, query, onQuery, onClose, tasks, proj
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-950/40 p-3 backdrop-blur-[2px] sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search">
+    <div className="fixed inset-0 z-[60] pm-veil p-3 sm:p-6" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search">
       <div className="mx-auto mt-10 max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
           <Icon name="search" className="h-5 w-5 text-slate-400" />

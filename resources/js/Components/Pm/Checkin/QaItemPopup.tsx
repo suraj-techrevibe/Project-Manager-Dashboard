@@ -26,8 +26,8 @@ export default function QaItemPopup({ item, onClose }: { item: CheckinItem; onCl
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-slate-950/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="QA item" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="w-full max-w-4xl">
+    <div className="pm-veil pm-drawer fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="QA item" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="pm-glass pm-glass-soft w-full p-3 shadow-2xl">
         {qa && data
           ? <ReviewPanel item={qa} businesses={data.businesses} members={data.members} staff={data.staff} projects={data.projects} sites={data.sites}
               onChange={setQa} onClose={onClose} onDeleted={onClose} />

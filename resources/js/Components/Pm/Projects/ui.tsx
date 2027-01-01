@@ -311,20 +311,22 @@ export function Modal({
   onClose,
   children,
   wide = false,
+  drawer = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   wide?: boolean;
+  drawer?: boolean;
 }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+      className={`pm-veil fixed inset-0 z-50 flex items-center justify-center p-4 ${drawer ? 'pm-drawer' : ''}`}
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`max-h-[90vh] w-full overflow-y-auto rounded-xl bg-white p-5 shadow-lg ${
+        className={`pm-glass max-h-[90vh] w-full overflow-y-auto rounded-xl p-5 shadow-2xl ${
           wide ? 'max-w-2xl' : 'max-w-md'
         }`}
       >
