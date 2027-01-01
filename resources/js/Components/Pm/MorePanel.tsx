@@ -3,7 +3,7 @@ import { PM_LOOK } from './PmShell';
 import { PM_PAGES, visitPm, type PmPage } from '../../lib/pmNav';
 
 const GROUPS: { title: string; keys: PmPage[] }[] = [
-  { title: 'Create and organise work', keys: ['operations', 'brief', 'dictionary'] },
+  { title: 'Create and organise work', keys: ['brief', 'dictionary', 'archive'] },
   { title: 'Checks and delivery', keys: ['scope', 'git', 'qa-reports'] },
   { title: 'Your routine', keys: ['checklist', 'action-list'] },
 ];

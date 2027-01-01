@@ -34,9 +34,9 @@ export const PM_LOOK: Record<PmPage, { icon: string; blurb: string }> = {
 };
 
 const GROUPS: { title: string; keys: PmPage[] }[] = [
-  { title: 'Every day', keys: ['today', 'plan-manager', 'projects'] },
+  { title: 'Every day', keys: ['today', 'operations', 'plan-manager', 'projects'] },
   { title: 'Team and quality', keys: ['team', 'qa', 'minutes', 'checkin'] },
-  { title: 'Insight', keys: ['reports', 'archive', 'more'] },
+  { title: 'Insight', keys: ['reports', 'more'] },
   // Daily Checklist and My Action List open from the bottom dock (they keep their own /pm/... pages).
 ];
 
