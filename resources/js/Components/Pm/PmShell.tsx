@@ -88,7 +88,7 @@ function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSh
   const badge = pending > 0 ? pending : unread;
   const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-medium transition ${on ? 'bg-white/20 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`;
   return (
-    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/15 bg-[#121829]/75 backdrop-blur-xl backdrop-saturate-150 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-60">
+    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/15 bg-[#05070f]/95 backdrop-blur-xl backdrop-saturate-150 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-60">
       <div className="grid grid-cols-4 items-end">
         <button type="button" onClick={() => onOpen('guide')} aria-pressed={active === 'guide'} aria-label="Guide" title="Operations Guide" className={slot(active === 'guide')}>
           <Icon name="book" className="h-5 w-5" />Guide
@@ -101,7 +101,7 @@ function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSh
         </button>
         <button type="button" onClick={() => setAssistantOpen(!aiOpen)} aria-pressed={aiOpen} aria-label={badge > 0 ? `PM assistant, ${badge} waiting` : 'PM assistant'} title="PM assistant (Ctrl+/)" className={slot(aiOpen)}>
           <span className="relative"><Icon name="spark" className="h-5 w-5" />
-            {badge > 0 && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold leading-none text-white ring-2 ring-[#121829]">{badge > 9 ? '9+' : badge}</span>}
+            {badge > 0 && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold leading-none text-white ring-2 ring-[#05070f]">{badge > 9 ? '9+' : badge}</span>}
           </span>Assistant
         </button>
       </div>
@@ -212,7 +212,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
   return (
     <div className="pm-app min-h-screen text-slate-900">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#121829]/90 backdrop-blur-xl lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#05070f] lg:flex">
         <Brand />
         <NavItems page={page} attention={attention} />
         <UserCard name={user.name} email={user.email} />
@@ -222,7 +222,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="pm-veil absolute inset-0" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#121829]/80 shadow-2xl backdrop-blur-xl">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#05070f]/95 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center justify-between pr-3">
               <Brand />
               <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white">
