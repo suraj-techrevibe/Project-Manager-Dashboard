@@ -327,7 +327,7 @@ export default function MyActionListPanel({ onNavigate, focusId, onFocusDone }: 
   let lastRank = -1;
 
   return <div className={`min-w-0 max-w-full space-y-4 ${focusId != null ? 'hidden' : ''}`}>
-    <form onSubmit={capture} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form onSubmit={capture} className="pm-ink min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <label htmlFor="al-capture" className="mb-1 block text-sm font-semibold text-slate-900">Write anything down</label>
       <textarea id="al-capture" ref={captureRef} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000}
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void capture(); } }}

@@ -209,7 +209,7 @@ export default function ProjectsPanel({
 
       <ErrorNote message={error} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="pm-ink-tiles grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tile('Projects', projects.length, atRisk ? `${atRisk} need attention` : 'All on track', 'neutral', !filtersOn, clearFilters)}
         {tile('Overdue tasks', overdueTasks, overdueTasks ? 'Show projects with late tasks' : 'Nothing late', overdueTasks ? 'danger' : 'neutral', risk === 'overdue', () => setRisk((r) => (r === 'overdue' ? 'all' : 'overdue')))}
         {tile('Blocked tasks', blockedTasks, blockedTasks ? 'Show projects with blockers' : 'Nothing blocked', blockedTasks ? 'warn' : 'neutral', risk === 'blocked', () => setRisk((r) => (r === 'blocked' ? 'all' : 'blocked')))}

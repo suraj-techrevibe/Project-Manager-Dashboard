@@ -133,7 +133,7 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
       )}
 
       <section className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <div className="pm-ink flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-slate-900">Who is loaded this week</h2>
           <p className="text-xs text-slate-500">Estimated hours on tasks due by Friday (overdue included), against {workload[0].capacity ?? 40}h a week. Heaviest first.</p>
         </div>

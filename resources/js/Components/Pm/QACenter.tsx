@@ -154,7 +154,7 @@ export default function QACenter() {
       : null;
 
   return <div ref={rootRef} className="space-y-4">
-    <PageBar label="QA stage" value={remarksOnly ? 'remarks' : stage || 'all'}
+    <div className="pm-ink-tabs"><PageBar label="QA stage" value={remarksOnly ? 'remarks' : stage || 'all'}
       tabs={[{ key: 'all', label: <>All <span className="text-slate-400">{scoped.length}</span></> }, ...STAGES.map(s => ({ key: s as string, label: <>{s} <span className={`font-semibold ${stageTone[s]}`}>{counts(s)}</span></> })), { key: 'remarks', label: <>Remarks <span className="font-semibold text-violet-700">{remarkCount}</span></> }]}
       onChange={k => { if (k === 'remarks') { setRemarksOnly(v => !v); setStage(''); } else { setRemarksOnly(false); setStage(k === 'all' ? '' : k as (typeof STAGES)[number]); } }}
       primary={<button className={panel === 'item' ? button : primary} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>{panel === 'item' ? 'Cancel' : '+ QA item'}</button>}
@@ -165,7 +165,7 @@ export default function QACenter() {
         { label: syncing ? 'Sending…' : 'Send verdicts to Taskmandu', disabled: syncing, onSelect: () => void syncVerdicts() },
         { label: 'Back to queue (all decided)', disabled: syncing, onSelect: () => void requeueDecided() },
         { label: 'Refresh', onSelect: () => void load() },
-      ]} />
+      ]} /></div>
 
     {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {data.warnings.map(w => <div key={w} role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{w}</div>)}

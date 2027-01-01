@@ -283,7 +283,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
       {p.status === 'closed' && <span className="flex-1 sm:flex-none" />}
       <Menu label="Week actions" items={menu} />
     </div>
-    <div className={away}><Card>
+    <div className={`pm-week ${away}`}><Card>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Status p={p} /><span className={muted}>{R.tasks.length} tasks · {hr(R.h)} · {money(R.c)}{p.status !== 'draft' ? ` · ${k.d} of ${k.c} done` : ''}{weekExt.length ? ` · +${weekExt.length} in Taskmandu, not planned` : ''}</span>
         <label className={`${muted} flex items-center gap-1.5 sm:ml-auto`}>Week label<select aria-label="Week label" className={`${inputCls} !py-1 text-xs`} value={p.label ?? ''} disabled={locked} onChange={(e) => { const v = (e.target.value || undefined) as Label | undefined; api.update((d) => { const x = d.plans.find((y) => y.id === p.id); if (!x) return; const old = x.label; x.label = v; d.tasks.forEach((t) => { if (x.tids.includes(t.id) && (!t.label || t.label === old)) t.label = v; }); }); }}><option value="">No label (Regular)</option>{LABELS.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select></label>
