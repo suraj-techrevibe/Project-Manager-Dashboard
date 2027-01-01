@@ -102,6 +102,15 @@ class PmOperationWorkspaceTest extends TestCase
         $this->patchJson("/pm/api/operation/plans/{$plan}/roadmap-items/{$item}", ['task_details' => ['priority' => 'urgent']])->assertStatus(422);
     }
 
+    public function test_a_plan_does_not_take_the_same_task_twice(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $plan = $this->postJson('/pm/api/operation/plans', ['title' => 'V1'])->json('plan.id');
+        $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'Compress images'])->assertCreated();
+        $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => ' compress  Images! '])->assertStatus(422);
+        $this->postJson("/pm/api/operation/plans/{$plan}/roadmap-items", ['title' => 'Compress videos'])->assertCreated();
+    }
+
     public function test_milestone_status_follows_its_task(): void
     {
         $this->actingAs(User::factory()->create());

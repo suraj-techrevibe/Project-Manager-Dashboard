@@ -254,6 +254,9 @@ class PmOperationWorkspaceController extends Controller
         $this->abortIfArchived($plan);
         abort_if(in_array($plan->status, ['archived', 'rejected'], true), 422, 'This plan cannot be edited.');
         $data = $this->validateRoadmapItem($request);
+        // Same title apart from case, spacing and punctuation is the same task.
+        $key = fn (string $title) => trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($title)));
+        abort_if($plan->roadmapItems()->pluck('title')->contains(fn ($title) => $key($title) === $key($data['title'])), 422, 'This plan already has a task with that title.');
         $data['plan_id'] = $plan->id;
         $data['sequence'] = $data['sequence'] ?? ((int) $plan->roadmapItems()->max('sequence') + 1);
         $data['created_by'] = $request->user()?->id;

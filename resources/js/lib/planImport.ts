@@ -3,7 +3,7 @@
  * One template creates goals, plans, milestones, tasks and system designs at once; the same field
  * labels fill any single form. Nothing here talks to the server: it only turns text into data.
  */
-import type { Employee, Project, PmBusiness, PmMilestoneSubtask, PmMilestoneTask, PmOperationGoalType, PmOperationPriority, TaskPriority } from '../types/pm';
+import type { Employee, Project, PmBusiness, PmMilestoneSubtask, PmMilestoneTask, PmOperationGoalType, PmOperationPriority, TaskPriority, PmOperationGoal, PmOperationPlan } from '../types/pm';
 
 export const GOAL_TYPES: PmOperationGoalType[] = ['business_goal', 'event', 'launch', 'marketing', 'deadline', 'decision', 'opportunity', 'other'];
 export const PRIORITIES: PmOperationPriority[] = ['auto', 'urgent', 'high', 'medium', 'low'];
@@ -152,6 +152,7 @@ STEP 2 - OUTPUT. Reply with ONE code block containing the template below, comple
 - Goal Status: ${GOAL_STATUSES.join(' | ')}
 - Task Status: ${MILESTONE_STATUSES.join(' | ')}
 - System Type: ${SYSTEM_TYPES.join(' | ')}
+- Never repeat a task that already exists. To add work to an existing goal or plan, write its heading with exactly the same title and put only new tasks under it. Make a new goal or plan only when none is relevant.
 - Do not invent facts. If something is unknown, leave that field out and list it as an open question after the code block.
 - Write so a non-technical boss can understand it.
 
@@ -386,6 +387,60 @@ export function parseImport(text: string): ParsedImport {
 export function importCounts(p: ParsedImport) {
   const plans = [...p.goals.flatMap(g => g.plans), ...p.loosePlans];
   return { goals: p.goals.length, plans: plans.length, milestones: plans.reduce((n, x) => n + x.milestones.length, 0), tasks: plans.reduce((n, x) => n + x.tasks.length, 0), systems: p.systems.length, screens: p.systems.reduce((n, s) => n + s.structure.length, 0) };
+}
+
+/* ---------------- matching what already exists ---------------- */
+
+/** Titles that differ only by case, spacing or punctuation are the same title. */
+export const titleKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+export type ImportMatch = {
+  goals: Map<ImportGoal, PmOperationGoal>;
+  plans: Map<ImportPlan, PmOperationPlan>;
+  /** Tasks that must not be created again, with the place each one already is. */
+  duplicates: Map<ImportMilestone, string>;
+  newGoals: number; newPlans: number; newTasks: number;
+};
+
+/** Finds the goals and plans a template should add to, and the tasks it must leave out. */
+export function matchExisting(parsed: ParsedImport, businesses: PmBusiness[], goals: PmOperationGoal[], plans: PmOperationPlan[]): ImportMatch {
+  const match: ImportMatch = { goals: new Map(), plans: new Map(), duplicates: new Map(), newGoals: 0, newPlans: 0, newTasks: 0 };
+  const bizId = (name: string) => findBusiness(name, businesses)?.id ?? null;
+  const sameBiz = (a: number | null | undefined, b: number | null) => a == null || b == null || a === b;
+  // Active records first, so an archived namesake is only used when there is nothing else.
+  const pick = <T extends { archived_at?: string | null }>(list: T[]) => list.find(x => !x.archived_at) ?? list[0];
+  const open = plans.filter(p => p.status !== 'rejected' && !(p.status === 'archived' && !p.archived_at));
+  const seen: { key: string; biz: number | null; where: string }[] = plans.flatMap(p => [...(p.roadmap_items ?? []), ...(p.proposed_tasks ?? [])]
+    .map(t => ({ key: titleKey(t.title), biz: p.business_id ?? null, where: `plan "${p.title}"` })));
+
+  const planTasks = (p: ImportPlan, biz: number | null) => {
+    for (const m of p.milestones) {
+      const key = titleKey(m.title);
+      const hit = seen.find(s => s.key === key && sameBiz(s.biz, biz));
+      if (hit) match.duplicates.set(m, hit.where);
+      else { match.newTasks++; seen.push({ key, biz, where: 'this template' }); }
+    }
+  };
+
+  const newGoalTitles = new Set<string>();
+  for (const g of parsed.goals) {
+    const biz = bizId(g.business);
+    const goal = pick(goals.filter(x => titleKey(x.title) === titleKey(g.title) && sameBiz(x.business_id, biz)));
+    if (goal) match.goals.set(g, goal);
+    else if (!newGoalTitles.has(titleKey(g.title))) { newGoalTitles.add(titleKey(g.title)); match.newGoals++; }
+    for (const p of g.plans) {
+      const plan = goal && pick(open.filter(x => titleKey(x.title) === titleKey(p.title) && (x.goal_id === goal.id || (x.goal_ids ?? []).includes(goal.id))));
+      if (plan) match.plans.set(p, plan); else match.newPlans++;
+      planTasks(p, goal?.business_id ?? biz);
+    }
+  }
+  for (const p of parsed.loosePlans) {
+    const biz = bizId(parsed.business);
+    const plan = pick(open.filter(x => titleKey(x.title) === titleKey(p.title) && sameBiz(x.business_id, biz)));
+    if (plan) match.plans.set(p, plan); else match.newPlans++;
+    planTasks(p, biz);
+  }
+  return match;
 }
 
 /* ---------------- single-form fill ---------------- */

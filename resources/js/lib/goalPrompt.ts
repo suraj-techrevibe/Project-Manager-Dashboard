@@ -11,8 +11,9 @@ BUDGET: <amount, or blank>
 
 BEFORE WRITING (read only, do not change the database)
 - Check Supabase project jvxgmaqkquzcnepdzloq: pm_businesses, pm_operation_goals, pm_operation_plans, pm_roadmap_items and pm_cards for this business.
-- Do not repeat a goal, plan or task that already exists, even under slightly different wording. List what you skipped and why.
-- If something similar exists, tell me whether to extend it instead of creating a new one.
+- Never write a task that already exists in any goal, plan or Taskmandu card, even if it is completed, archived or worded differently. List what you skipped and where it already is.
+- Websites and apps are improved continuously, so first look for an existing goal and plan that the new work belongs to. Write its GOAL and PLAN headings with the title copied exactly from the database, and put only the new tasks under them. The import adds them there.
+- Make a new plan or goal only when nothing existing is relevant, and say why.
 - Use the business name exactly as it is in the database.
 - If you cannot reach Supabase, say so first.
 
@@ -24,7 +25,7 @@ Development is AI-assisted, so give realistic but lean hours. Put architecture, 
 
 WRITING RULES
 - Plain language that a business owner understands. No unexplained jargon.
-- Fill every field of every goal, plan and task. No placeholders left.
+- Fill every field of every new goal, plan and task. No placeholders left. An existing goal or plan needs only its heading.
 - Each task Description has two parts, in this order:
   What this is: two or three plain sentences on what it is and why it matters.
   Developer instructions: screens, fields, rules, validation, permissions, edge cases and what to hand over.
