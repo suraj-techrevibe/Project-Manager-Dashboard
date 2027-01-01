@@ -1,4 +1,5 @@
 import '../css/app.css';
+import './lib/globalLoader';
 import './bootstrap';
 import { autoGrowTextareas } from './lib/autoGrowTextareas';
 
