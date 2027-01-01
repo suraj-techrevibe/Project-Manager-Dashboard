@@ -3,6 +3,7 @@ import Linkify from '../Linkify';
 import axios from 'axios';
 import { button, dateTime, errorMessage, heading, input, itemUrl, primary, stageClass, type Live, type Project, type QAItem, type Site, type Stage, type TComment } from './types';
 import { Combo, splitNames } from './Combo';
+import Menu from '../Operations/Menu';
 
 const MOVES: Record<Stage, { to: Stage; label: string; tone: 'primary' | 'danger' | 'plain' }[]> = {
   Queue: [{ to: 'Testing', label: 'Start testing', tone: 'plain' }, { to: 'Failed', label: 'Fail and send back', tone: 'danger' }, { to: 'Passed', label: 'Pass', tone: 'primary' }],
@@ -32,7 +33,6 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
   const tm = `/pm/api/qa-center/tasks/${item.id}/taskmandu`;
   const [live, setLive] = useState<Live | null>(null);
   const [liveError, setLiveError] = useState('');
-  const [openThreads, setOpenThreads] = useState<Record<string, boolean>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   // A different item (or a server refresh of this one) resets the local drafts.
@@ -40,7 +40,7 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
     setRemarks(item.remarks ?? ''); setNote(item.fail_note ?? ''); setError('');
     setEdit({ title: item.title, business: item.business ?? '', site: item.site ?? '', url: item.url ?? '', assignee: item.assignee ?? '' });
   }, [item.key, item.updated_at]);
-  useEffect(() => { setEditing(false); setNewCheck(''); setShowHistory(false); setLive(null); setLiveError(''); setOpenThreads({}); setDrafts({}); }, [item.key]);
+  useEffect(() => { setEditing(false); setNewCheck(''); setShowHistory(false); setLive(null); setLiveError(''); setDrafts({}); }, [item.key]);
 
   // A Taskmandu task item reads its subtasks and comments live from Taskmandu whenever it is opened.
   async function loadLive() {
@@ -191,19 +191,35 @@ export default function ReviewPanel({ item, businesses, members, staff = [], pro
             ? <><input autoFocus className={input} value={renameText} onChange={e => setRenameText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void renameCheck(c.id); if (e.key === 'Escape') setRenaming(null); }}/><button className="text-xs font-medium text-indigo-700" onClick={() => void renameCheck(c.id)}>Save</button><button className="text-xs text-slate-500" onClick={() => setRenaming(null)}>Cancel</button></>
             : <>
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-slate-800"><input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={c.is_done} disabled={busy} onChange={e => void toggle(c.id, e.target.checked)}/><span className={`break-words ${c.is_done ? 'text-slate-500 line-through' : ''}`}>{c.label}</span></label>
-              {mirrored && c.subtask_id && liveFor(c)?.status && <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600" title="Subtask status in Taskmandu">{liveFor(c)?.status}</span>}
-              {mirrored && c.subtask_id && <button className="px-1 text-xs text-slate-500 hover:text-indigo-700" onClick={() => setOpenThreads(o => ({ ...o, [c.subtask_id as string]: !(o[c.subtask_id as string] ?? true) }))}>{commentsFor(c).length} comment{commentsFor(c).length === 1 ? '' : 's'}</button>}
-              <button className="px-1 text-xs text-slate-500 hover:text-indigo-700" aria-label={`Edit ${c.label}`} disabled={busy} onClick={() => { setRenaming(c.id); setRenameText(c.label); }}>Edit</button>
-              <button className="px-1 text-xs text-slate-400 hover:text-rose-700" aria-label={`Remove ${c.label}`} disabled={busy} onClick={() => void removeCheck(c.id)}>✕</button>
+              <Menu label={`Actions for ${c.label}`} items={[
+                { label: 'Edit', disabled: busy, onSelect: () => { setRenaming(c.id); setRenameText(c.label); } },
+                { label: 'Delete', danger: true, disabled: busy, onSelect: () => { if (!mirrored || window.confirm(`Delete "${c.label}"? On a Taskmandu task it is deleted in Taskmandu too.`)) void removeCheck(c.id); } },
+              ]} />
             </>}
-          {mirrored && c.subtask_id && (openThreads[c.subtask_id] ?? true) && <div className="basis-full pl-6">{thread(commentsFor(c), c.subtask_id)}</div>}
         </li>)}
       </ul>
       {isTask && <div className="mt-2 text-xs text-slate-500">{mirrored ? 'These are the Taskmandu subtasks. Ticking is QA\'s own check; adding, renaming or deleting one here does the same in Taskmandu.' : 'This Taskmandu task is not in a project, so it has no subtasks. Its checks live only here.'} <button className="font-medium text-indigo-700 hover:underline" disabled={busy} onClick={() => void loadLive()}>Refresh from Taskmandu</button>{liveError && <span role="alert" className="ml-1 text-rose-700">{liveError}</span>}</div>}
       <div className="mt-2 flex gap-2"><input className={input} placeholder={mirrored ? "Add subtask (creates it in Taskmandu)" : "Add check"} value={newCheck} onChange={e => setNewCheck(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void submitCheck(); }}/><button className={button} disabled={busy || !newCheck.trim()} onClick={() => void submitCheck()}>Add</button></div>
     </div>
 
-    {isTask && <div className="mt-4"><h4 className={heading}>Task comments{live ? ` (${live.task.comments.length})` : ''}</h4><div className="mt-1">{live ? thread(live.task.comments, 'task') : <p className="text-xs text-slate-500">{liveError ? 'Comments unavailable.' : 'Loading from Taskmandu…'}</p>}</div></div>}
+    {isTask && (() => {
+      const subs = mirrored ? item.checks.filter(c => c.subtask_id) : [];
+      const total = live ? live.task.comments.length + subs.reduce((n, c) => n + commentsFor(c).length, 0) : null;
+      const groupHead = 'text-xs font-semibold text-slate-600';
+      return <div className="mt-4">
+        <h4 className={heading}>Comments{total !== null ? ` (${total})` : ''}</h4>
+        <div className="mt-1 space-y-3">
+          <div>
+            <p className={`mb-1 ${groupHead}`}>Task{live ? ` (${live.task.comments.length})` : ''}</p>
+            {live ? thread(live.task.comments, 'task') : <p className="text-xs text-slate-500">{liveError ? 'Comments unavailable.' : 'Loading from Taskmandu…'}</p>}
+          </div>
+          {live && subs.map(c => <details key={c.id} open={commentsFor(c).length > 0} className="group">
+            <summary className={`cursor-pointer list-none break-words ${groupHead} hover:text-indigo-700`}><span aria-hidden className="mr-1 inline-block text-slate-400 transition-transform group-open:rotate-90">▸</span>{c.label} ({commentsFor(c).length})</summary>
+            <div className="mt-1">{thread(commentsFor(c), c.subtask_id as string)}</div>
+          </details>)}
+        </div>
+      </div>;
+    })()}
 
     <div className="mt-4">
       <div className="flex items-center justify-between"><h4 className={heading}>Screenshots</h4><button className={button} disabled={busy} onClick={() => fileRef.current?.click()}>Upload</button></div>
