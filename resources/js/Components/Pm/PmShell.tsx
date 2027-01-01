@@ -86,9 +86,9 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSheet) => void }) {
   const { open: aiOpen, unread, pending } = useAssistant();
   const badge = pending > 0 ? pending : unread;
-  const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-medium transition ${on ? 'bg-white/20 text-white' : 'text-indigo-100 hover:bg-white/10 hover:text-white'}`;
+  const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-medium transition ${on ? 'bg-white/20 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`;
   return (
-    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-indigo-500/60 bg-indigo-700 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-64">
+    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#121829] px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-60">
       <div className="grid grid-cols-4 items-end">
         <button type="button" onClick={() => onOpen('guide')} aria-pressed={active === 'guide'} aria-label="Guide" title="Operations Guide" className={slot(active === 'guide')}>
           <Icon name="book" className="h-5 w-5" />Guide
@@ -101,7 +101,7 @@ function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSh
         </button>
         <button type="button" onClick={() => setAssistantOpen(!aiOpen)} aria-pressed={aiOpen} aria-label={badge > 0 ? `PM assistant, ${badge} waiting` : 'PM assistant'} title="PM assistant (Ctrl+/)" className={slot(aiOpen)}>
           <span className="relative"><Icon name="spark" className="h-5 w-5" />
-            {badge > 0 && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold leading-none text-white ring-2 ring-indigo-700">{badge > 9 ? '9+' : badge}</span>}
+            {badge > 0 && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold leading-none text-white ring-2 ring-[#121829]">{badge > 9 ? '9+' : badge}</span>}
           </span>Assistant
         </button>
       </div>
@@ -132,10 +132,10 @@ function NavItems({ page, attention, onGo }: { page: PmPage; attention: number; 
                       onGo?.();
                     }}
                     className={`group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
-                      on ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      on ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-950/50' : 'text-slate-300 hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <Icon name={PM_LOOK[key].icon} className={`h-[18px] w-[18px] shrink-0 ${on ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
+                    <Icon name={PM_LOOK[key].icon} className={`h-[18px] w-[18px] shrink-0 ${on ? 'text-white' : 'text-slate-400 group-hover:text-slate-200'}`} />
                     <span className="min-w-0 flex-1 truncate">{p.label}</span>
                     {badge > 0 && <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-semibold leading-none text-white">{badge}</span>}
                   </a>
@@ -151,13 +151,13 @@ function NavItems({ page, attention, onGo }: { page: PmPage; attention: number; 
 
 function Brand() {
   return (
-    <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
+    <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-5">
       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500 text-white">
         <Icon name="grid" className="h-[18px] w-[18px]" />
       </span>
       <div className="min-w-0 leading-tight">
-        <div className="truncate text-sm font-semibold text-slate-900">Company Operations</div>
-        <div className="text-xs text-slate-500">Project management</div>
+        <div className="truncate text-sm font-semibold text-white">Company Operations</div>
+        <div className="text-xs text-slate-400">Project management</div>
       </div>
     </div>
   );
@@ -166,19 +166,19 @@ function Brand() {
 function UserCard({ name, email }: { name: string; email: string }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
   return (
-    <div className="shrink-0 border-t border-slate-200 p-3">
+    <div className="shrink-0 border-t border-white/10 p-3">
       <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">{initials}</span>
         <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-sm font-medium text-slate-900">{name}</div>
-          <div className="truncate text-xs text-slate-500">{email}</div>
+          <div className="truncate text-sm font-medium text-white">{name}</div>
+          <div className="truncate text-xs text-slate-400">{email}</div>
         </div>
       </div>
       <div className="mt-1 grid grid-cols-2 gap-1">
-        <Link href={route('profile.edit')} className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+        <Link href={route('profile.edit')} className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-white/10 hover:text-white">
           <Icon name="user" className="h-3.5 w-3.5" /> Profile
         </Link>
-        <Link href={route('logout')} method="post" as="button" className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+        <Link href={route('logout')} method="post" as="button" className="flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-white/10 hover:text-white">
           <Icon name="logout" className="h-3.5 w-3.5" /> Log out
         </Link>
       </div>
@@ -212,7 +212,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
   return (
     <div className="pm-app min-h-screen text-slate-900">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#121829] lg:flex">
         <Brand />
         <NavItems page={page} attention={attention} />
         <UserCard name={user.name} email={user.email} />
@@ -222,10 +222,10 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-slate-950/50" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#121829] shadow-2xl">
             <div className="flex items-center justify-between pr-3">
               <Brand />
-              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+              <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white">
                 <Icon name="close" className="h-5 w-5" />
               </button>
             </div>
