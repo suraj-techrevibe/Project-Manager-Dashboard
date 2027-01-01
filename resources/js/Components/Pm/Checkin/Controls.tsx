@@ -48,7 +48,7 @@ export default function Controls({ filter, setFilter, hide, setHide, statuses, p
         <MultiSelect label="Hide" allLabel="Hide: nothing" options={HIDE_OPTIONS} value={hide} onChange={setHide} className={field} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex flex-wrap items-center gap-1.5 text-sm text-slate-600">Due
+        <span className="pm-due flex flex-wrap items-center gap-1.5 text-sm text-slate-600">Due
           <select aria-label="Date range preset" className={field} value="" onChange={(e) => { const r = PRESETS[e.target.value]?.(); if (r) setFilter({ ...filter, from: r[0], to: r[1] }); }}>
             <option value="">{filter.from || filter.to ? 'Range…' : 'All dates'}</option>{Object.keys(PRESETS).map((k) => <option key={k}>{k}</option>)}
           </select>

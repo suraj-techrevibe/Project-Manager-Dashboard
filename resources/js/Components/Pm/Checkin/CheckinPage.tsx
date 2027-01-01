@@ -90,7 +90,7 @@ export default function CheckinPage() {
   const selected = view === 'team' ? person?.name : project?.name;
 
   return (
-    <div className="space-y-4">
+    <div className="pm-checkin space-y-4">
       <PageBar label={`${CHECKIN_NAME} view`} tabs={[{ key: 'team', label: 'By team' }, { key: 'project', label: 'By project' }]} value={view} onChange={setView}
         menu={[{ label: loading ? 'Loading…' : 'Refresh', disabled: loading, onSelect: () => void load() }]} />
 

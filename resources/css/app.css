@@ -132,3 +132,26 @@ textarea[rows='1'] {
 @media print {
     .pm-app, .pm-app main .bg-white { background: #fff !important; box-shadow: none !important; }
 }
+
+/* ---- Check-in on phones: compact and aligned. ---- */
+@media (max-width: 639px) {
+    .pm-checkin { display: flex; flex-direction: column; gap: 0.5rem; }
+    .pm-checkin > * { margin: 0 !important; }
+    .pm-checkin header { padding: 0.75rem; }
+    /* Equal summary tiles, three across; a single leftover tile fills its row. */
+    .pm-checkin .pm-tiles { gap: 0.25rem; }
+    .pm-checkin .pm-tiles > * { display: flex; min-width: 0; flex-direction: column; justify-content: space-between; padding: 0.5rem; }
+    .pm-checkin .pm-tiles > * > div:first-child { letter-spacing: 0; line-height: 1rem; text-transform: none; }
+    .pm-checkin .pm-tiles > * > div:nth-child(2) { font-size: 1rem; line-height: 1.5rem; }
+    .pm-checkin .pm-tiles > * > div:nth-child(3) { display: none; }
+    .pm-checkin .pm-tiles > *:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+    /* People and project chips. */
+    .pm-checkin [role="tab"] { padding: 0.25rem 0.5rem; }
+    /* Sections and item cards. */
+    .pm-checkin details { padding: 0.5rem; }
+    .pm-checkin details li { padding: 0.5rem; }
+    /* Date range: label on its own line, the two dates side by side. */
+    .pm-checkin .pm-due { display: grid; width: 100%; grid-template-columns: 1fr auto 1fr; }
+    .pm-checkin .pm-due > select, .pm-checkin .pm-due > label, .pm-checkin .pm-due > button { grid-column: 1 / -1; }
+    .pm-checkin .pm-due > input { width: 100%; min-width: 0; }
+}

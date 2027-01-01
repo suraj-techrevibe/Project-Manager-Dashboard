@@ -35,7 +35,7 @@ export function itemsForTile(key: TileKey, all: CheckinItem[]): CheckinItem[] {
 export function TeamSnapshot({ s, pick }: { s: CheckinPerson['snapshot']; pick: TilePick }) {
   const t = (key: TileKey) => ({ active: pick.active === key, onClick: () => pick.onPick(pick.active === key ? null : key) });
   return (
-    <div className="grid grid-cols-3 gap-2 lg:grid-cols-7">
+    <div className="pm-tiles grid grid-cols-3 gap-2 lg:grid-cols-7">
       <StatTile label="Open" value={s.open} {...t('open')} />
       <StatTile label="In QA" value={s.in_qa} hint="with QA, not overdue" {...t('in_qa')} />
       <StatTile label="Overdue" value={s.overdue} tone={s.overdue ? 'danger' : 'neutral'} {...t('overdue')} />
@@ -50,7 +50,7 @@ export function TeamSnapshot({ s, pick }: { s: CheckinPerson['snapshot']; pick: 
 export function ProjectSnapshot({ s, pick }: { s: CheckinProject['snapshot']; pick: TilePick }) {
   const t = (key: TileKey) => ({ active: pick.active === key, onClick: () => pick.onPick(pick.active === key ? null : key) });
   return (
-    <div className="grid grid-cols-3 gap-2 lg:grid-cols-6">
+    <div className="pm-tiles grid grid-cols-3 gap-2 lg:grid-cols-6">
       <StatTile label="Done" value={`${s.done} / ${s.total}`} hint="tasks completed" tone="ok" />
       <StatTile label="Open" value={s.open} {...t('open')} />
       <StatTile label="Overdue" value={s.overdue} tone={s.overdue ? 'danger' : 'neutral'} {...t('overdue')} />
