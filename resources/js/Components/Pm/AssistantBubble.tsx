@@ -47,7 +47,7 @@ export default function AssistantBubble() {
             </span>
             <div className="min-w-0 flex-1 leading-tight">
               <div className="truncate text-sm font-semibold text-slate-900">PM assistant</div>
-              <div className="truncate text-[11px] text-slate-500">{status?.label ?? 'Gemini'}</div>
+              <div className="truncate text-xs text-slate-500">{status?.label ?? 'Gemini'}</div>
             </div>
             {messages.length > 0 && (
               <button type="button" onClick={clearChat} disabled={busy} className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-50">

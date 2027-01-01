@@ -120,7 +120,7 @@ function UpdatePart({ c }: { c: DailyContent | WeeklyContent }) {
           {blocks.map((b) => (
             <div key={b.title}>
               <h4 className="mb-1 text-sm font-medium text-slate-800">{b.title}</h4>
-              <ul className="flex flex-col gap-1 text-[15px] leading-snug text-slate-700">
+              <ul className="flex flex-col gap-1 text-sm leading-snug text-slate-700">
                 {b.lines.map((l, i) => (
                   <li key={i} className="flex gap-2">
                     <span className="text-slate-300">•</span>
@@ -354,7 +354,7 @@ function ExecutiveBrief({ c }: { c: DailyContent | WeeklyContent }) {
     <section className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div><h3 className="text-base font-semibold text-slate-900">Executive snapshot</h3><p className="text-xs text-slate-500">Company delivery position · as of {new Date(e.as_of).toLocaleString()}</p></div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">{e.businesses.length} projects / businesses</span>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{e.businesses.length} projects / businesses</span>
       </div>
       <div className="mt-3 rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
         <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-900">{c.kind === 'weekly' ? 'This week’s movement' : 'Today’s movement'}</div>
@@ -373,12 +373,12 @@ function ExecutiveBrief({ c }: { c: DailyContent | WeeklyContent }) {
             ['Overdue now', c.summary.overdue, c.summary.overdue ? 'text-amber-700' : 'text-slate-800'],
           ]).map(([label, value, color]) => (
             <div key={String(label)} className="rounded-md bg-white/80 px-2.5 py-2">
-              <div className="text-[10px] text-slate-500">{label}</div>
+              <div className="text-xs text-slate-500">{label}</div>
               <div className={`mt-0.5 text-lg font-semibold ${color}`}>{value}</div>
             </div>
           ))}
         </div>
-        {c.kind === 'weekly' && <p className="mt-2 text-[10px] text-slate-500">Previous week: {c.summary.prev_completed} completed · {c.summary.prev_new_tasks} new tasks. This is a volume comparison, not a productivity rating.</p>}
+        {c.kind === 'weekly' && <p className="mt-2 text-xs text-slate-500">Previous week: {c.summary.prev_completed} completed · {c.summary.prev_new_tasks} new tasks. This is a volume comparison, not a productivity rating.</p>}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {[
@@ -390,19 +390,19 @@ function ExecutiveBrief({ c }: { c: DailyContent | WeeklyContent }) {
           ['QA pending', t.qa_pending, t.qa_pending ? 'text-amber-700' : 'text-slate-900'],
           ['QA failed', t.qa_failed, t.qa_failed ? 'text-red-700' : 'text-slate-900'],
         ].map(([label, value, color]) => (
-          <div key={String(label)} className="rounded-lg bg-slate-50 px-3 py-2"><div className="text-[11px] text-slate-500">{label}</div><div className={`mt-0.5 text-xl font-semibold ${color}`}>{value}</div></div>
+          <div key={String(label)} className="rounded-lg bg-slate-50 px-3 py-2"><div className="text-xs text-slate-500">{label}</div><div className={`mt-0.5 text-xl font-semibold ${color}`}>{value}</div></div>
         ))}
       </div>
 
       <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between"><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Business / project performance</h4><span className="text-[11px] text-slate-400">Completed tasks / total tasks</span></div>
+        <div className="mb-2 flex items-center justify-between"><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Business / project performance</h4><span className="text-xs text-slate-400">Completed tasks / total tasks</span></div>
         {e.businesses.length ? <div className="grid gap-3 md:grid-cols-2">
           {e.businesses.map((b) => (
             <div key={b.project_id} className="rounded-lg border border-slate-100 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-800">{b.business}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${healthTone(b.health)}`}>{b.health}</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold text-slate-800">{b.business}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${healthTone(b.health)}`}>{b.health}</span></div>
               <div className="mt-2 flex items-center justify-between text-xs text-slate-500"><span>{b.completed} / {b.total} completed</span><strong className="text-slate-700">{b.progress}%</strong></div>
               <div className="mt-1">{healthBar(b.progress, 'bg-indigo-500')}</div>
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                 <span>{b.open} open</span><span>{b.blocked} blocked</span><span>{b.overdue} overdue</span><span>{b.qa_pending} QA pending</span><span>{b.qa_failed} QA failed</span><span>Subtasks {b.subtasks_completed}/{b.subtasks_total}</span>
               </div>
             </div>
@@ -411,19 +411,19 @@ function ExecutiveBrief({ c }: { c: DailyContent | WeeklyContent }) {
       </div>
 
       <div className="mt-5">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Team delivery health</h4><span className="text-[11px] text-slate-400">Share of assigned tasks without a blocked or overdue risk</span></div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Team delivery health</h4><span className="text-xs text-slate-400">Share of assigned tasks without a blocked or overdue risk</span></div>
         {e.team.length ? <div className="grid gap-2 md:grid-cols-2">
           {e.team.map((p) => (
             <div key={p.name} className="rounded-lg border border-slate-100 px-3 py-2">
-              <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-slate-800">{p.name}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${healthTone(p.health)}`}>{p.health}</span></div>
-              <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500"><span>{p.completed} completed · {p.open} open</span><span>{p.health_pct}% without risk</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-slate-800">{p.name}</span><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${healthTone(p.health)}`}>{p.health}</span></div>
+              <div className="mt-1 flex items-center justify-between text-xs text-slate-500"><span>{p.completed} completed · {p.open} open</span><span>{p.health_pct}% without risk</span></div>
               <div className="mt-1">{healthBar(p.health_pct, p.health === 'At risk' ? 'bg-red-500' : p.health === 'Watch' ? 'bg-amber-500' : 'bg-emerald-500')}</div>
-              <div className="mt-1 text-[11px] text-slate-500">{p.in_progress} in progress · {p.blocked} blocked · {p.overdue} overdue</div>
+              <div className="mt-1 text-xs text-slate-500">{p.in_progress} in progress · {p.blocked} blocked · {p.overdue} overdue</div>
             </div>
           ))}
         </div> : <Empty>No assigned task data.</Empty>}
       </div>
-      <p className="mt-3 text-[10px] text-slate-400">Snapshot is current when generated, including for backdated reports. Standalone tasks are included in company totals and team workload, but not assigned to a Taskmandu project. A task blocked and overdue counts as one risk.</p>
+      <p className="mt-3 text-xs text-slate-400">Snapshot is current when generated, including for backdated reports. Standalone tasks are included in company totals and team workload, but not assigned to a Taskmandu project. A task blocked and overdue counts as one risk.</p>
     </section>
   );
 }
@@ -909,15 +909,15 @@ export default function ReportsPanel() {
                                 <span aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400">{expanded ? '▾' : '▸'}</span>
                                 <span className="min-w-0 break-words text-sm font-semibold text-slate-900 sm:text-base">{p.project_name}</span>
                               </span>
-                              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">{p.task_count} tasks</span>
+                              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{p.task_count} tasks</span>
                             </span>
                             <span className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
-                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-[10px] text-slate-500">Completed</span><strong className="mt-0.5 block text-base text-green-700">{p.completed}</strong></span>
-                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-[10px] text-slate-500">Open</span><strong className="mt-0.5 block text-base text-slate-800">{p.open}</strong></span>
-                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-[10px] text-slate-500">Blocked</span><strong className={`mt-0.5 block text-base ${p.blocked ? 'text-red-600' : 'text-slate-800'}`}>{p.blocked}</strong></span>
-                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-[10px] text-slate-500">Overdue</span><strong className={`mt-0.5 block text-base ${p.overdue ? 'text-red-600' : 'text-slate-800'}`}>{p.overdue}</strong></span>
+                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-500">Completed</span><strong className="mt-0.5 block text-base text-green-700">{p.completed}</strong></span>
+                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-500">Open</span><strong className="mt-0.5 block text-base text-slate-800">{p.open}</strong></span>
+                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-500">Blocked</span><strong className={`mt-0.5 block text-base ${p.blocked ? 'text-red-600' : 'text-slate-800'}`}>{p.blocked}</strong></span>
+                              <span className="rounded-lg bg-slate-50 px-3 py-2"><span className="block text-xs text-slate-500">Overdue</span><strong className={`mt-0.5 block text-base ${p.overdue ? 'text-red-600' : 'text-slate-800'}`}>{p.overdue}</strong></span>
                             </span>
-                            <span className="flex w-full flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                            <span className="flex w-full flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
                               <span>QA pending: {p.qa_pending}</span>
                               <span>QA failed: {p.qa_failed}</span>
                               <span>Subtasks: {p.subtasks_completed ?? 0} / {p.subtasks_total ?? 0} done</span>
@@ -929,7 +929,7 @@ export default function ReportsPanel() {
                               <section className="min-w-0">
                                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                   <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tasks</h4>
-                                  <span className="text-[11px] text-slate-400">{p.tasks?.length || 0} listed</span>
+                                  <span className="text-xs text-slate-400">{p.tasks?.length || 0} listed</span>
                                 </div>
                                 {p.tasks?.length ? (
                                   <div className="grid min-w-0 grid-cols-1 gap-2">
@@ -944,9 +944,9 @@ export default function ReportsPanel() {
                                             </span>
                                           </span>
                                           <span className="flex shrink-0 flex-wrap items-center gap-2 pl-5 sm:pl-0">
-                                            <span className={`rounded-full px-2 py-1 text-[10px] ${t.status === 'Completed' ? 'bg-green-50 text-green-700' : t.status === 'Blocked' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600'}`}>{t.status}</span>
-                                            {t.qa_status && <span className={`rounded-full px-2 py-1 text-[10px] ${t.qa_status === 'Passed' ? 'bg-green-50 text-green-700' : t.qa_status === 'Failed' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>QA {t.qa_status}</span>}
-                                            {t.subtasks_total > 0 && <span className="text-[10px] text-slate-500">{t.subtasks_completed}/{t.subtasks_total} subtasks</span>}
+                                            <span className={`rounded-full px-2 py-1 text-xs ${t.status === 'Completed' ? 'bg-green-50 text-green-700' : t.status === 'Blocked' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600'}`}>{t.status}</span>
+                                            {t.qa_status && <span className={`rounded-full px-2 py-1 text-xs ${t.qa_status === 'Passed' ? 'bg-green-50 text-green-700' : t.qa_status === 'Failed' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>QA {t.qa_status}</span>}
+                                            {t.subtasks_total > 0 && <span className="text-xs text-slate-500">{t.subtasks_completed}/{t.subtasks_total} subtasks</span>}
                                           </span>
                                         </summary>
                                         <div className="space-y-3 border-t border-slate-100 bg-slate-50/60 p-3">
@@ -985,7 +985,7 @@ export default function ReportsPanel() {
                                     {p.team.map((member: any) => (
                                       <div key={member.name} className="min-w-0 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
                                         <div className="break-words text-xs font-medium text-slate-800">{member.name}</div>
-                                        <div className="mt-1 text-[11px] leading-relaxed text-slate-500">{member.tasks_completed} tasks done · {member.tasks_open} open · {member.subtasks_completed} subtasks done · {member.subtasks_open} open</div>
+                                        <div className="mt-1 text-xs leading-relaxed text-slate-500">{member.tasks_completed} tasks done · {member.tasks_open} open · {member.subtasks_completed} subtasks done · {member.subtasks_open} open</div>
                                       </div>
                                     ))}
                                   </div>
@@ -1009,7 +1009,7 @@ export default function ReportsPanel() {
                 <p className="mt-2 text-xs text-slate-400">Task and subtask counts are separate. These figures describe current assigned workload, not a productivity ranking.</p>
               </div>
             )}
-            <div className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-400">Snapshot: {new Date(overview.generated_at).toLocaleString()} · {overview.data_notes.join(' ')}</div>
+            <div className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-400">Snapshot: {new Date(overview.generated_at).toLocaleString()} · {overview.data_notes.join(' ')}</div>
           </>
         ) : null}
       </UiSection>}
@@ -1060,14 +1060,14 @@ export default function ReportsPanel() {
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-medium text-slate-900">{r.period_end && r.period_end !== r.report_date ? `${niceDate(r.report_date)} – ${niceDate(r.period_end)}` : r.kind === 'weekly' ? `Week of ${niceDate(r.report_date)}` : niceDate(r.report_date)}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${r.kind === 'weekly' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>{r.kind === 'qa' ? 'QA Report' : r.kind === 'minutes' ? 'Meeting Minutes' : r.kind === 'performance' ? 'Tasks & Performance' : r.kind}</span>
-                        {r.auto && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">auto</span>}
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${r.kind === 'weekly' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>{r.kind === 'qa' ? 'QA Report' : r.kind === 'minutes' ? 'Meeting Minutes' : r.kind === 'performance' ? 'Tasks & Performance' : r.kind}</span>
+                        {r.auto && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">auto</span>}
                       </span>
                       <span className="block truncate text-xs text-slate-400">{r.content.summary_text || r.content.title || `Reporting period: ${r.period_type || r.kind}`}</span>
                     </span>
                     <span className="hidden flex-wrap justify-end gap-1 md:flex">
                       {(r.content.pills ?? []).map((p: ReportPill) => (
-                        <span key={p.text} className={`rounded-full px-2 py-0.5 text-[11px] ${tone[p.tone]}`}>
+                        <span key={p.text} className={`rounded-full px-2 py-0.5 text-xs ${tone[p.tone]}`}>
                           {p.text}
                         </span>
                       ))}

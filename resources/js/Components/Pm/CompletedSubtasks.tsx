@@ -153,7 +153,7 @@ export default function CompletedSubtasksGrid({
                 <span className={i.assignees.length ? 'text-slate-700' : 'font-medium text-amber-700'}>{i.assignees.length ? i.assignees.join(', ') : 'Unassigned'}</span>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] font-medium text-emerald-700">Completed · {when(i.completedAt)}</span>
+                <span className="text-xs font-medium text-emerald-700">Completed · {when(i.completedAt)}</span>
                 <button
                   type="button"
                   onClick={() => onOpen({ projectId: i.projectId, taskId: i.taskId, subId: i.subtaskId })}

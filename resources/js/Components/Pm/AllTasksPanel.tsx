@@ -387,7 +387,7 @@ export default function AllTasksPanel({
       ) : (
         <>
           {/* Column labels (desktop only) */}
-          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_8rem_8rem] gap-4 border-y border-slate-100 bg-slate-50 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 md:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_8rem_8rem] gap-4 border-y border-slate-100 bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid">
             <span>Task</span>
             <span>Staff</span>
             <span>Status</span>
@@ -417,7 +417,7 @@ export default function AllTasksPanel({
                         {t.title}
                       </button>
                       <div className="mt-0.5 truncate text-xs text-slate-500">{t.projectName ?? 'Standalone task'}</div>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                         {t.priority && <Pill tone={priorityTone(t.priority)}>{t.priority}</Pill>}
                         {hasSubs ? (
                           <button

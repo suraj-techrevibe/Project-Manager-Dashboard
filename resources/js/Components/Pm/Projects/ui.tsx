@@ -233,7 +233,7 @@ export function useEmployees() {
 
 export function Avatar({
   name,
-  size = 'h-6 w-6 text-[10px]',
+  size = 'h-6 w-6 text-xs',
 }: {
   name: string;
   size?: string;

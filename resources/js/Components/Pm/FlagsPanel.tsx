@@ -920,7 +920,7 @@ export default function FlagsPanel({
           ))}
         </select>
       </div>
-      <p className="mb-3 text-[11px] text-slate-400">
+      <p className="mb-3 text-xs text-slate-400">
         Keys: <b>j</b>/<b>k</b> move · <b>o</b> open · <b>p</b> pin · <b>n</b> copy nudge · <b>s</b> snooze · <b>v</b> verify · <b>/</b> search
       </p>
 

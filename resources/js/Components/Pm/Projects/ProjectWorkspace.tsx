@@ -170,7 +170,7 @@ export default function ProjectWorkspace({
             >
               {t.label}
               {t.count !== undefined && (
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${tab === t.key ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>{t.count}</span>
+                <span className={`rounded-full px-1.5 py-0.5 text-xs leading-none ${tab === t.key ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>{t.count}</span>
               )}
             </button>
           ))}
@@ -260,7 +260,7 @@ function DetailsTab({ project }: { project: Project }) {
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <div className="flex -space-x-1">
             {project.members.slice(0, 6).map((m) => (
-              <Avatar key={m._id} name={m.name || m.email || '?'} size="h-6 w-6 text-[10px] ring-2 ring-white" />
+              <Avatar key={m._id} name={m.name || m.email || '?'} size="h-6 w-6 text-xs ring-2 ring-white" />
             ))}
           </div>
           {project.members.length > 6 && <span>+{project.members.length - 6} more</span>}

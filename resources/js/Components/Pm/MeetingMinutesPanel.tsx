@@ -222,7 +222,7 @@ export default function MeetingMinutesPanel() {
   const openMeeting = (id: number) => select(id);
   const tabBtn = (active: boolean) =>
     `flex min-h-[44px] items-center gap-2 rounded-lg px-4 text-sm font-semibold ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
-  const count = (n: number, tone: string) => <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold text-white ${tone}`}>{n}</span>;
+  const count = (n: number, tone: string) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold text-white ${tone}`}>{n}</span>;
   const selected = minutes.find((m) => String(m.id) === selectedId) ?? null;
 
   return (
@@ -293,18 +293,18 @@ export default function MeetingMinutesPanel() {
                     >
                       <div className="w-12 shrink-0 rounded-lg bg-slate-100 py-1.5 text-center">
                         <div className="text-lg font-bold leading-none text-slate-900">{Number(day)}</div>
-                        <div className="mt-0.5 text-[10px] uppercase tracking-wider text-slate-500">{new Date(2000, Number(mon) - 1, 1).toLocaleString(undefined, { month: 'short' })}</div>
+                        <div className="mt-0.5 text-xs uppercase tracking-wider text-slate-500">{new Date(2000, Number(mon) - 1, 1).toLocaleString(undefined, { month: 'short' })}</div>
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <span className="truncate text-sm font-semibold text-slate-900">{m.title}</span>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase ${badge(m.status)}`}>{m.status}</span>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium uppercase ${badge(m.status)}`}>{m.status}</span>
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500">{m.attendees.length} attendee{m.attendees.length === 1 ? '' : 's'}</div>
                         {total > 0 && (
                           <div className="mt-2 flex items-center gap-2">
                             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-indigo-600" style={{ width: `${Math.round((done / total) * 100)}%` }} /></div>
-                            <span className="text-[11px] text-slate-500">{done}/{total} actions</span>
+                            <span className="text-xs text-slate-500">{done}/{total} actions</span>
                           </div>
                         )}
                       </div>
@@ -320,7 +320,7 @@ export default function MeetingMinutesPanel() {
               <div className="border-b border-slate-100 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-bold text-slate-900">{selected.title}</h2>
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium uppercase ${badge(selected.status)}`}>{selected.status}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase ${badge(selected.status)}`}>{selected.status}</span>
                 </div>
                 <p className="mt-1 text-sm text-slate-500">{shortDate(selected.meeting_date)} · {selected.attendees.length} attendee{selected.attendees.length === 1 ? '' : 's'}</p>
               </div>

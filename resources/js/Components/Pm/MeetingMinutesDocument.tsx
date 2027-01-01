@@ -43,10 +43,10 @@ export default function MeetingMinutesDocument({ meeting, followUps, onToggleFol
   return (
     <article className={`flex flex-col gap-4 text-sm text-slate-700 ${className}`}>
       <header className="border-b border-slate-200 pb-3">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600">Meeting minutes</div>
+        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">Meeting minutes</div>
         <div className="mt-1 flex flex-wrap items-start justify-between gap-2">
           <h3 className="text-base font-semibold text-slate-900">{meeting.title?.trim() || '(untitled meeting)'}</h3>
-          {meeting.status && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${meeting.status === 'final' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{meeting.status}</span>}
+          {meeting.status && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold uppercase ${meeting.status === 'final' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{meeting.status}</span>}
         </div>
         <p className="mt-1 text-xs text-slate-500">Date: {meeting.meeting_date ? shortDate(meeting.meeting_date) : 'Not recorded'}</p>
       </header>

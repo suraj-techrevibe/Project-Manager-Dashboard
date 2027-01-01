@@ -61,7 +61,7 @@ export default function TodaySummary({ workload, followups, onGo }: Props) {
           <button type="button" onClick={() => go(focusFor(i))} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm text-slate-800 transition hover:bg-indigo-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400">
             <span aria-hidden className={`w-4 text-center ${i.starred ? 'text-amber-500' : 'text-slate-300'}`}>{i.starred ? '★' : '•'}</span>
             <span className="min-w-0 flex-1 truncate font-medium">{i.title}</span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${late ? 'bg-rose-100 text-rose-700' : due === today ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>{late ? `late · ${due}` : due === today ? 'today' : i.waiting_for ? `waiting · ${i.waiting_for}` : due ?? 'starred'}</span></button></li>; })}
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${late ? 'bg-rose-100 text-rose-700' : due === today ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>{late ? `late · ${due}` : due === today ? 'today' : i.waiting_for ? `waiting · ${i.waiting_for}` : due ?? 'starred'}</span></button></li>; })}
       </ul>
     </div>
     <button type="button" className={`${tile} border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-white`} onClick={() => onGo('team')}>

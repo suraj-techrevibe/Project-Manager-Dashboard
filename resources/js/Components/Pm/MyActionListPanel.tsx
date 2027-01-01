@@ -69,7 +69,7 @@ function Sortable({ id, enabled, className, children }: { id: number; enabled: b
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !enabled });
   const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 20 : undefined, opacity: isDragging ? 0.85 : 1 };
   const handle = (n: number) => enabled ? <button type="button" {...attributes} {...listeners} aria-label="Drag to reorder" title="Drag to reorder"
-    className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-slate-500 active:cursor-grabbing"><span aria-hidden>⠿</span><span className="tabular-nums">{n}</span></button> : null;
+    className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-bold leading-tight text-slate-500 active:cursor-grabbing"><span aria-hidden>⠿</span><span className="tabular-nums">{n}</span></button> : null;
   return <div ref={setNodeRef} style={style} className={className}>{children(handle)}</div>;
 }
 
@@ -385,7 +385,7 @@ export default function MyActionListPanel({ onNavigate, focusId, onFocusDone }: 
           const late = isActive(i) && !!due && due < today; const fuDue = isActive(i) && !!fu && fu <= today;
           const head = showGroups && i.rank !== lastRank ? GROUP[i.rank] : null; lastRank = i.rank;
           return <Sortable key={i.id} id={i.id} enabled={manual && isActive(i)} className={`min-w-0 ${editing === i.id || fuId === i.id || taskFor === i.id ? 'lg:col-span-2' : ''}`}>{(handle) => <>
-            {head && <p className="mb-1 mt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">{head}</p>}
+            {head && <p className="mb-1 mt-1 text-xs font-bold uppercase tracking-wider text-slate-500">{head}</p>}
             <article className={`rounded-xl border border-l-4 border-slate-200 bg-white p-4 shadow-sm ${i.priority === 'High' ? 'border-l-rose-500' : i.priority === 'Medium' ? 'border-l-amber-400' : 'border-l-slate-300'} ${!isActive(i) ? 'opacity-70' : ''}`}>
               <div className="flex items-start gap-2">
                 {handle(idx + 1)}
@@ -393,12 +393,12 @@ export default function MyActionListPanel({ onNavigate, focusId, onFocusDone }: 
                   className={`shrink-0 rounded-md px-1 text-xl leading-none ${i.starred ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}`}>{i.starred ? '★' : '☆'}</button>
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                    {!i.organised_at && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">Inbox · {ageDays(i.created_at)}d</span>}
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">{i.kind === 'Rough note' ? 'Note' : i.kind}</span>
-                    {i.status === 'Waiting' && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-700">Waiting{i.waiting_for ? ` for ${i.waiting_for}` : ''}</span>}
-                    {late && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">Overdue</span>}
-                    {fuDue && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">Follow up now</span>}
-                    {i.sent_to && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">Sent to {TARGET_LABEL[i.sent_to]}</span>}
+                    {!i.organised_at && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-sky-700">Inbox · {ageDays(i.created_at)}d</span>}
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-slate-600">{i.kind === 'Rough note' ? 'Note' : i.kind}</span>
+                    {i.status === 'Waiting' && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-blue-700">Waiting{i.waiting_for ? ` for ${i.waiting_for}` : ''}</span>}
+                    {late && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-rose-700">Overdue</span>}
+                    {fuDue && <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-rose-700">Follow up now</span>}
+                    {i.sent_to && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-700">Sent to {TARGET_LABEL[i.sent_to]}</span>}
                   </div>
                   {(() => { const more = stripMedia(rest(i)); const title = stripMedia(i.title) || 'Image'; const open = expanded.has(i.id); const long = title.length > 90 || more.length > 0;
                     return <>

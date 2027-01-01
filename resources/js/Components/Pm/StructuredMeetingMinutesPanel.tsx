@@ -351,7 +351,7 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
            <input value={a.due_text ?? ''} onChange={e => updateFollowUp(i, { due_text: e.target.value || null, due_date: null })} placeholder="Timing note (e.g. after submission)" aria-label="Follow-up timing note" className="w-52 rounded-md border border-slate-300 px-2 py-1 text-sm" />
           <button onClick={() => setFollowUps(fs => fs.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-600" title="Remove">✕</button>
         </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-3 pl-6 text-[11px] text-slate-500">
+        <div className="mt-1.5 flex flex-wrap items-center gap-3 pl-6 text-xs text-slate-500">
           {a.from && <span>↩ carried from “{a.from}”</span>}
           {a.task.trim() && (isTask(a) ? <span className="text-emerald-700">✓ also a Taskmandu task</span> : <button onClick={() => makeTask(a)} className="font-medium text-indigo-600 hover:text-indigo-800">Also create a Taskmandu task →</button>)}
         </div>
@@ -363,9 +363,9 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
       {showWarn && workItems.length > 0 && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{emptyFields > 0 ? <><b>{emptyFields} empty field{emptyFields === 1 ? '' : 's'}</b> marked in red.</> : <>No empty fields.</>} This is only a warning — you can still save, and push, with blanks.</div>}
       {workItems.map((w,i) => <div key={i} className="rounded-xl border border-slate-200 bg-white p-4"><div className="mb-3 flex items-center justify-between"><span className="text-sm font-semibold text-slate-700">Task {i + 1}</span><button onClick={() => removeWork(i)} className="text-xs text-red-500">Remove</button></div>
         {w.note && <div className="mb-3 rounded-md bg-indigo-50 px-2 py-1 text-xs text-indigo-700">↩ {w.note}</div>}
-        <div className="grid gap-3 md:grid-cols-2"><Field label="Person / Owner"><PersonSelect value={w.owner} onChange={name => { updateWork(i,{owner:name}); setOwnerHints(h => { const n = { ...h }; delete n[i]; return n; }); }} className={`${inputCls} ${bad(!w.owner.trim())}`} placeholder="Select owner…" />{ownerHints[i]?.hint && !(ownerHints[i].tone === 'warn' && w.owner.trim() && ownerHints[i].owner !== w.owner) && <p className={`mt-1 text-[11px] ${ownerHints[i].tone === 'warn' ? 'text-red-600' : 'text-slate-500'}`}>{ownerHints[i].hint}</p>}</Field><Field label="Business / Project"><input list={`mm-projects-${i}`} value={w.project} onChange={e => updateWork(i,{project:e.target.value})} placeholder="Ad Consult" className={`${inputCls} ${bad(!w.project.trim())}`} /><datalist id={`mm-projects-${i}`}>{projects.map(p => <option key={p._id} value={p.name} />)}</datalist>
+        <div className="grid gap-3 md:grid-cols-2"><Field label="Person / Owner"><PersonSelect value={w.owner} onChange={name => { updateWork(i,{owner:name}); setOwnerHints(h => { const n = { ...h }; delete n[i]; return n; }); }} className={`${inputCls} ${bad(!w.owner.trim())}`} placeholder="Select owner…" />{ownerHints[i]?.hint && !(ownerHints[i].tone === 'warn' && w.owner.trim() && ownerHints[i].owner !== w.owner) && <p className={`mt-1 text-xs ${ownerHints[i].tone === 'warn' ? 'text-red-600' : 'text-slate-500'}`}>{ownerHints[i].hint}</p>}</Field><Field label="Business / Project"><input list={`mm-projects-${i}`} value={w.project} onChange={e => updateWork(i,{project:e.target.value})} placeholder="Ad Consult" className={`${inputCls} ${bad(!w.project.trim())}`} /><datalist id={`mm-projects-${i}`}>{projects.map(p => <option key={p._id} value={p.name} />)}</datalist>
           {splitProjectNames(w.project).length > 1
-            ? <button onClick={() => splitWork(i)} className="mt-1 text-[11px] font-medium text-amber-700 underline hover:text-amber-800">Split into {splitProjectNames(w.project).length} Tasks (one per business)</button>
+            ? <button onClick={() => splitWork(i)} className="mt-1 text-xs font-medium text-amber-700 underline hover:text-amber-800">Split into {splitProjectNames(w.project).length} Tasks (one per business)</button>
             : <ProjectHint name={w.project} projects={projects} loaded={projectsLoaded} />}
         </Field></div>
         <Field label="Requirement (becomes Task title)"><input value={w.requirement} onChange={e => updateWork(i,{requirement:e.target.value})} placeholder="Make home page responsive" className={`${inputCls} ${bad(!w.requirement.trim())}`} /></Field>
@@ -380,10 +380,10 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
       <MeetingMinutesDocument meeting={{ title, meeting_date: date, attendees, topics, action_items: followUps, work_items: workItems }} />
       {warnings.length > 0 && <ul className="list-inside list-disc text-xs text-amber-700">{warnings.map((x) => <li key={x}>{x}</li>)}</ul>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-[11px] text-slate-500">Agenda items</div><div className="text-lg font-semibold text-slate-800">{agendaCount}</div></div>
-        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-[11px] text-slate-500">Open follow-ups</div><div className="text-lg font-semibold text-slate-800">{openFollowUps}</div></div>
-        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-[11px] text-slate-500">Tasks → Taskmandu</div><div className="text-lg font-semibold text-slate-800">{usedTasks.length}</div></div>
-        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-[11px] text-slate-500">Subtasks to create</div><div className="text-lg font-semibold text-slate-800">{usedTasks.reduce((n, w) => n + w.action_items.filter(a => a.task.trim()).length, 0)}</div></div>
+        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">Agenda items</div><div className="text-lg font-semibold text-slate-800">{agendaCount}</div></div>
+        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">Open follow-ups</div><div className="text-lg font-semibold text-slate-800">{openFollowUps}</div></div>
+        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">Tasks → Taskmandu</div><div className="text-lg font-semibold text-slate-800">{usedTasks.length}</div></div>
+        <div className="rounded-lg border border-slate-200 bg-white p-3"><div className="text-xs text-slate-500">Subtasks to create</div><div className="text-lg font-semibold text-slate-800">{usedTasks.reduce((n, w) => n + w.action_items.filter(a => a.task.trim()).length, 0)}</div></div>
       </div>
       <TaskmanduPreview items={workItems} projects={projects} loaded={projectsLoaded} employeeNames={employees.map((e) => e.name)} />
     </div>}
@@ -394,12 +394,12 @@ function WorkItemWizard({ initial, copy, startPaste = false, note, onCancel, onS
 
 /** Live answer to "what will happen to this project name?" */
 function ProjectHint({ name, projects, loaded }: { name: string; projects: Project[]; loaded: boolean }) {
-  if (!name.trim()) return <p className="mt-1 text-[11px] text-slate-400">Pick an existing project, or type a new name.</p>;
-  if (!loaded) return <p className="mt-1 text-[11px] text-slate-400">Couldn’t load your projects, so I can’t tell if this one is new.</p>;
+  if (!name.trim()) return <p className="mt-1 text-xs text-slate-400">Pick an existing project, or type a new name.</p>;
+  if (!loaded) return <p className="mt-1 text-xs text-slate-400">Couldn’t load your projects, so I can’t tell if this one is new.</p>;
   const hit = matchProject(name, projects);
   return hit
-    ? <p className="mt-1 text-[11px] text-emerald-700">✓ Existing project “{hit.name}” — its tasks go on that board.</p>
-    : <p className="mt-1 text-[11px] text-amber-700">New project — it is created when you <b>Save as final</b>. Save draft only keeps the name.</p>;
+    ? <p className="mt-1 text-xs text-emerald-700">✓ Existing project “{hit.name}” — its tasks go on that board.</p>
+    : <p className="mt-1 text-xs text-amber-700">New project — it is created when you <b>Save as final</b>. Save draft only keeps the name.</p>;
 }
 
 /** Review step: where each part of a work item ends up in Taskmandu. */
@@ -426,6 +426,6 @@ function TaskmanduPreview({ items, projects, loaded, employeeNames }: { items: M
         <dt className="text-slate-400">Task due</dt><dd>{w.due_date ?? 'not set (Brief uses +1 week)'}</dd>
       </dl>;
     })}
-    <p className="text-[11px] text-slate-400">Action-item due dates stay in the minutes, but Taskmandu subtasks have no due-date field, so they are not sent.</p>
+    <p className="text-xs text-slate-400">Action-item due dates stay in the minutes, but Taskmandu subtasks have no due-date field, so they are not sent.</p>
   </div>;
 }

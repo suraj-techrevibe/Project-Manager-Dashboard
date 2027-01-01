@@ -85,8 +85,8 @@ const tones: Record<Health, { pill: string; bar: string; text: string }> = {
 };
 
 export function HealthPill({ summary }: { summary: Summary }) {
-  if (!summary.health) return summary.reason ? <span className="text-[11px] text-slate-500">{summary.reason}</span> : null;
-  return <span title={summary.reason} className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${tones[summary.health].pill}`}>● {tones[summary.health].text}</span>;
+  if (!summary.health) return summary.reason ? <span className="text-xs text-slate-500">{summary.reason}</span> : null;
+  return <span title={summary.reason} className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${tones[summary.health].pill}`}>● {tones[summary.health].text}</span>;
 }
 
 export function ProgressBar({ summary }: { summary: Summary }) {

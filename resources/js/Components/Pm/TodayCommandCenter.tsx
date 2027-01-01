@@ -146,7 +146,7 @@ function JumpNav({ items }: { items: { id: string; label: string; badge?: number
       {items.map((i) => (
         <button key={i.id} type="button" onClick={() => document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:border-indigo-300 hover:text-indigo-700">
-          {i.label}{i.badge ? <span className="ml-1.5 rounded-full bg-rose-100 px-1.5 text-[10px] font-semibold text-rose-700">{i.badge}</span> : null}
+          {i.label}{i.badge ? <span className="ml-1.5 rounded-full bg-rose-100 px-1.5 text-xs font-semibold text-rose-700">{i.badge}</span> : null}
         </button>
       ))}
     </nav>
@@ -178,7 +178,7 @@ function TaskRow({ c, onOpen, onNudge, extra, compact }: { c: CcCard; onOpen: ()
   if (compact) {
     return (
       <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
-        <div className="text-[15px] font-medium leading-snug text-slate-900">{t.title}</div>
+        <div className="text-sm font-medium leading-snug text-slate-900">{t.title}</div>
         <div className="mt-1.5 text-xs text-slate-500">
           <span className="font-medium text-slate-600">{t.project_name ?? 'Standalone'}</span> · {t.assignee ?? 'Unassigned'}
         </div>
@@ -200,7 +200,7 @@ function TaskRow({ c, onOpen, onNudge, extra, compact }: { c: CcCard; onOpen: ()
   return (
     <div className="flex min-w-0 flex-col items-stretch gap-3 rounded-xl border border-slate-100 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:p-3.5">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px] font-medium text-slate-900">{t.title}</div>
+        <div className="truncate text-sm font-medium text-slate-900">{t.title}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
           <span className="font-medium text-slate-600">{t.project_name ?? 'Standalone'}</span>
           <span>·</span>
@@ -225,7 +225,7 @@ function AssignRow({ title, meta, staff, onOpen, onAssign }: { title: string; me
   return (
     <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-3.5 shadow-sm">
       <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <div className="truncate text-[15px] font-medium text-slate-900">{title}</div>
+        <div className="truncate text-sm font-medium text-slate-900">{title}</div>
         <div className="truncate text-xs text-slate-500">{meta}</div>
       </button>
       <select defaultValue="" onChange={(e) => e.target.value && onAssign(e.target.value)} className="max-w-44 rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs">
@@ -406,10 +406,10 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
               { label: p.since ? `Done since ${p.since.label}` : 'Done recently', value: String(p.since?.completed.count ?? 0), sub: p.since?.tracked ? `${p.since.created.count} new tasks` : 'fills in after 2nd sync', filter: 'done_since' },
             ].map((m) => (
               <button key={m.label} type="button" onClick={() => p.onShowTaskList(m.filter)} className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-left transition hover:bg-white/10">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{m.label}</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">{m.label}</div>
                 <div className="mt-0.5 text-2xl font-bold tabular-nums text-white">{m.value}</div>
-                <div className="truncate text-[11px] text-slate-400">{m.sub}</div>
-                <div className="mt-1 text-[10px] font-semibold text-indigo-200">View filtered tasks →</div>
+                <div className="truncate text-xs text-slate-400">{m.sub}</div>
+                <div className="mt-1 text-xs font-semibold text-indigo-200">View filtered tasks →</div>
               </button>
             ))}
           </div>
@@ -566,7 +566,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
               return (
                 <div key={r.id} className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="truncate text-[15px] font-semibold text-slate-900">{r.name}</span>
+                    <span className="truncate text-sm font-semibold text-slate-900">{r.name}</span>
                     <span className={`text-lg font-bold tabular-nums ${txt}`}>{r.score}</span>
                   </div>
                   <div className="mt-2 h-2.5 rounded-full bg-slate-100">
@@ -617,7 +617,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
                       <div className="absolute top-1/2 h-3 -translate-y-1/2 rounded bg-indigo-500/80" style={{ left: 0, width: `${Math.max(8, pr.tasks.length ? (done / pr.tasks.length) * 100 : 0)}%` }} />
                       <div className="absolute inset-y-0 border-l-2 border-dashed border-rose-400" style={{ left: `${pct(Date.now())}%` }} />
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+                    <div className="mt-1 flex justify-between text-xs text-slate-400">
                       <span>{new Date(start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                       <span>{new Date(end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
                     </div>

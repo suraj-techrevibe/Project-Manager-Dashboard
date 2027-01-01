@@ -91,7 +91,7 @@ function ActionCard({ a, onConfirm, onCancel }: { a: AssistantAction; onConfirm:
   return (
     <div className={`mt-2 rounded-xl border p-3 ${tone}`}>
       <div className="flex items-start gap-2">
-        <span className="mt-0.5 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 ring-1 ring-inset ring-indigo-100">{TOOL_NAME[a.tool] ?? a.tool}</span>
+        <span className="mt-0.5 rounded-md bg-white px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-indigo-700 ring-1 ring-inset ring-indigo-100">{TOOL_NAME[a.tool] ?? a.tool}</span>
         <p className="min-w-0 flex-1 text-sm font-medium text-slate-900">{a.summary}</p>
       </div>
 
@@ -114,7 +114,7 @@ function ActionCard({ a, onConfirm, onCancel }: { a: AssistantAction; onConfirm:
           <>
             <button type="button" onClick={onConfirm} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700">Confirm</button>
             <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-            <span className="text-[11px] text-slate-400">Nothing changes until you confirm.</span>
+            <span className="text-xs text-slate-400">Nothing changes until you confirm.</span>
           </>
         )}
         {a.status === 'running' && <span className="text-xs text-slate-500">Applying…</span>}
@@ -139,10 +139,10 @@ export function EngineBadge({ engine, model }: { engine?: AssistantEngine; model
   if (!engine || !ENGINE[engine]) return null;
   return (
     <div className="inline-flex max-w-full flex-wrap items-center gap-2">
-      <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${ENGINE[engine].tone}`} title={`Answered by ${ENGINE[engine].label}`}>
+      <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset ${ENGINE[engine].tone}`} title={`Answered by ${ENGINE[engine].label}`}>
         {ENGINE[engine].label}
       </span>
-      {model && <span className="break-all text-[10px] text-slate-500">Model: <code className="font-mono">{model}</code></span>}
+      {model && <span className="break-all text-xs text-slate-500">Model: <code className="font-mono">{model}</code></span>}
     </div>
   );
 }
@@ -205,7 +205,7 @@ export function ChatBody({ active, compact = false }: { active: boolean; compact
             <div className={`mt-4 grid gap-4 ${compact ? '' : 'sm:grid-cols-2'}`}>
               {groups.map((g) => (
                 <div key={g.title}>
-                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{g.title}</div>
+                  <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">{g.title}</div>
                   <div className="space-y-1.5">
                     {g.items.map((s) => (
                       <button
@@ -240,7 +240,7 @@ export function ChatBody({ active, compact = false }: { active: boolean; compact
                 {m.tools && m.tools.length > 0 && (
                   <div className="mb-1.5 flex flex-wrap gap-1">
                     {m.tools.filter((t) => TOOL_LABEL[t]).map((t) => (
-                      <span key={t} className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200">{TOOL_LABEL[t]}</span>
+                      <span key={t} className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-inset ring-slate-200">{TOOL_LABEL[t]}</span>
                     ))}
                   </div>
                 )}
@@ -257,7 +257,7 @@ export function ChatBody({ active, compact = false }: { active: boolean; compact
                     <button type="button" onClick={() => void runAll(m)} className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700">
                       Confirm all {m.actions!.filter((a) => a.status === 'pending').length}
                     </button>
-                    <span className="text-[11px] text-slate-400">or review each one below</span>
+                    <span className="text-xs text-slate-400">or review each one below</span>
                   </div>
                 )}
                 {m.actions?.map((a) => (
@@ -311,7 +311,7 @@ export function ChatBody({ active, compact = false }: { active: boolean; compact
             <Icon name="send" className="h-4 w-4" />
           </button>
         </div>
-        {!compact && <p className="mt-1.5 px-1 text-[11px] text-slate-400">Enter to send · Shift+Enter for a new line. Always check a change before you confirm it.</p>}
+        {!compact && <p className="mt-1.5 px-1 text-xs text-slate-400">Enter to send · Shift+Enter for a new line. Always check a change before you confirm it.</p>}
       </form>
     </>
   );

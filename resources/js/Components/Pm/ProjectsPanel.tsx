@@ -239,7 +239,7 @@ export default function ProjectsPanel({
 
         {sortedFiltered.length > 0 && (
           <>
-            <div className="hidden grid-cols-[minmax(12rem,2.2fr)_6rem_minmax(8rem,1.4fr)_minmax(7rem,1fr)_8rem] gap-3 border-y border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-slate-400 md:grid">
+            <div className="hidden grid-cols-[minmax(12rem,2.2fr)_6rem_minmax(8rem,1.4fr)_minmax(7rem,1fr)_8rem] gap-3 border-y border-slate-100 bg-slate-50/60 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-400 md:grid">
               <span>Project</span><span>Status</span><span>Progress</span><span>Needs attention</span><span className="text-right">Manager</span>
             </div>
             <ul className="divide-y divide-slate-100">
@@ -258,7 +258,7 @@ export default function ProjectsPanel({
                       </span>
                       <span className="justify-self-end md:justify-self-start"><Badge className={projectStatusColors[p.status]}>{p.status}</Badge></span>
                       <span className="col-span-2 md:col-span-1">
-                        <span className="mb-1 block text-[11px] text-slate-500">{progress.done} of {progress.total} tasks done ({progress.pct}%)</span>
+                        <span className="mb-1 block text-xs text-slate-500">{progress.done} of {progress.total} tasks done ({progress.pct}%)</span>
                         <ProgressBar pct={progress.pct} />
                       </span>
                       <span className="col-span-2 flex flex-wrap items-center gap-1.5 md:col-span-1">

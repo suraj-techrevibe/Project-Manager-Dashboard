@@ -14,7 +14,7 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">{SOURCE_LABEL[item.source]}</span>
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{SOURCE_LABEL[item.source]}</span>
             {mark && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${mark === 'New' ? 'bg-sky-100 text-sky-800' : 'bg-red-100 text-red-800'}`}>{mark}</span>}
             <StatusBadge item={item} />
             <ReasonTags item={item} />

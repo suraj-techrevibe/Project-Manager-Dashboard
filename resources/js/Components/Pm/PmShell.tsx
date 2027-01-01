@@ -86,7 +86,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSheet) => void }) {
   const { open: aiOpen, unread, pending } = useAssistant();
   const badge = pending > 0 ? pending : unread;
-  const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium transition ${on ? 'bg-white/20 text-white' : 'text-indigo-100 hover:bg-white/10 hover:text-white'}`;
+  const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-medium transition ${on ? 'bg-white/20 text-white' : 'text-indigo-100 hover:bg-white/10 hover:text-white'}`;
   return (
     <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-indigo-500/60 bg-indigo-700 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-64">
       <div className="grid grid-cols-4 items-end">
@@ -101,7 +101,7 @@ function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSh
         </button>
         <button type="button" onClick={() => setAssistantOpen(!aiOpen)} aria-pressed={aiOpen} aria-label={badge > 0 ? `PM assistant, ${badge} waiting` : 'PM assistant'} title="PM assistant (Ctrl+/)" className={slot(aiOpen)}>
           <span className="relative"><Icon name="spark" className="h-5 w-5" />
-            {badge > 0 && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-indigo-700">{badge > 9 ? '9+' : badge}</span>}
+            {badge > 0 && <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-xs font-bold leading-none text-white ring-2 ring-indigo-700">{badge > 9 ? '9+' : badge}</span>}
           </span>Assistant
         </button>
       </div>
@@ -114,7 +114,7 @@ function NavItems({ page, attention, onGo }: { page: PmPage; attention: number; 
     <nav aria-label="Company operations sections" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {GROUPS.map((group) => (
         <div key={group.title}>
-          <div className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{group.title}</div>
+          <div className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">{group.title}</div>
           <ul className="space-y-0.5">
             {group.keys.map((key) => {
               const p = PM_PAGES.find((item) => item.key === key)!;
@@ -137,7 +137,7 @@ function NavItems({ page, attention, onGo }: { page: PmPage; attention: number; 
                   >
                     <Icon name={PM_LOOK[key].icon} className={`h-[18px] w-[18px] shrink-0 ${on ? 'text-indigo-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
                     <span className="min-w-0 flex-1 truncate">{p.label}</span>
-                    {badge > 0 && <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">{badge}</span>}
+                    {badge > 0 && <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-xs font-semibold leading-none text-white">{badge}</span>}
                   </a>
                 </li>
               );
@@ -157,7 +157,7 @@ function Brand() {
       </span>
       <div className="min-w-0 leading-tight">
         <div className="truncate text-sm font-semibold text-slate-900">Company Operations</div>
-        <div className="text-[11px] text-slate-500">Project management</div>
+        <div className="text-xs text-slate-500">Project management</div>
       </div>
     </div>
   );
@@ -210,7 +210,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
   }, [drawer]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="pm-app min-h-screen text-slate-900">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
         <Brand />

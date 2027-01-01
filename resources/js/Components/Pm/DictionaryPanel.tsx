@@ -138,7 +138,7 @@ function CategoryCard({ label, terms, openTasks, onChanged }: { label: RuleLabel
                 {t.term}
               </button>
               {t.matches !== null && t.matches > 0 && (
-                <span className="rounded-full bg-white/70 px-1.5 text-[10px] font-medium" title={`Matches ${t.matches} open task${t.matches === 1 ? '' : 's'}`}>
+                <span className="rounded-full bg-white/70 px-1.5 text-xs font-medium" title={`Matches ${t.matches} open task${t.matches === 1 ? '' : 's'}`}>
                   {t.matches}
                 </span>
               )}
@@ -157,7 +157,7 @@ function CategoryCard({ label, terms, openTasks, onChanged }: { label: RuleLabel
           ))}
           {terms.length === 0 && <li className="text-xs text-slate-400">No keywords yet.</li>}
         </ul>
-        <p className="mt-2 text-[11px] text-slate-400">Click a tag to turn it on or off. The number is how many open tasks it matches.</p>
+        <p className="mt-2 text-xs text-slate-400">Click a tag to turn it on or off. The number is how many open tasks it matches.</p>
       </div>
 
       <div className="border-t border-slate-100 p-3">
@@ -179,7 +179,7 @@ function CategoryCard({ label, terms, openTasks, onChanged }: { label: RuleLabel
         </div>
         {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
         {preview && <PreviewBox preview={preview} onClose={() => setPreview(null)} />}
-        <p className="mt-1.5 text-[11px] text-slate-400">{openTasks} open tasks are checked against these rules.</p>
+        <p className="mt-1.5 text-xs text-slate-400">{openTasks} open tasks are checked against these rules.</p>
       </div>
     </div>
   );
@@ -288,18 +288,18 @@ function ReviewRow({ task, onChanged, known }: { task: CategoryReviewTask; onCha
     <li className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <div className="text-sm font-medium text-slate-800">{task.url ? <a href={task.url} target="_blank" rel="noreferrer" className="hover:underline">{task.title}</a> : task.title}</div>
-        <div className="text-[11px] text-slate-500">
+        <div className="text-xs text-slate-500">
           {task.assignee ?? 'Unassigned'} · {task.project_name ?? 'No project'} · {task.status}
         </div>
         {task.description && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500"><Linkify>{task.description}</Linkify></div>}
         {!task.override && task.reason && (
-          <div className="mt-0.5 text-[11px] text-amber-700">
+          <div className="mt-0.5 text-xs text-amber-700">
             {task.reason}
             {task.suggested ? ` · suggested: ${task.suggested}` : ''}
           </div>
         )}
-        {task.override && <div className="mt-0.5 text-[11px] text-slate-500">Automatic result: {task.auto_category}</div>}
-        {learnMsg && <div className="mt-1 text-[11px] text-emerald-700">{learnMsg}</div>}
+        {task.override && <div className="mt-0.5 text-xs text-slate-500">Automatic result: {task.auto_category}</div>}
+        {learnMsg && <div className="mt-1 text-xs text-emerald-700">{learnMsg}</div>}
         {learn && (
           <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 p-2">
             <p className="text-xs font-medium text-indigo-900">Saved as {learn.category}. Teach the dictionary so similar tasks sort themselves? Tick the words that mean {learn.category}:</p>
@@ -426,7 +426,7 @@ export default function DictionaryPanel() {
         )}
       </Section>
 
-      <p className="text-[11px] text-slate-400">
+      <p className="text-xs text-slate-400">
         <Pill>Private</Pill> Rules and corrections are stored only in this dashboard. Categories are a guide based on task titles and descriptions; hours elsewhere are Taskmandu estimates, not timesheets.
       </p>
     </div>

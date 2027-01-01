@@ -13,7 +13,7 @@ export function MediaPreview({ text }: { text: string }) {
           <li key={a.url} className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
             <a href={a.url} target="_blank" rel="noreferrer" title={a.name} className="block">
               {img ? <MediaImg url={a.url} name={a.name} className="h-24 w-full object-cover" /> : <div className="flex h-24 items-center justify-center text-2xl text-slate-400">📄</div>}
-              <div className="truncate px-2 py-1 text-[11px] text-slate-600">{a.name}</div>
+              <div className="truncate px-2 py-1 text-xs text-slate-600">{a.name}</div>
             </a>
           </li>
         );

@@ -17,7 +17,7 @@ interface Props {
   onAsk: (text: string) => void;
 }
 
-const Heading = ({ children }: { children: string }) => <div className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{children}</div>;
+const Heading = ({ children }: { children: string }) => <div className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-slate-400">{children}</div>;
 const rowCls = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none disabled:opacity-50';
 
 /** Ctrl/⌘+K palette: jump to a section, a project or a task already loaded by the dashboard. */
@@ -56,7 +56,7 @@ export default function QuickSearch({ open, query, onQuery, onClose, tasks, proj
             placeholder="Search tasks, projects or jump to a section…"
             className="w-full border-0 bg-transparent p-0 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"
           />
-          <button type="button" onClick={onClose} className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-slate-50">
+          <button type="button" onClick={onClose} className="rounded border border-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-50">
             Esc
           </button>
         </div>

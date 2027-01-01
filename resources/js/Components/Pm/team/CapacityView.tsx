@@ -138,7 +138,7 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
           <p className="text-xs text-slate-500">Estimated hours on tasks due by Friday (overdue included), against {workload[0].capacity ?? 40}h a week. Heaviest first.</p>
         </div>
 
-        <div className="hidden grid-cols-[minmax(9rem,1.2fr)_minmax(10rem,2fr)_4rem_4rem_4rem_7rem] items-center gap-3 border-b border-slate-100 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-slate-400 md:grid">
+        <div className="hidden grid-cols-[minmax(9rem,1.2fr)_minmax(10rem,2fr)_4rem_4rem_4rem_7rem] items-center gap-3 border-b border-slate-100 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-400 md:grid">
           <span>Person</span><span>This week</span><span className="text-right">Open</span><span className="text-right">Overdue</span><span className="text-right">Blocked</span><span className="text-right">Status</span>
         </div>
 
@@ -172,16 +172,16 @@ export default function CapacityView({ workload, onOpenInvestigations }: { workl
                   <span className="hidden text-right text-sm tabular-nums text-slate-800 md:block">{w.open}</span>
                   <span className={`hidden text-right text-sm tabular-nums md:block ${w.overdue ? 'font-semibold text-red-600' : 'text-slate-300'}`}>{w.overdue || '–'}</span>
                   <span className={`hidden text-right text-sm tabular-nums md:block ${w.blocked ? 'font-semibold text-amber-600' : 'text-slate-300'}`}>{w.blocked || '–'}</span>
-                  <span className="justify-self-end"><span className={`rounded px-2 py-0.5 text-[11px] font-medium ${style.pill}`}>{style.label}</span></span>
+                  <span className="justify-self-end"><span className={`rounded px-2 py-0.5 text-xs font-medium ${style.pill}`}>{style.label}</span></span>
                 </button>
 
                 {isOpen && (
                   <div className="space-y-3 border-t border-slate-100 px-4 pb-4 pt-3 text-sm">
                     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      <div><dt className="text-[11px] text-slate-500">Open tasks</dt><dd className="font-semibold text-slate-900">{w.open}{w.subtasks ? <span className="font-normal text-slate-500"> + {w.subtasks} sub-tasks</span> : null}</dd></div>
-                      <div><dt className="text-[11px] text-slate-500">All open work</dt><dd className="font-semibold text-slate-900">{fmtHours(w.hours ?? 0)}h</dd></div>
-                      <div><dt className="text-[11px] text-slate-500">Due today</dt><dd className="font-semibold text-slate-900">{w.due_today ?? 0}</dd></div>
-                      <div><dt className="text-[11px] text-slate-500">No estimate</dt><dd className="font-semibold text-slate-900">{w.no_estimate ?? 0}</dd></div>
+                      <div><dt className="text-xs text-slate-500">Open tasks</dt><dd className="font-semibold text-slate-900">{w.open}{w.subtasks ? <span className="font-normal text-slate-500"> + {w.subtasks} sub-tasks</span> : null}</dd></div>
+                      <div><dt className="text-xs text-slate-500">All open work</dt><dd className="font-semibold text-slate-900">{fmtHours(w.hours ?? 0)}h</dd></div>
+                      <div><dt className="text-xs text-slate-500">Due today</dt><dd className="font-semibold text-slate-900">{w.due_today ?? 0}</dd></div>
+                      <div><dt className="text-xs text-slate-500">No estimate</dt><dd className="font-semibold text-slate-900">{w.no_estimate ?? 0}</dd></div>
                     </dl>
                     {sumHours(all) > 0 && (
                       <div className="grid gap-4 sm:grid-cols-2">

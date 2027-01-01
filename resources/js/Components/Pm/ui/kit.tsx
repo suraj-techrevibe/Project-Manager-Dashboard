@@ -284,7 +284,7 @@ export function JumpNav({ items }: { items: JumpItem[] }) {
             >
               {i.label}
               {i.count !== undefined && i.count !== '' && (
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${on ? 'bg-indigo-100 text-indigo-700' : toneSoft[i.tone ?? 'neutral']}`}>{i.count}</span>
+                <span className={`rounded-full px-1.5 py-0.5 text-xs leading-none ${on ? 'bg-indigo-100 text-indigo-700' : toneSoft[i.tone ?? 'neutral']}`}>{i.count}</span>
               )}
             </button>
           );
@@ -372,9 +372,9 @@ export function StatTile({
   const t = tileTone[tone];
   const body = (
     <>
-      <div className={`text-[11px] font-semibold uppercase tracking-wide ${active ? 'text-indigo-100' : 'text-slate-500'}`}>{label}</div>
+      <div className={`text-xs font-semibold uppercase tracking-wide ${active ? 'text-indigo-100' : 'text-slate-500'}`}>{label}</div>
       <div className={`mt-0.5 font-semibold tabular-nums ${size === 'lg' ? 'text-4xl' : 'text-2xl'} ${active ? 'text-white' : t.value}`}>{value}</div>
-      {hint && <div className={`mt-0.5 text-[11px] ${active ? 'text-indigo-100' : 'text-slate-400'}`}>{hint}</div>}
+      {hint && <div className={`mt-0.5 text-xs ${active ? 'text-indigo-100' : 'text-slate-400'}`}>{hint}</div>}
     </>
   );
   const cls = `rounded-xl border p-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition sm:p-4 ${active ? 'border-indigo-600 bg-indigo-600 shadow-md' : t.idle}`;

@@ -233,7 +233,7 @@ function WorkloadView({
               { label: 'Need category review', value: String(reviewCount), onClick: reviewCount > 0 ? () => visitPm('dictionary') : undefined },
             ].map((m) => (
               <div key={m.label} className="rounded-lg bg-slate-50 px-3 py-2">
-                <div className="text-[11px] text-slate-500">{m.label}</div>
+                <div className="text-xs text-slate-500">{m.label}</div>
                 {m.onClick ? (
                   <button onClick={m.onClick} className="text-lg font-semibold text-indigo-700 hover:underline" title="Open the Dictionary tab to review these tasks">
                     {m.value}
@@ -294,7 +294,7 @@ function WorkloadView({
           </div>
 
           {narrowed && (
-            <p className="mb-2 text-[11px] text-slate-500">
+            <p className="mb-2 text-xs text-slate-500">
               {loading ? 'Applying filter…' : `Showing only ${category ? `${category} tasks` : 'tasks'}${project ? ` in ${projects.find((p) => p.id === project)?.name ?? 'this business'}` : ''}. Capacity bars count just these tasks.`}
             </p>
           )}
@@ -327,14 +327,14 @@ function WorkloadView({
                     >
                       <span className="w-36 shrink-0 truncate text-sm text-slate-800">
                         {w.name}
-                        {w.designation && <span className="block truncate text-[11px] text-slate-400">{w.designation}</span>}
+                        {w.designation && <span className="block truncate text-xs text-slate-400">{w.designation}</span>}
                       </span>
 
                       <span className="hidden min-w-0 flex-1 sm:block">
                         <span className="block h-2 overflow-hidden rounded-full bg-slate-100">
                           <span className={`block h-full rounded-full ${style.bar}`} style={{ width: `${Math.min(100, pct)}%` }} />
                         </span>
-                        <span className="mt-0.5 block text-[11px] text-slate-500">
+                        <span className="mt-0.5 block text-xs text-slate-500">
                           {hasHours ? (
                             <>
                               {w.used_hours ?? w.week_hours ?? 0}h of {cap}h this week · {w.hours}h open in total
@@ -349,14 +349,14 @@ function WorkloadView({
                         </span>
                       </span>
 
-                      <span className="shrink-0 text-right text-[11px] text-slate-500">
+                      <span className="shrink-0 text-right text-xs text-slate-500">
                         {w.open} open
                         {w.overdue > 0 && <span className="text-red-600"> · {w.overdue} overdue</span>}
                         {w.blocked > 0 && <span className="text-amber-600"> · {w.blocked} blocked</span>}
                         {(w.no_estimate ?? 0) > 0 && <span className="text-slate-400"> · {w.no_estimate} no estimate</span>}
                       </span>
 
-                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${style.pill}`}>{style.label}</span>
+                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${style.pill}`}>{style.label}</span>
                     </button>
 
                     {w.open === 0 && (
@@ -402,7 +402,7 @@ function WorkloadView({
             </div>
           )}
 
-          <p className="mt-2 text-[11px] text-slate-400">
+          <p className="mt-2 text-xs text-slate-400">
             Hours = plan allocations plus open Taskmandu work due this week (overdue and in-progress included; tasks without an estimate count as an assumed default). Target capacity is {capacity}h/week
             (set PM_WEEKLY_CAPACITY_HOURS). Categories come from the Dictionary tab and are a guide, not timesheets.
             {unknown > 0 && ` ${unknown} open task${unknown === 1 ? ' has' : 's have'} no estimate, so loads may be understated.`}

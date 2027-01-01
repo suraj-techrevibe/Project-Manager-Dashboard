@@ -171,7 +171,7 @@ ${rawBrief.trim()}`;
         <button type="button" className={primary} disabled={!editable || parsing || !rawBrief.trim()} onClick={() => void parseBrief()}>
           {parsing ? 'Parsing requirements…' : 'Parse and create proposed tasks'}
         </button>
-        <span className="text-[11px] text-slate-500">Nothing is sent to Taskmandu at this stage.</span>
+        <span className="text-xs text-slate-500">Nothing is sent to Taskmandu at this stage.</span>
       </div>
 
       {notice && <p role="status" className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{notice}</p>}

@@ -222,10 +222,10 @@ export default function PlanTree(props: PlanTreeProps) {
                 <div className="space-y-2">{suggestions.map((work, wi) => <div key={wi} className="rounded-lg bg-indigo-50/50 p-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">{work.title}</p><p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{work.description}</p></div>
-                    <span className="text-[11px] text-slate-500">{priorityLabel(work.priority || 'medium')}</span>
+                    <span className="text-xs text-slate-500">{priorityLabel(work.priority || 'medium')}</span>
                   </div>
                   {work.acceptance_criteria?.length ? <ul className="mt-2 list-disc pl-4 text-xs text-slate-600">{work.acceptance_criteria.map((criterion, ci) => <li key={ci}>{criterion}</li>)}</ul> : null}
-                  {work.dependencies && <p className="mt-1 text-[11px] text-slate-500">Dependency: {work.dependencies}</p>}
+                  {work.dependencies && <p className="mt-1 text-xs text-slate-500">Dependency: {work.dependencies}</p>}
                   {['approved','in_progress'].includes(p.status) && <button type="button" className={small+' mt-2'} onClick={() => setDispatch({ plan: p, phaseIndex: i, suggestion: work })}>Create this task in Taskmandu ↗</button>}
                 </div>)}</div>
               </div>}

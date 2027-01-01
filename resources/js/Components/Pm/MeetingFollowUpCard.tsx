@@ -85,7 +85,7 @@ function Row({ item }: { item: FollowUpItem }) {
 
   return (
     <li className="flex items-start gap-2 py-2">
-      <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${TONE[item.state]}`}>{LABEL[item.state]}</span>
+      <span className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${TONE[item.state]}`}>{LABEL[item.state]}</span>
       <div className="min-w-0 flex-1">
         <div className="text-sm text-slate-800">
           {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="hover:underline">{item.requirement}</a> : item.requirement}

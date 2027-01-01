@@ -5,7 +5,7 @@ import { NumField, muted } from './shared';
 import type { PlanApi } from './usePlanManager';
 
 const Bar = ({ p }: { p: number }) => <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${p}% of budget used`}><div className="h-1.5" style={{ width: `${Math.min(100, p)}%`, background: tone(p) }} /></div>;
-const Cell = ({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) => <div className="min-w-[8rem]"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-sm font-semibold tabular-nums ${warn ? 'text-red-700' : 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>;
+const Cell = ({ label, value, note, warn }: { label: string; value: string; note?: string; warn?: boolean }) => <div className="min-w-[8rem]"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-sm font-semibold tabular-nums ${warn ? 'text-red-700' : 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>;
 
 /** Labour cost against budget for one project. An ongoing business is held to a monthly budget; a client job to its one fixed budget. */
 /** A closed money box: one line that says where the budget stands, and opens for the detail. */
@@ -31,7 +31,7 @@ export function ProjectMoney({ api, ctx, pid, plan, ym, collapsible }: { api: Pl
       {plan && <Cell label="This week" value={money(week.cost)} note={hr(week.hours)} />}
       <Cell label={client ? 'Planned, whole project' : `${label} so far`} value={money(used)} note={client ? hr(whole.hours) : hr(month.hours)} />
       <div className="min-w-[12rem] flex-1">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{client ? 'Project budget' : 'Monthly budget'}</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{client ? 'Project budget' : 'Monthly budget'}</p>
         {budget > 0 && !editing ? <><p className={`text-sm font-semibold tabular-nums ${p > 100 ? 'text-red-700' : 'text-slate-900'}`}>{money(budget - used)} {budget - used >= 0 ? 'left' : 'over'} <span className="font-normal text-slate-500">· {p}% of {money(budget)}</span> <button type="button" className="ml-1 text-xs font-normal text-indigo-700 underline" onClick={() => setEditing(true)}>Change</button></p><Bar p={p} /></>
           : <label className="flex items-center gap-2 text-xs text-slate-600">{budget > 0 ? 'NPR' : `No ${client ? '' : 'monthly '}budget yet. NPR`}<NumField aria-label={client ? 'Project budget' : 'Monthly budget'} className="w-32 !py-1" value={budget} onCommit={(n) => { setBudget(n); setEditing(false); }} /></label>}
       </div>

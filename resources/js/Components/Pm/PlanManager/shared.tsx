@@ -15,7 +15,7 @@ export const muted = 'text-xs text-slate-500';
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => <section className={`${card} ${className}`}>{children}</section>;
 export const H2 = ({ children }: { children: ReactNode }) => <h2 className="text-base font-semibold tracking-tight text-slate-900">{children}</h2>;
 export const Stat = ({ label, value, note, tone }: { label: string; value: ReactNode; note?: ReactNode; tone?: string }) => (
-  <div className={card}><p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-2xl font-semibold tabular-nums ${tone ?? 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>
+  <div className={card}><p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p><p className={`text-2xl font-semibold tabular-nums ${tone ?? 'text-slate-900'}`}>{value}</p>{note && <p className={muted}>{note}</p>}</div>
 );
 export const HEALTH: { key: string; label: string; color: string }[] = [
   { key: 'done', label: 'Completed', color: '#059669' },
@@ -38,7 +38,7 @@ export function HealthBar({ hours, cap, compact }: { hours: Record<string, numbe
       <div className="flex h-full">{HEALTH.map((h) => hours[h.key] > 0 && <div key={h.key} style={{ width: pct(hours[h.key]), background: h.color }} />)}</div>
       {cap !== undefined && cap > 0 && <div className="absolute inset-y-0 w-0.5 bg-slate-900/70" style={{ left: pct(cap) }} title={`Capacity ${Math.round(cap * 10) / 10}h`} />}</div>
     <div className="mt-1 h-1 overflow-hidden rounded-full bg-slate-200"><div className="h-1 bg-emerald-500" style={{ width: plan > 0 ? `${Math.min(100, (pushed / plan) * 100)}%` : '0%' }} /></div>
-    {!compact && <p className="mt-1 text-[11px] text-slate-500">{HEALTH.filter((h) => hours[h.key] > 0).map((h) => <span key={h.key} className="mr-2 inline-flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: h.color }} />{h.label} {Math.round(hours[h.key] * 10) / 10}h</span>)}<span className="mr-2">· Pushed {plan > 0 ? Math.round((pushed / plan) * 100) : 0}% of plan</span></p>}
+    {!compact && <p className="mt-1 text-xs text-slate-500">{HEALTH.filter((h) => hours[h.key] > 0).map((h) => <span key={h.key} className="mr-2 inline-flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: h.color }} />{h.label} {Math.round(hours[h.key] * 10) / 10}h</span>)}<span className="mr-2">· Pushed {plan > 0 ? Math.round((pushed / plan) * 100) : 0}% of plan</span></p>}
   </div>;
 }
 export const Bar = ({ pct, color = '#4f46e5' }: { pct: number; color?: string }) => <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-2" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>;
@@ -56,7 +56,7 @@ const STATE_CLS: Record<Shown, string> = {
 export const LABEL: Record<Shown, string> = { backlog: 'Backlog', planned: 'Planned', progress: 'In progress', done: 'Done', archived: 'Archived', cancelled: 'Cancelled', todo: 'To do' };
 export const StatePill = ({ ctx, t }: { ctx: Ctx; t: Task }) => { const k = shown(ctx, t); return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATE_CLS[k]}`}>{LABEL[k]}</span>; };
 /** One badge for the whole journey: Not pushed, or the live Taskmandu stage (so you know what not to push again). */
-export const LabelBadge = ({ t, plan }: { t: Task; plan?: { label?: import('../../../lib/pmPlan').Label } }) => { const k = LABELS.find((x) => x.key === labelOf(t, plan))!; return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${k.cls}`} title={k.key === 'important' ? 'Important: directed work' : 'Regular: filler, moved out first when Important work arrives'}>{k.name}</span>; };
+export const LabelBadge = ({ t, plan }: { t: Task; plan?: { label?: import('../../../lib/pmPlan').Label } }) => { const k = LABELS.find((x) => x.key === labelOf(t, plan))!; return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${k.cls}`} title={k.key === 'important' ? 'Important: directed work' : 'Regular: filler, moved out first when Important work arrives'}>{k.name}</span>; };
 export const StagePill = ({ ctx, t }: { ctx: Ctx; t: Task }) => { const k = stage(ctx, t); if (k === 'cancelled') return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">Cancelled</span>; const s = STAGES.find((x) => x.key === k)!;
   return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.cls}`} title={k === 'unpushed' ? 'Not in Taskmandu yet' : !t.tmid ? 'Found in Taskmandu with the same title. It will be linked, never created again.' : 'Already in Taskmandu, it will not be pushed again'}>{k === 'unpushed' ? s.label : `✓ ${s.label}${!t.tmid ? ' · matched' : ''}`}</span>; };
 export const SentPill = ({ ctx, t }: { ctx: Ctx; t: Task }) => {

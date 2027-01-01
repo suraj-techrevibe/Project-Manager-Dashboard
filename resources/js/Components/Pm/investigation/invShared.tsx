@@ -25,7 +25,7 @@ export function Field({ label, hint, children, className = '' }: { label: string
     <label className={`block text-xs font-medium text-slate-600 ${className}`}>
       {label}
       <div className="mt-1 font-normal">{children}</div>
-      {hint && <div className="mt-0.5 text-[11px] font-normal text-slate-400">{hint}</div>}
+      {hint && <div className="mt-0.5 text-xs font-normal text-slate-400">{hint}</div>}
     </label>
   );
 }

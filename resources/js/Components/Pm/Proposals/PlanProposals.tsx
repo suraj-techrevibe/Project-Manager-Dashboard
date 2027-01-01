@@ -42,7 +42,7 @@ const words = (s: string) => s.replace(/_/g, ' ');
 
 function Section({ title, text }: { title: string; text?: string | null }) {
   if (!text?.trim()) return null;
-  return <div className="mt-2"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{title}</p><p className="whitespace-pre-wrap break-words text-sm text-slate-800"><Linkify>{text}</Linkify></p></div>;
+  return <div className="mt-2"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</p><p className="whitespace-pre-wrap break-words text-sm text-slate-800"><Linkify>{text}</Linkify></p></div>;
 }
 
 /** The proposal template for one plan, used on screen and in the printed report. */
@@ -56,7 +56,7 @@ function PlanDocument({ plan, onEditTask }: { plan: PmOperationPlan; onEditTask?
     <Section title="Expected outcomes" text={plan.expected_outcomes}/>
     <Section title="Resources" text={plan.resource_requirements}/>
     <Section title="Risks" text={plan.risks}/>
-    <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tasks ({tasks.length})</p>
+    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Tasks ({tasks.length})</p>
     {tasks.length === 0 ? <p className="text-sm text-slate-500">No tasks yet.</p> : <table className="mt-1 w-full table-fixed text-left text-xs">
       <thead className="text-slate-500"><tr><th className="py-1">Task</th><th className="w-24">Owner</th><th className="w-24">Due</th><th className="w-12">Hours</th><th className="w-20">Status</th>{onEditTask && <th className="w-12"/>}</tr></thead>
       <tbody>{tasks.map((t, i) => <tr key={t.id} className="break-inside-avoid border-t border-slate-100 align-top">

@@ -10,5 +10,5 @@ export function Pill({ value }: { value: string }) {
     : ['high', 'changes_requested', 'submitted_for_approval', 'paused'].includes(value) ? 'bg-amber-50 text-amber-800'
     : ['approved', 'completed', 'in_progress'].includes(value) ? 'bg-emerald-50 text-emerald-700'
     : 'bg-slate-100 text-slate-600';
-  return <span className={`inline-flex rounded-full px-2 py-1 text-[11px] font-semibold ${tone}`}>{statusLabel(value)}</span>;
+  return <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${tone}`}>{statusLabel(value)}</span>;
 }

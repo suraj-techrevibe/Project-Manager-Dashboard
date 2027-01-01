@@ -4,7 +4,7 @@ import type { CategoryHours, TaskCategory } from '@/types/pm';
 /** Small coloured label for one category. Reusable on any task row. */
 export function CategoryBadge({ category, className = '' }: { category: TaskCategory; className?: string }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${CATEGORY_STYLE[category].chip} ${className}`}>
+    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${CATEGORY_STYLE[category].chip} ${className}`}>
       {CATEGORY_STYLE[category].label}
     </span>
   );
@@ -28,7 +28,7 @@ export function CategoryBar({ hours, unit = 'h', legend = true }: { hours: Parti
           })}
       </div>
       {legend && (
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
           {CATEGORIES.map((c) => (
             <span key={c} className="inline-flex items-center gap-1">
               <span className={`h-2 w-2 rounded-sm ${CATEGORY_STYLE[c].dot}`} />

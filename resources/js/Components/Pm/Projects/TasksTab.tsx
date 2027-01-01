@@ -234,7 +234,7 @@ function TaskCard({
       {task.tags.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1">
           {task.tags.slice(0, 3).map((tag) => (
-            <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{tag}</span>
+            <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{tag}</span>
           ))}
         </div>
       )}
@@ -248,9 +248,9 @@ function TaskCard({
           {task.assignedToId.slice(0, 3).map((id) => (
             <Avatar key={id} name={nameFor(id)} size="h-5 w-5 text-[9px] ring-2 ring-white" />
           ))}
-          {task.assignedToId.length > 3 && <span className="pl-2 text-[10px] text-slate-400">+{task.assignedToId.length - 3}</span>}
+          {task.assignedToId.length > 3 && <span className="pl-2 text-xs text-slate-400">+{task.assignedToId.length - 3}</span>}
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+        <div className="flex items-center gap-2 text-xs text-slate-400">
           {sub.total > 0 && <span title="Sub-tasks done">☑ {sub.done}/{sub.total}</span>}
           {task.comments.length > 0 && <span title="Comments">💬 {task.comments.length}</span>}
         </div>

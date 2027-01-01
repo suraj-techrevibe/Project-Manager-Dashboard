@@ -33,7 +33,7 @@ export function ProjectsView({ api, ctx, go }: Props) {
     return <Card>
       <div className="flex items-start justify-between gap-2"><div className="min-w-0">
         <h3 className="break-words text-base font-semibold text-slate-900">{pr.name}</h3>
-        <p className={muted}><span className="mr-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">{pr.kind ?? 'internal'}</span>{pr.client_name ? `${pr.client_name} · ` : ''}{pr.estimate_hours ? `Whole project estimate ${hr(pr.estimate_hours)} · ` : ''}{live.length} tasks · {hr(h)} task estimate · {isClient(pr) ? `${money(c)}${pr.budget ? ` · ${u}% of ${money(pr.budget)} budget` : ''}` : money_()}</p></div>
+        <p className={muted}><span className="mr-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-slate-600">{pr.kind ?? 'internal'}</span>{pr.client_name ? `${pr.client_name} · ` : ''}{pr.estimate_hours ? `Whole project estimate ${hr(pr.estimate_hours)} · ` : ''}{live.length} tasks · {hr(h)} task estimate · {isClient(pr) ? `${money(c)}${pr.budget ? ` · ${u}% of ${money(pr.budget)} budget` : ''}` : money_()}</p></div>
         <Menu label={`More actions for ${pr.name}`} items={[{ label: 'Edit project', onSelect: () => go({ v: 'pedit', id: pr.id }) }, { label: 'Proposal', onSelect: () => go({ v: 'proposal', id: pr.id }) }, { label: 'Delete project', onSelect: () => remove(pr), danger: true }]} /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2"><AddTask api={api} ctx={ctx} pid={pr.id} onDraft={onDraft} /><PlanAll api={api} ctx={ctx} pid={pr.id} /></div>
       <div className="mt-2">{ts.map((t) => { const k = shown(ctx, t); const P = ctx.people.find((p) => p.id === t.who);

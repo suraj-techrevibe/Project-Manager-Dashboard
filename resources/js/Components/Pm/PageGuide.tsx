@@ -29,7 +29,7 @@ export function GuideButton({ guide, title }: { guide: PageGuideContent | undefi
           <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-600">How to use this page</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">How to use this page</p>
                 <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">✕</button>
