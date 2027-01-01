@@ -150,8 +150,35 @@ textarea[rows='1'] {
     /* Sections and item cards. */
     .pm-checkin details { padding: 0.5rem; }
     .pm-checkin details li { padding: 0.5rem; }
+    /* Seven tiles: four across, the last one (hours) takes two, so they fit in two rows. */
+    .pm-checkin .pm-tiles:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .pm-checkin .pm-tiles:has(> :nth-child(7)) > *:last-child { grid-column: span 2; }
+    .pm-checkin .pm-tiles > * > div:nth-child(2) { font-size: 1.25rem; font-weight: 700; }
+    /* Discussed / Fixed / Note: three full-width buttons that are easy to tap. */
+    .pm-checkin .pm-ticks { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+    .pm-checkin .pm-ticks > * { display: flex; min-height: 2.75rem; align-items: center; justify-content: center; border: 1px solid #cbd5e1; border-radius: 0.5rem; font-size: 0.8125rem; font-weight: 600; text-decoration: none; }
+    .pm-checkin .pm-ticks > label:has(input:checked) { border-color: #4f46e5; background: #eef2ff; color: #3730a3; }
     /* Date range: label on its own line, the two dates side by side. */
     .pm-checkin .pm-due { display: grid; width: 100%; grid-template-columns: 1fr auto 1fr; }
     .pm-checkin .pm-due > select, .pm-checkin .pm-due > label, .pm-checkin .pm-due > button { grid-column: 1 / -1; }
     .pm-checkin .pm-due > input { width: 100%; min-width: 0; }
+}
+
+/* ---- Check-in: the two things to look at first sit on dark ink. ---- */
+.pm-app main .pm-checkin .pm-hero { background: #121829; border-color: #121829; }
+.pm-app main .pm-checkin .pm-hero h2 { color: #fff; }
+.pm-app main .pm-checkin .pm-hero p, .pm-app main .pm-checkin .pm-hero p span { color: #e2e8f0; }
+.pm-app main .pm-checkin .pm-hero div > span.uppercase { color: #94a3b8; }
+.pm-app main .pm-checkin details.pm-focus { background: #121829; border-color: #121829; }
+.pm-app main .pm-checkin details.pm-focus > summary { color: #fff; font-size: 1rem; }
+.pm-app main .pm-checkin details.pm-focus > summary span, .pm-app main .pm-checkin details.pm-focus > p { color: #cbd5e1; }
+.pm-app main .pm-checkin details.pm-focus > ul > li:not(.bg-white) { border-color: #334155; color: #cbd5e1; }
+
+/* A light blur of the page behind popups and slide-out panels. Colours and design are unchanged. */
+[role="dialog"].fixed.inset-0:not(#modal):not(:has(> .absolute.inset-0)),
+[role="dialog"].fixed.inset-0 > .absolute.inset-0,
+#modal > .absolute.inset-0,
+#modal > * > .absolute.inset-0 {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
 }

@@ -29,7 +29,7 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
             {last && <span>· {last}</span>}
           </div>
         </div>
-        <div className="flex items-center gap-3 text-xs text-slate-700">
+        <div className="pm-ticks flex items-center gap-3 text-xs text-slate-700">
           <label className="inline-flex cursor-pointer items-center gap-1.5">
             <input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={!!tick?.discussed_at} onChange={(e) => onTick(item, { discussed: e.target.checked })} /> Discussed
           </label>
@@ -50,8 +50,8 @@ function Row({ item, tick, onTick, onJump, onOpen, show, mark }: { item: Checkin
   );
 }
 
-export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, marks, hideDiscussed, hideCompleted = false, hideReview = false, collapsed = false, total }: {
-  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; hideReview?: boolean; collapsed?: boolean; total?: number;
+export default function RiskList({ title, hint, items, ticks, onTick, onJump, onOpen, show, marks, hideDiscussed, hideCompleted = false, hideReview = false, collapsed = false, total, focus = false }: {
+  title: string; hint?: string; items: CheckinItem[]; ticks: TickMap; onTick: TickFn; onJump: JumpFn; onOpen?: OpenFn; show: 'person' | 'project'; marks?: Record<string, string>; hideDiscussed: boolean; hideCompleted?: boolean; hideReview?: boolean; collapsed?: boolean; total?: number; focus?: boolean;
 }) {
   const f = useContext(FilterContext);
   const base = sortItems(items.filter((i) => passesFilter(i, f, ticks[i.key])), f.sort);
@@ -69,7 +69,7 @@ export default function RiskList({ title, hint, items, ticks, onTick, onJump, on
 
   // Every section folds. `collapsed` only sets how it starts.
   return (
-    <details open={!collapsed} className="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+    <details open={!collapsed} className={`rounded-xl border border-slate-200 bg-slate-50/50 p-3 ${focus ? 'pm-focus' : ''}`}>
       <summary className="cursor-pointer text-sm font-semibold text-slate-900">{title} <span className="font-normal text-slate-500">({count})</span></summary>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       {list}

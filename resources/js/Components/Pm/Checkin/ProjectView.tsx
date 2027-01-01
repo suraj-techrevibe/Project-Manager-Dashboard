@@ -12,7 +12,7 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
   const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, marks: d.marks, show: 'person' as const };
   return (
     <div className="space-y-4">
-      <header className="rounded-xl border border-slate-200 bg-white p-4">
+      <header className="pm-hero rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold text-slate-900">{project.name}</h2>
           <LevelBadge level={project.level} weight={project.weight} /> <Trend delta={d.delta} />
@@ -33,9 +33,9 @@ export default function ProjectView({ project, ticks, onTick, onJump, onOpen, hi
           <RiskList {...common} hideReview={tile === 'in_qa' ? false : common.hideReview} title={TILE_LABEL[tile]} items={rows} />
         </>;
       })() : <>
+      <RiskList {...common} focus title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
       <Changes view="project" card={project} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${project.name}`} items={project.risky} ticks={ticks} who="project" all={allItems(project)} />
-      <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={project.risky} />
       <RiskList {...common} title="Working on" hint="Status In Progress." items={workingOn(project)} />
       <RiskList {...common} title="In review / QA" hint="Waiting for review. Also in the QA Center; kept out of the risky list." items={project.qa} collapsed />
       <RiskList {...common} title="Waiting on them (not late yet)" items={project.waiting} />

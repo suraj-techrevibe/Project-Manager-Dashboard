@@ -12,7 +12,7 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
   const common = { ticks, onTick, onJump, onOpen, hideDiscussed, hideCompleted, hideReview, marks: d.marks, show: 'project' as const };
   return (
     <div className="space-y-4">
-      <header className="rounded-xl border border-slate-200 bg-white p-4">
+      <header className="pm-hero rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold text-slate-900">{person.name}</h2>
           <LevelBadge level={person.level} weight={person.weight} /> <Trend delta={d.delta} />
@@ -34,9 +34,9 @@ export default function TeamView({ person, ticks, onTick, onJump, onOpen, hideDi
           <RiskList {...common} hideReview={tile === 'in_qa' ? false : common.hideReview} title={TILE_LABEL[tile]} items={rows} />
         </>;
       })() : <>
+      <RiskList {...common} focus title="Riskiest first" hint="Highest risk score on top, oldest first." items={person.risky} />
       <Changes view="team" card={person} seen={seen} ticks={ticks} onSeen={onSeen} onReset={onReset} />
       <AgendaBox heading={`Talking agenda for ${person.name}`} items={person.risky} ticks={ticks} who="person" all={allItems(person)} />
-      <RiskList {...common} title="Riskiest first" hint="Highest risk score on top, oldest first." items={person.risky} />
       <RiskList {...common} title="Working on" hint="Status In Progress." items={workingOn(person)} />
       <RiskList {...common} title="In review / QA" hint="Waiting for review. Also in the QA Center; kept out of the risky list." items={person.qa} collapsed />
       <RiskList {...common} title="Waiting on them (not late yet)" items={person.waiting} />
