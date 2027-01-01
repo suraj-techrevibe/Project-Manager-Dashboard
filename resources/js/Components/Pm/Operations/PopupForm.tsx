@@ -7,8 +7,8 @@ export default function PopupForm({ title, dirty, saving, saveLabel = 'Save', er
   onSave: () => void; onClose: () => void; children: ReactNode;
 }) {
   const close = () => { if (!saving && (!dirty || window.confirm('Discard your changes?'))) onClose(); };
-  return <Modal show maxWidth="xl" onClose={close}>
-    <form className="flex max-h-[calc(100dvh-1.5rem)] flex-col sm:max-h-[85dvh]" onSubmit={e => { e.preventDefault(); if (!saving) onSave(); }}>
+  return <Modal show drawer onClose={close}>
+    <form className="flex h-full flex-col" onSubmit={e => { e.preventDefault(); if (!saving) onSave(); }}>
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5 sm:px-5">
         <h3 className="min-w-0 truncate font-semibold text-slate-900">{title}</h3>
         <button type="button" aria-label="Close" className="px-2 text-xl leading-none text-slate-400 hover:text-slate-700" onClick={close}>×</button>

@@ -11,11 +11,14 @@ export default function Modal({
     show = false,
     maxWidth = '2xl',
     closeable = true,
+    drawer = false,
     onClose = () => {},
 }: PropsWithChildren<{
     show: boolean;
     maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
     closeable?: boolean;
+    /** Large content: a full-height panel that slides in from the right. */
+    drawer?: boolean;
     onClose: CallableFunction;
 }>) {
     const close = () => {
@@ -37,7 +40,7 @@ export default function Modal({
             <Dialog
                 as="div"
                 id="modal"
-                className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3"
+                className={`fixed inset-0 z-50 flex ${drawer ? 'justify-end' : 'items-center justify-center overflow-y-auto p-3'}`}
                 onClose={close}
             >
                 <TransitionChild
@@ -48,19 +51,19 @@ export default function Modal({
                     leaveFrom="opacity-100"
                     leaveTo="opacity-0"
                 >
-                    <div className="absolute inset-0 bg-gray-500/75" />
+                    <div className="pm-veil absolute inset-0" />
                 </TransitionChild>
 
                 <TransitionChild
                     enter="ease-out duration-300"
-                    enterFrom="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                    enterTo="opacity-100 translate-y-0 sm:scale-100"
+                    enterFrom={drawer ? 'translate-x-full' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'}
+                    enterTo={drawer ? 'translate-x-0' : 'opacity-100 translate-y-0 sm:scale-100'}
                     leave="ease-in duration-200"
-                    leaveFrom="opacity-100 translate-y-0 sm:scale-100"
-                    leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                    leaveFrom={drawer ? 'translate-x-0' : 'opacity-100 translate-y-0 sm:scale-100'}
+                    leaveTo={drawer ? 'translate-x-full' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'}
                 >
                     <DialogPanel
-                        className={`w-full transform overflow-hidden rounded-lg bg-white shadow-xl transition-all ${maxWidthClass}`}
+                        className={`pm-glass w-full transform overflow-hidden shadow-2xl transition-all ${drawer ? 'h-dvh sm:max-w-2xl sm:rounded-l-2xl' : `rounded-xl ${maxWidthClass}`}`}
                     >
                         {children}
                     </DialogPanel>

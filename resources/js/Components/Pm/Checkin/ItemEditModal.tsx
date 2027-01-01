@@ -18,8 +18,8 @@ function Shell({ item, onClose, onSubmit, busy, error, saveLabel = 'Save', child
   item: CheckinItem; onClose: () => void; onSubmit: (e: FormEvent) => void; busy: boolean; error: string | null; saveLabel?: string; children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-3" role="dialog" aria-modal="true" aria-label={`Edit ${SOURCE_LABEL[item.source]}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form onSubmit={onSubmit} className="flex max-h-[92vh] w-full max-w-xl flex-col rounded-2xl bg-white shadow-2xl">
+    <div className="pm-veil fixed inset-0 z-[80] flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label={`Edit ${SOURCE_LABEL[item.source]}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <form onSubmit={onSubmit} className="flex max-h-[92vh] w-full max-w-xl flex-col pm-glass rounded-2xl shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3">
           <div className="min-w-0">
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-slate-600">{SOURCE_LABEL[item.source]}</span>

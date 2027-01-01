@@ -83,6 +83,20 @@ textarea[rows='1'] {
 @keyframes pm-slide { from { transform: translateX(-100%); } }
 @keyframes pm-tick { 50% { transform: scale(1.25); } }
 
+/* ---- Glass and drawers. Not scoped to .pm-app because popups render on <body>. ---- */
+/* The blur sits on the veil only: blur on a panel would trap any popup opened inside it. */
+.pm-veil { background: rgba(18, 24, 41, 0.28); -webkit-backdrop-filter: blur(6px) saturate(140%); backdrop-filter: blur(6px) saturate(140%); }
+.pm-glass { background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(255, 255, 255, 0.65); }
+.pm-glass-soft { background: rgba(244, 245, 248, 0.88); }
+.pm-drawer { display: flex; align-items: stretch; justify-content: flex-end; padding: 0; overflow: hidden; }
+.pm-drawer > * { height: 100dvh; max-height: 100dvh; max-width: min(var(--pm-w, 42rem), 100%); margin: 0; border-radius: 0; overflow-y: auto; }
+@media (min-width: 640px) { .pm-drawer > * { border-radius: 16px 0 0 16px; } }
+@media (prefers-reduced-motion: no-preference) {
+    .pm-drawer > * { animation: pm-in-right 300ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+}
+@keyframes pm-in-right { from { transform: translateX(100%); } }
+@media (prefers-reduced-transparency: reduce) { .pm-glass { background: #fff; } .pm-veil { -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
 @media print {
     .pm-app, .pm-app main .bg-white { background: #fff !important; box-shadow: none !important; }
 }

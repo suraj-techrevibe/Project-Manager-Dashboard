@@ -58,7 +58,7 @@ interface Props {
 export type DockSheet = 'action-list' | 'checklist' | 'guide';
 const SHEET_TITLE: Record<DockSheet, string> = { 'action-list': 'My Action List', checklist: 'Daily Checklist', guide: 'Operations Guide' };
 
-/** A slide-up panel over the current page, with a ✕ in the corner. Esc or a tap on the dark area also closes it. */
+/** A full-height drawer from the right, with a ✕ in the corner. Esc or a tap on the dark area also closes it. */
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -70,9 +70,9 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`absolute inset-0 bg-slate-950/50 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
-      <div className={`absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] w-full max-w-5xl flex-col rounded-t-2xl bg-slate-50 shadow-2xl transition-transform duration-200 ease-out ${shown ? 'translate-y-0' : 'translate-y-full'}`}>
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-t-2xl border-b border-slate-200 bg-white px-4 py-3">
+      <div className={`pm-veil absolute inset-0 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
+      <div className={`pm-glass pm-glass-soft absolute inset-y-0 right-0 flex w-full max-w-3xl flex-col shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none sm:rounded-l-2xl ${shown ? 'translate-x-0' : 'translate-x-full'}`}>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/70 px-4 py-3">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><Icon name="close" className="h-5 w-5" /></button>
         </div>
@@ -88,7 +88,7 @@ function Dock({ active, onOpen }: { active: DockSheet | null; onOpen: (k: DockSh
   const badge = pending > 0 ? pending : unread;
   const slot = (on: boolean) => `relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-xs font-medium transition ${on ? 'bg-white/20 text-white' : 'text-slate-300 hover:bg-white/10 hover:text-white'}`;
   return (
-    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#121829] px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-60">
+    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/15 bg-[#121829]/75 backdrop-blur-xl backdrop-saturate-150 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-6px_20px_rgba(30,27,75,0.25)] lg:left-60">
       <div className="grid grid-cols-4 items-end">
         <button type="button" onClick={() => onOpen('guide')} aria-pressed={active === 'guide'} aria-label="Guide" title="Operations Guide" className={slot(active === 'guide')}>
           <Icon name="book" className="h-5 w-5" />Guide
@@ -212,7 +212,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
   return (
     <div className="pm-app min-h-screen text-slate-900">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#121829] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-[#121829]/90 backdrop-blur-xl lg:flex">
         <Brand />
         <NavItems page={page} attention={attention} />
         <UserCard name={user.name} email={user.email} />
@@ -221,8 +221,8 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
       {/* Mobile / tablet drawer */}
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="absolute inset-0 bg-slate-950/50" onClick={() => setDrawer(false)} />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#121829] shadow-2xl">
+          <div className="pm-veil absolute inset-0" onClick={() => setDrawer(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[#121829]/80 shadow-2xl backdrop-blur-xl">
             <div className="flex items-center justify-between pr-3">
               <Brand />
               <button type="button" aria-label="Close menu" onClick={() => setDrawer(false)} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white">

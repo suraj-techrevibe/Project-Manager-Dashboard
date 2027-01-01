@@ -373,8 +373,8 @@ export default function PlanTree(props: PlanTreeProps) {
         }}
       />;
     })()}
-    {form && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-3" role="dialog" aria-modal="true" aria-label="Business editor">
-      <form onSubmit={saveBusiness} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+    {form && <div className="pm-veil fixed inset-0 z-50 flex items-center justify-center p-3" role="dialog" aria-modal="true" aria-label="Business editor">
+      <form onSubmit={saveBusiness} className="pm-glass w-full max-w-md rounded-2xl p-5 shadow-2xl">
         <h3 className="text-lg font-semibold">{form.id ? 'Edit business' : 'New business'}</h3>
         {formError && <p role="alert" className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>}
         <label className="mt-3 block"><span className={label}>Name *</span><input required maxLength={160} className={field} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}/></label>

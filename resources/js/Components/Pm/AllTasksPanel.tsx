@@ -504,8 +504,8 @@ export default function AllTasksPanel({
         />
       )}
       {activeProject && activeProjectTask && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label={`Task details: ${activeProjectTask.title}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveTask(null); }}>
-          <div className="flex max-h-[94dvh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-slate-50 shadow-2xl">
+        <div className="pm-veil pm-drawer fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={`Task details: ${activeProjectTask.title}`} onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveTask(null); }}>
+          <div className="pm-glass pm-glass-soft flex w-full flex-col overflow-hidden shadow-2xl [--pm-w:68rem]">
             <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
               <div className="min-w-0"><p className="text-xs text-slate-500">{activeProject.name}</p><h2 className="truncate text-sm font-semibold text-slate-900">{activeProjectTask.title}</h2></div>
               <button type="button" onClick={() => setActiveTask(null)} aria-label="Close task details" className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-slate-100">✕</button>
