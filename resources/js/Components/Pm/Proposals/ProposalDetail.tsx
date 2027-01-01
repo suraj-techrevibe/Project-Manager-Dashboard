@@ -36,7 +36,7 @@ export default function ProposalDetail({ proposal: p, onClose, onAct, onEdit, on
   };
   const t = today();
   const fact = (k: string, v: string) => <div><dt className="text-xs text-slate-500">{k}</dt><dd className="text-sm font-semibold text-slate-900">{v}</dd></div>;
-  return <Modal show maxWidth="2xl" onClose={onClose}>
+  return <Modal show maxWidth="xl" onClose={onClose}>
     <div className="flex max-h-[88vh] flex-col">
       <div className={`border-l-8 ${STATUS[p.status].border} flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4`}>
         <div className="min-w-0">

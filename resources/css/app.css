@@ -43,3 +43,9 @@ textarea[rows='1'] {
         scroll-behavior: auto;
     }
 }
+
+/* Popups: long text scrolls inside its box instead of stretching the popup. */
+[role="dialog"] textarea {
+    max-height: min(10rem, 30dvh);
+    overflow-y: auto !important;
+}

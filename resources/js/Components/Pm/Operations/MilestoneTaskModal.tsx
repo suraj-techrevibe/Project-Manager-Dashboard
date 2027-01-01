@@ -22,8 +22,8 @@ export default function MilestoneTaskModal({ projectId, taskId, employees, onRem
   const nameFor = (id: string) => employees.find(e => e.employeeId === id)?.name ?? id;
   const button = 'rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
 
-  return <Modal show maxWidth="2xl" onClose={onClose}>
-    <div className="flex max-h-[85vh] flex-col">
+  return <Modal show maxWidth="xl" onClose={onClose}>
+    <div className="flex max-h-[calc(100dvh-1.5rem)] sm:max-h-[85dvh] flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
         <h3 className="font-semibold text-slate-900">Task</h3>
         <span className="flex gap-2">
