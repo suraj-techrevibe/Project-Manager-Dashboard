@@ -50,43 +50,39 @@ textarea[rows='1'] {
     overflow-y: auto !important;
 }
 
-/* ---- PM theme: hierarchy, layered glass, ambient light. Delete this block to undo the look. ---- */
-.pm-app {
-    position: relative;
-    isolation: isolate;
-    background: #f6f7fb;
-    font-variant-numeric: tabular-nums;
-}
-/* Ambient light: two soft glows fixed behind everything. */
-.pm-app::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-        radial-gradient(48rem 32rem at 8% -8%, rgba(99, 102, 241, 0.16), transparent 70%),
-        radial-gradient(44rem 32rem at 100% 12%, rgba(56, 189, 248, 0.13), transparent 70%),
-        radial-gradient(48rem 36rem at 60% 110%, rgba(167, 139, 250, 0.12), transparent 70%);
-}
-/* Glass cards. No blur on cards: it is slow with many rows and traps dropdown menus. */
+/* ---- PM theme: ink frame, quiet paper, crisp cards. Delete from here down to undo the look. ---- */
+.pm-app { background: #f4f5f8; font-variant-numeric: tabular-nums; }
 .pm-app main :is(.rounded-xl, .rounded-2xl).border.bg-white {
-    background-color: rgba(255, 255, 255, 0.78);
-    border-color: rgba(148, 163, 184, 0.22);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(49, 46, 129, 0.18);
+    border-color: #e4e7ee;
+    box-shadow: 0 1px 2px rgba(18, 24, 41, 0.05), 0 12px 28px -20px rgba(18, 24, 41, 0.28);
 }
-/* Blur only on the fixed layers. */
-.pm-app > aside,
 .pm-app header.sticky {
-    background-color: rgba(255, 255, 255, 0.72);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    backdrop-filter: blur(16px) saturate(1.4);
+    background-color: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
 }
-/* Hierarchy: headings and large numbers lead. */
-.pm-app main :is(h1, h2, h3) { letter-spacing: -0.01em; color: #0f172a; }
-.pm-app main .text-2xl { font-weight: 700; letter-spacing: -0.02em; }
+.pm-app main :is(h1, h2, h3) { letter-spacing: -0.012em; }
+.pm-app main .text-2xl { font-weight: 700; letter-spacing: -0.022em; }
+
+/* ---- Motion: short, and only to show that something arrived or changed. ---- */
+@media (prefers-reduced-motion: no-preference) {
+    /* "backwards" leaves no transform behind, so fixed popups inside the page keep working. */
+    .pm-app main > * { animation: pm-rise 240ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+    .pm-app [role="progressbar"] > * { transform-origin: left; animation: pm-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+    .pm-app [role="dialog"] { animation: pm-fade 180ms ease-out backwards; }
+    .pm-app [role="dialog"] > aside { animation: pm-slide 240ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+    .pm-app :is(button, [role="button"]) { transition: transform 120ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+    .pm-app :is(button, [role="button"]):active { transform: scale(0.97); }
+    .pm-app input[type="checkbox"]:checked { animation: pm-tick 240ms ease-out; }
+    .pm-app main tbody tr { transition: background-color 140ms ease; }
+}
+.pm-app main tbody tr:hover { background-color: rgba(79, 70, 229, 0.045); }
+@keyframes pm-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pm-grow { from { transform: scaleX(0); } }
+@keyframes pm-fade { from { opacity: 0; } }
+@keyframes pm-slide { from { transform: translateX(-100%); } }
+@keyframes pm-tick { 50% { transform: scale(1.25); } }
 
 @media print {
     .pm-app, .pm-app main .bg-white { background: #fff !important; box-shadow: none !important; }
-    .pm-app::before { display: none; }
 }
