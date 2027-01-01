@@ -252,7 +252,7 @@ export default function PmShell({ page, attention = 0, onOpenSearch, businesses 
                 value={businessId}
                 onChange={(e) => onBusinessChange(e.target.value)}
                 aria-label="Project"
-                className={`max-w-[11rem] rounded-lg border py-1.5 pl-2.5 pr-8 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 sm:max-w-[14rem] ${
+                className={`max-w-[6rem] truncate rounded-lg min-[400px]:max-w-[7.5rem] border py-1.5 pl-2.5 pr-8 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 sm:max-w-[14rem] ${
                   businessId === 'all' ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-indigo-300 bg-indigo-50 text-indigo-800'
                 }`}
               >

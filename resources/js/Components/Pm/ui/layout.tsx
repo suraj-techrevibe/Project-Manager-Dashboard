@@ -8,17 +8,19 @@ export type PageTab<K extends string> = { key: K; label: ReactNode; title?: stri
 export function PageBar<K extends string = string>({ label, tabs, value, onChange, primary, menu, menuLabel = 'More actions' }: {
   label: string; tabs?: PageTab<K>[]; value?: K; onChange?: (k: K) => void; primary?: ReactNode; menu?: MenuItem[]; menuLabel?: string;
 }) {
+  // Many tabs do not fit beside the buttons on a phone, so the buttons get their own row there.
+  const stack = (tabs?.length ?? 0) > 3;
   return (
-    <div className="flex items-end justify-between gap-2 border-b border-slate-200">
+    <div className={`flex items-end justify-between gap-2 border-b border-slate-200 ${stack ? 'flex-col-reverse sm:flex-row' : ''}`}>
       {tabs ? (
-        <div role="tablist" aria-label={label} className="-mb-px flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div role="tablist" aria-label={label} className={`-mb-px flex min-w-0 gap-1 overflow-x-auto ${stack ? 'w-full sm:w-auto' : ''} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
           {tabs.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={value === t.key} title={t.title} onClick={() => onChange?.(t.key)}
               className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium sm:px-4 ${value === t.key ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t.label}</button>
           ))}
         </div>
       ) : <h2 className="py-2.5 text-sm font-semibold text-slate-800">{label}</h2>}
-      <div className="mb-1.5 flex shrink-0 items-center gap-2">
+      <div className={`mb-1.5 flex shrink-0 items-center gap-2 ${stack ? 'self-end sm:self-auto' : ''}`}>
         {primary}
         {menu && menu.length > 0 && <Menu label={menuLabel} items={menu} />}
       </div>
