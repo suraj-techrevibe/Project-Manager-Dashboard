@@ -8,6 +8,8 @@ import axios from 'axios';
 let pending = 0;
 let lastAction = -10000;
 let timer: number | undefined;
+let idle: number | undefined;
+let busy = false; // true from the first request of an action until it has been quiet for a moment
 let box: HTMLDivElement | null = null;
 
 const mount = () => {
@@ -31,13 +33,21 @@ const show = (on: boolean) => {
 };
 
 const start = () => {
+    pending++;
+    window.clearTimeout(idle);
+    if (busy) return;
+    busy = true;
     // A short delay, so instant requests do not flash.
-    if (++pending === 1) timer = window.setTimeout(() => show(true), 150);
+    timer = window.setTimeout(() => show(true), 150);
 };
 const stop = () => {
     if (--pending > 0) return;
-    window.clearTimeout(timer);
-    if (box) show(false);
+    // Wait a little: a save is usually followed by a reload of the list, which is part of the same action.
+    idle = window.setTimeout(() => {
+        busy = false;
+        window.clearTimeout(timer);
+        if (box) show(false);
+    }, 500);
 };
 
 const acted = () => { lastAction = Date.now(); };
@@ -47,7 +57,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter') acted(); },
 const send = axios.getAdapter(axios.defaults.adapter);
 axios.defaults.adapter = async (config) => {
     const read = (config.method ?? 'get').toLowerCase() === 'get';
-    if (read && Date.now() - lastAction > 800) return send(config);
+    if (read && !busy && Date.now() - lastAction > 800) return send(config);
     start();
     try {
         return await send(config);
