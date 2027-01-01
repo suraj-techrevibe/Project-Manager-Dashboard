@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import PromptTab from './Operations/PromptTab';
 import StrategicRoadmapWorkspace from './Operations/StrategicRoadmapWorkspace';
 import PlanProposals from './Proposals/PlanProposals';
 
-const tabs = [['roadmap', 'Goals & plans'], ['proposals', 'Proposals']] as const;
+const tabs = [['roadmap', 'Goals & plans'], ['proposals', 'Proposals'], ['prompt', 'Prompt']] as const;
 
 /**
  * Strategic roadmap and proposals for the boss and business owners, one at a time.
@@ -31,5 +32,6 @@ export default function BossOperationsWorkspace() {
     {/* Both stay mounted so switching tabs does not lose an unsaved form. */}
     <div hidden={tab !== 'roadmap'}><StrategicRoadmapWorkspace /></div>
     <div hidden={tab !== 'proposals'}><PlanProposals active={tab === 'proposals'} focusPlan={focusPlan} /></div>
+    {tab === 'prompt' && <PromptTab />}
   </div>;
 }

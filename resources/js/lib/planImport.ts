@@ -61,24 +61,6 @@ Notes:
 <how to test it, anything else>
 Subtasks:
 - <step> | <owner, or blank> | YYYY-MM-DD
-
-# SYSTEM: <system name, e.g. Customer portal>
-Type: admin_dashboard
-Purpose:
-<what the system is for and who uses it>
-
-## SCREEN: <sidebar item / screen / page title>
-Description:
-<what users see here>
-Requirements:
-<functions, fields, actions, permissions, validations>
-
-References:
-- https://example.com | title | what to take from it
-Ideas:
-- <idea>
-Discussion:
-<decisions and open points>
 `;
 
 export const GOAL_TEMPLATE = `Title: <goal title>
@@ -156,12 +138,12 @@ Discussion:
 `;
 
 export function buildAiPrompt(businessNames: string[], today: string): string {
-  return `You are helping me plan work in my project-management app. It has Goals, Plans (phases under a goal), Tasks and System designs (admin dashboards or websites).
+  return `You are helping me plan work in my project-management app. It has Goals, Plans (phases under a goal), Tasks (admin dashboards or websites).
 
 STEP 1 - DISCUSS. Talk it through with me first. Ask one or two questions at a time until you understand: which business this is for, the goals, the plans (phases) under each goal, the tasks in each plan, and any system (admin dashboard or website) that needs designing. Do NOT write the template yet. When I say "create the forms", go to step 2.
 
 STEP 2 - OUTPUT. Reply with ONE code block containing the template below, completely filled in. Rules:
-- Keep the exact headings and field names. Repeat the GOAL / PLAN / TASK / SYSTEM / SCREEN blocks as many times as needed. Delete any block or field that does not apply. Do not add other fields.
+- Keep the exact headings and field names. Repeat the GOAL / PLAN / TASK blocks as many times as needed. Delete any block or field that does not apply. Do not add other fields.
 - A PLAN belongs to the GOAL above it. A TASK belongs to the PLAN above it. A SCREEN belongs to the SYSTEM above it.
 - BUSINESS must be exactly one of: ${businessNames.length ? businessNames.join(' | ') : '(none set up yet)'}, or blank.
 - Dates are YYYY-MM-DD. Today is ${today}. Leave a date out if it is unknown. Never invent one.
