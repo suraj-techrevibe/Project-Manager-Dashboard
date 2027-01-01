@@ -347,7 +347,7 @@ export default function StrategicRoadmapWorkspace() {
           <button className={smallClass} onClick={()=>void copyPlan(p)}>Duplicate</button>
         </div>
         {open[key] && <div className="space-y-1 border-t border-slate-100 px-3 py-2 pl-8 text-sm text-slate-600">
-          {full.objective && <p className="whitespace-pre-wrap break-words">{full.objective}</p>}
+          {full.objective && <p className="whitespace-pre-wrap break-words"><Linkify>{full.objective}</Linkify></p>}
           {items.map((m, i) => <p key={m.id}>{i + 1}. {m.title} <span className="text-xs text-slate-500">· {m.status.replaceAll('_',' ')}{m.task_details?.owner_name ? ` · ${m.task_details.owner_name}` : ''}</span></p>)}
         </div>}
       </div>;
