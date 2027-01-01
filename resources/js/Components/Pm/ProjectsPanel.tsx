@@ -6,6 +6,7 @@ import TasksPage from './TasksPage';
 import type { AllTask } from './AllTasksPanel';
 import { setUrlParams, useUrlParam } from '../../lib/urlState';
 import { PROJECT_STATUSES } from '../../types/pm';
+import { FilterBar, PageBar } from './ui/layout';
 import { EmptyState, Pill, SortSelect, StatTile, btnChip, btnPrimary, btnSecondary, compareDates, type SortOption } from './ui/kit';
 import ProjectWorkspace, { ColorPicker } from './Projects/ProjectWorkspace';
 import {
@@ -202,13 +203,9 @@ export default function ProjectsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200">
-        {workspaceNav}
-        <div className="mb-1.5 flex items-center gap-2">
-          <button onClick={load} disabled={loading} className={btnSecondary}>{loading ? 'Loading…' : 'Refresh'}</button>
-          <button onClick={() => setShowNew(true)} className={btnPrimary}>+ New project</button>
-        </div>
-      </div>
+      <PageBar label="Projects workspace" tabs={[{ key: 'projects', label: 'Projects' }, { key: 'tasks', label: 'All tasks' }]} value={workspaceView} onChange={setWorkspaceView}
+        primary={<button onClick={() => setShowNew(true)} className={btnPrimary}>+ New project</button>}
+        menu={[{ label: loading ? 'Loading…' : 'Refresh', disabled: loading, onSelect: () => void load() }]} />
 
       <ErrorNote message={error} />
 
@@ -220,13 +217,13 @@ export default function ProjectsPanel({
       </div>
 
       <section id="projects-list" className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search projects or managers…" aria-label="Search projects"
-            className="min-w-[10rem] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-          <div className="flex flex-wrap gap-1.5">
-            {(['All', ...PROJECT_STATUSES] as const).map((st) => <button key={st} onClick={() => setStatusFilter(st)} className={btnChip(statusFilter === st)}>{st}</button>)}
-          </div>
-          <SortSelect value={sort} onChange={setSort} options={PROJECT_SORTS} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+        <div className="border-b border-slate-100 p-3">
+          <FilterBar search={search} onSearch={setSearch} placeholder="Search projects or managers" active={(statusFilter !== 'All' ? 1 : 0) + (risk !== 'all' ? 1 : 0)} onClear={clearFilters}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['All', ...PROJECT_STATUSES] as const).map((st) => <button key={st} onClick={() => setStatusFilter(st)} className={btnChip(statusFilter === st)}>{st}</button>)}
+              <span className="ml-auto"><SortSelect value={sort} onChange={setSort} options={PROJECT_SORTS} className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700" /></span>
+            </div>
+          </FilterBar>
         </div>
         <div className="flex items-center justify-between px-4 py-2 text-xs text-slate-500">
           <span>{filtersOn ? `Showing ${filtered.length} of ${projects.length} projects` : `${projects.length} project${projects.length === 1 ? '' : 's'}`}</span>

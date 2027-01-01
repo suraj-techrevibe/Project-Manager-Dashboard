@@ -39,6 +39,7 @@ export default function Modal({
         <Transition show={show} leave="duration-200">
             <Dialog
                 as="div"
+                data-pm-drawer={drawer || undefined}
                 id="modal"
                 className={`fixed inset-0 z-50 flex ${drawer ? 'justify-end' : 'items-center justify-center overflow-y-auto p-3'}`}
                 onClose={close}
@@ -56,14 +57,14 @@ export default function Modal({
 
                 <TransitionChild
                     enter="ease-out duration-300"
-                    enterFrom={drawer ? 'translate-x-full' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'}
-                    enterTo={drawer ? 'translate-x-0' : 'opacity-100 translate-y-0 sm:scale-100'}
+                    enterFrom={drawer ? '' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'}
+                    enterTo={drawer ? '' : 'opacity-100 translate-y-0 sm:scale-100'}
                     leave="ease-in duration-200"
-                    leaveFrom={drawer ? 'translate-x-0' : 'opacity-100 translate-y-0 sm:scale-100'}
-                    leaveTo={drawer ? 'translate-x-full' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'}
+                    leaveFrom={drawer ? '' : 'opacity-100 translate-y-0 sm:scale-100'}
+                    leaveTo={drawer ? '' : 'opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95'}
                 >
                     <DialogPanel
-                        className={`pm-glass w-full transform overflow-hidden shadow-2xl transition-all ${drawer ? 'h-dvh sm:max-w-2xl sm:rounded-l-2xl' : `rounded-xl ${maxWidthClass}`}`}
+                        className={`pm-glass w-full transform overflow-hidden shadow-2xl transition-all ${drawer ? 'pm-drawer-panel h-dvh sm:max-w-2xl sm:rounded-l-2xl' : `rounded-xl ${maxWidthClass}`}`}
                     >
                         {children}
                     </DialogPanel>

@@ -5,6 +5,8 @@ import { TaskComposerModal } from './TaskComposer';
 import { pmApi } from '../../lib/pmApi';
 import { TASK_STATUSES } from '../../types/pm';
 import { EmptyState, Pill, SortSelect, btnChip, btnSecondary, compareDates, type SortOption, type Tone } from './ui/kit';
+import { FilterBar } from './ui/layout';
+import Menu from './Operations/Menu';
 import MultiSelect from './ui/MultiSelect';
 import { resolveEmployeeName, useEmployees } from './Projects/ui';
 
@@ -326,14 +328,12 @@ export default function AllTasksPanel({
           <h3 className="text-base font-semibold tracking-tight text-slate-900">All tasks</h3>
           <p className="text-xs text-slate-500">Every task from your Taskmandu projects with its sub-tasks, plus standalone tasks.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => setCreateOpen(true)} className={btnSecondary}>+ New task</button>
-          <button type="button" onClick={() => { setOpenMap({}); setExpandAll(true); }} className={btnSecondary}>
-            Expand all
-          </button>
-          <button type="button" onClick={() => { setOpenMap({}); setExpandAll(false); }} className={btnSecondary}>
-            Collapse all
-          </button>
+          <Menu label="More task actions" items={[
+            { label: 'Expand all', onSelect: () => { setOpenMap({}); setExpandAll(true); } },
+            { label: 'Collapse all', onSelect: () => { setOpenMap({}); setExpandAll(false); } },
+          ]} />
         </div>
       </div>
 
@@ -354,21 +354,18 @@ export default function AllTasksPanel({
         ))}
       </div>
 
-      <div className="grid gap-2 border-b border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <input
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            reset();
-          }}
-          placeholder="Search tasks and sub-tasks…"
-          className={`${field} sm:col-span-2 lg:col-span-1`}
-        />
-        <MultiSelect label="Projects" allLabel="All projects" options={projects} value={project} onChange={(v) => { setProject(v); reset(); }} className={field} />
-        <MultiSelect label="Staff" allLabel="All staff" options={staffNames} value={staff} onChange={(v) => { setStaff(v); reset(); }} className={field} />
-        <MultiSelect label="Statuses" allLabel="All statuses" options={statuses} value={status} onChange={(v) => { setStatus(v); reset(); }} className={field} />
-        <MultiSelect label="Priorities" allLabel="All priorities" options={priorities} value={priority} onChange={(v) => { setPriority(v); reset(); }} className={field} />
-        <SortSelect value={sort} onChange={(v) => { setSort(v); reset(); }} options={TASK_SORTS} className={field} />
+      <div className="border-b border-slate-100 p-4">
+        <FilterBar search={search} onSearch={(v) => { setSearch(v); reset(); }} placeholder="Search tasks and sub-tasks"
+          active={[project, staff, status, priority].filter((x) => x.length).length}
+          onClear={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); reset(); }}>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            <MultiSelect label="Projects" allLabel="All projects" options={projects} value={project} onChange={(v) => { setProject(v); reset(); }} className={field} />
+            <MultiSelect label="Staff" allLabel="All staff" options={staffNames} value={staff} onChange={(v) => { setStaff(v); reset(); }} className={field} />
+            <MultiSelect label="Statuses" allLabel="All statuses" options={statuses} value={status} onChange={(v) => { setStatus(v); reset(); }} className={field} />
+            <MultiSelect label="Priorities" allLabel="All priorities" options={priorities} value={priority} onChange={(v) => { setPriority(v); reset(); }} className={field} />
+            <SortSelect value={sort} onChange={(v) => { setSort(v); reset(); }} options={TASK_SORTS} className={field} />
+          </div>
+        </FilterBar>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-slate-500">

@@ -39,7 +39,7 @@ export default function AssistantBubble() {
           role="dialog"
           aria-label="PM assistant"
           onKeyDown={onPanelKey}
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-[min(640px,calc(100dvh-9rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/85 shadow-2xl backdrop-blur-xl sm:right-6 sm:w-[400px]"
+          className="pm-rise-panel pm-bottom fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-3 z-40 flex h-[min(640px,calc(100dvh-9rem))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-white/70 bg-white/85 shadow-2xl backdrop-blur-xl sm:right-6 sm:w-[400px]"
         >
           <header className="flex items-center gap-2.5 border-b border-slate-100 bg-white px-3 py-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100">

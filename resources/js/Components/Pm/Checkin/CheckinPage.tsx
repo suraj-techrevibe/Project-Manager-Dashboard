@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PageBar } from '../ui/layout';
 import { pmApi } from '@/lib/pmApi';
 import { CHECKIN_NAME } from '@/lib/pmNav';
-import { btnChip, btnSecondary, EmptyState, Notice } from '../ui/kit';
+import { btnSecondary, EmptyState, Notice } from '../ui/kit';
 import ProjectView from './ProjectView';
 import RiskList from './RiskList';
 import TeamView from './TeamView';
@@ -90,15 +91,8 @@ export default function CheckinPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2" role="tablist" aria-label={`${CHECKIN_NAME} view`}>
-          <button role="tab" aria-selected={view === 'team'} className={btnChip(view === 'team')} onClick={() => setView('team')}>By team</button>
-          <button role="tab" aria-selected={view === 'project'} className={btnChip(view === 'project')} onClick={() => setView('project')}>By project</button>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <button className={btnSecondary} onClick={() => void load()} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button>
-        </div>
-      </div>
+      <PageBar label={`${CHECKIN_NAME} view`} tabs={[{ key: 'team', label: 'By team' }, { key: 'project', label: 'By project' }]} value={view} onChange={setView}
+        menu={[{ label: loading ? 'Loading…' : 'Refresh', disabled: loading, onSelect: () => void load() }]} />
 
       {err && <Notice tone="danger">{err}</Notice>}
       {!data && !err && <p className="text-sm text-slate-500">Loading…</p>}
