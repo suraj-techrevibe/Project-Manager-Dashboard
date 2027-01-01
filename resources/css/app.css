@@ -92,9 +92,22 @@ textarea[rows='1'] {
 .pm-drawer > * { height: 100dvh; max-height: 100dvh; max-width: min(var(--pm-w, 42rem), 100%); margin: 0; border-radius: 0; overflow-y: auto; }
 @media (min-width: 640px) { .pm-drawer > * { border-radius: 16px 0 0 16px; } }
 @media (prefers-reduced-motion: no-preference) {
-    .pm-drawer > * { animation: pm-in-right 300ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+    .pm-drawer > *, .pm-drawer-panel { animation: pm-in-right 380ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+    .pm-bottom > :last-child, .pm-rise-panel { animation: pm-in-up 380ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+    .pm-drawer.pm-veil, .pm-bottom > .pm-veil, [data-pm-drawer] .pm-veil { animation: pm-fade 260ms ease-out backwards; }
+    .pm-drop { animation: pm-drop 180ms ease-out backwards; }
+    /* Closing: see lib/drawerExit.ts */
+    .pm-leaving, .pm-leaving * { pointer-events: none !important; }
+    .pm-leaving.pm-drawer > *, .pm-leaving .pm-drawer-panel { animation: pm-out-right 280ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+    .pm-leaving.pm-bottom > :last-child, .pm-leaving.pm-rise-panel { animation: pm-out-down 280ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+    .pm-leaving.pm-drawer.pm-veil, .pm-leaving.pm-bottom > .pm-veil, .pm-leaving .pm-veil { animation: pm-fade-out 280ms ease-in forwards; }
 }
 @keyframes pm-in-right { from { transform: translateX(100%); } }
+@keyframes pm-out-right { to { transform: translateX(100%); } }
+@keyframes pm-in-up { from { transform: translateY(100%); } }
+@keyframes pm-out-down { to { transform: translateY(110%); } }
+@keyframes pm-fade-out { to { opacity: 0; } }
+@keyframes pm-drop { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-transparency: reduce) { .pm-glass { background: #fff; } .pm-veil { -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 @media print {

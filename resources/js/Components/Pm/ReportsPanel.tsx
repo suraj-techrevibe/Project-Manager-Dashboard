@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PageBar } from './ui/layout';
 import Linkify from './Linkify';
 import { pmApi } from '../../lib/pmApi';
 import { reportText } from '../../lib/Reporttext';
@@ -753,11 +754,9 @@ export default function ReportsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" aria-label="Reports" className="flex flex-wrap items-center gap-1.5">
-        {([['overview', 'Management overview', 'Current board snapshot'], ['period', 'Date-range reports', 'QA, meetings and performance for a period'], ['saved', 'Daily & weekly reports', `${reports.length} saved`]] as const).map(([k, label, hint]) => (
-          <button key={k} role="tab" aria-selected={reportsTab === k} title={hint} onClick={() => setReportsTab(k)} className={btnChip(reportsTab === k)}>{label}</button>
-        ))}
-        <span className="ml-1 text-xs text-slate-500">{reportsTab === 'overview' ? 'Current board snapshot, not tied to a date range.' : reportsTab === 'period' ? 'Choose a period, then switch between QA, meeting minutes and task performance.' : 'Generate and save daily or weekly updates for the boss.'}</span>
+      <div>
+        <PageBar label="Reports" tabs={[{ key: 'overview', label: 'Overview' }, { key: 'period', label: 'Date range' }, { key: 'saved', label: `Daily & weekly (${reports.length})` }]} value={reportsTab} onChange={setReportsTab} />
+        <p className="mt-2 text-xs text-slate-500">{reportsTab === 'overview' ? 'Current board snapshot, not tied to a date range.' : reportsTab === 'period' ? 'Choose a period, then switch between QA, meeting minutes and task performance.' : 'Generate and save daily or weekly updates for the boss.'}</p>
       </div>
 
       {reportsTab === 'period' && <UiSection id="report-period" title="Date-range report centre" subtitle="Choose a period, then switch between QA, meeting minutes and task / team / project performance." tone="brand">

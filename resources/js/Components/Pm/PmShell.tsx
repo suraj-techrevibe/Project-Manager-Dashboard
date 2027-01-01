@@ -8,6 +8,7 @@ import AssistantBubble from '@/Components/Pm/AssistantBubble';
 import { Icon } from '@/Components/Pm/ui/kit';
 import { PM_PAGES, visitPm, type PmPage } from '@/lib/pmNav';
 import { installPasteMedia } from '@/lib/pasteMedia';
+import { installDrawerExit } from '@/lib/drawerExit';
 import { setOpen as setAssistantOpen, useAssistant } from '@/lib/assistantStore';
 
 /** Sidebar icons + the one-line description shown under each page title. */
@@ -58,20 +59,18 @@ interface Props {
 export type DockSheet = 'action-list' | 'checklist' | 'guide';
 const SHEET_TITLE: Record<DockSheet, string> = { 'action-list': 'My Action List', checklist: 'Daily Checklist', guide: 'Operations Guide' };
 
-/** A full-height drawer from the right, with a ✕ in the corner. Esc or a tap on the dark area also closes it. */
+/** A panel that slides up from the bottom bar, with a ✕ in the corner. Esc or a tap on the dark area also closes it. */
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const [shown, setShown] = useState(false);
   useEffect(() => {
-    const raf = requestAnimationFrame(() => setShown(true));
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`pm-veil absolute inset-0 transition-opacity duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
-      <div className={`pm-glass pm-glass-soft absolute inset-y-0 right-0 flex w-full max-w-3xl flex-col shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none sm:rounded-l-2xl ${shown ? 'translate-x-0' : 'translate-x-full'}`}>
+    <div className="pm-bottom fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="pm-veil absolute inset-0" onClick={onClose} />
+      <div className="pm-glass pm-glass-soft absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] w-full max-w-5xl flex-col rounded-t-2xl shadow-2xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/70 px-4 py-3">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><Icon name="close" className="h-5 w-5" /></button>
@@ -191,7 +190,7 @@ function UserCard({ name, email }: { name: string; email: string }) {
  * menu on phones/tablets, and a sticky page header (title, search, shortcut) over the content.
  */
 export default function PmShell({ page, attention = 0, onOpenSearch, businesses = [], businessId = 'all', onBusinessChange, renderSheet, sync, children }: Props) {
-  useEffect(() => installPasteMedia(), []); // paste / drop images into any text box
+  useEffect(() => { installDrawerExit(); return installPasteMedia(); }, []); // paste / drop images into any text box
   const user = usePage().props.auth.user;
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState<DockSheet | null>(null);

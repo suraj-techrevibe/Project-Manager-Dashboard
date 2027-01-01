@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { FilterBar, PageBar } from './ui/layout';
 import axios from 'axios';
 import ReviewPanel from './QA/ReviewPanel';
 import SummaryTable from './QA/SummaryTable';
@@ -153,40 +154,30 @@ export default function QACenter() {
       : null;
 
   return <div ref={rootRef} className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div role="tablist" aria-label="QA stage" className="flex flex-wrap gap-1.5">
-        <button role="tab" aria-selected={stage === ''} onClick={() => setStage('')} className={`rounded-lg border px-3 py-1.5 text-sm ${stage === '' ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>All <span className="text-slate-500">{scoped.length}</span></button>
-        {STAGES.map(s => <button key={s} role="tab" aria-selected={stage === s} onClick={() => setStage(cur => (cur === s ? '' : s))}
-          className={`rounded-lg border px-3 py-1.5 text-sm ${stage === s ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>{s} <span className={`font-semibold ${stageTone[s]}`}>{counts(s)}</span></button>)}
-        <button type="button" aria-pressed={remarksOnly} onClick={() => setRemarksOnly(v => !v)}
-          className={`rounded-lg border px-3 py-1.5 text-sm ${remarksOnly ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'}`}>Remarks <span className="font-semibold text-violet-700">{remarkCount}</span></button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button className={tab(panel === 'summary')} aria-pressed={panel === 'summary'} onClick={() => toggle('summary')}>{panel === 'summary' ? 'Back to list' : 'Summary table'}</button>
-        <details className="relative">
-          <summary className={button + ' cursor-pointer list-none'}>Set up ▾</summary>
-          <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-            <button className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={(e) => { toggle('project'); (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; }}>+ Project</button>
-            <button className="block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-slate-50" onClick={(e) => { toggle('site'); (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; }}>+ Site or app</button>
-          </div>
-        </details>
-        <button className={button} disabled={syncing} onClick={() => void syncVerdicts()}>{syncing ? 'Sending…' : 'Send verdicts to Taskmandu'}</button>
-        <button className={button} disabled={syncing} onClick={() => void requeueDecided()}>Back to queue (all decided)</button>
-        <button className={button} onClick={() => void load()}>Refresh</button>
-        <button className={panel === 'item' ? button : primary} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>{panel === 'item' ? 'Cancel' : '+ QA item'}</button>
-      </div>
-    </div>
+    <PageBar label="QA stage" value={remarksOnly ? 'remarks' : stage || 'all'}
+      tabs={[{ key: 'all', label: <>All <span className="text-slate-400">{scoped.length}</span></> }, ...STAGES.map(s => ({ key: s as string, label: <>{s} <span className={`font-semibold ${stageTone[s]}`}>{counts(s)}</span></> })), { key: 'remarks', label: <>Remarks <span className="font-semibold text-violet-700">{remarkCount}</span></> }]}
+      onChange={k => { if (k === 'remarks') { setRemarksOnly(v => !v); setStage(''); } else { setRemarksOnly(false); setStage(k === 'all' ? '' : k as (typeof STAGES)[number]); } }}
+      primary={<button className={panel === 'item' ? button : primary} aria-pressed={panel === 'item'} onClick={() => toggle('item')}>{panel === 'item' ? 'Cancel' : '+ QA item'}</button>}
+      menu={[
+        { label: panel === 'summary' ? 'Back to list' : 'Summary table', onSelect: () => toggle('summary') },
+        { label: '+ Project', onSelect: () => toggle('project') },
+        { label: '+ Site or app', onSelect: () => toggle('site') },
+        { label: syncing ? 'Sending…' : 'Send verdicts to Taskmandu', disabled: syncing, onSelect: () => void syncVerdicts() },
+        { label: 'Back to queue (all decided)', disabled: syncing, onSelect: () => void requeueDecided() },
+        { label: 'Refresh', onSelect: () => void load() },
+      ]} />
 
     {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}
     {data.warnings.map(w => <div key={w} role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{w}</div>)}
 
-    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-      <input className={input + ' col-span-2 sm:min-w-[12rem] sm:flex-1'} type="search" placeholder="Search code, title, URL" value={search} onChange={e => setSearch(e.target.value)}/>
-      <select className={input + ' sm:w-auto'} aria-label="Business" value={business} onChange={e => { setBusiness(e.target.value); setSite(''); }}><option value="">All businesses</option>{data.businesses.map(b => <option key={b}>{b}</option>)}</select>
-      <select className={input + ' sm:w-auto'} aria-label="Site or app" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites / apps</option>{siteNames.map(s => <option key={s}>{s}</option>)}</select>
-      <select className={input + ' sm:w-auto'} aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Everyone</option>{assignees.map(a => <option key={a}>{a}</option>)}</select>
-      <select className={input + ' sm:w-auto'} aria-label="Where the item came from" value={source} onChange={e => setSource(e.target.value as '' | Source)}><option value="">Any origin</option>{SOURCES.map(s => <option key={s}>{s}</option>)}</select>
-    </div>
+    <FilterBar search={search} onSearch={setSearch} placeholder="Search code, title, URL" active={[business, site, assignee, source].filter(Boolean).length} onClear={clear}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <select className={input} aria-label="Business" value={business} onChange={e => { setBusiness(e.target.value); setSite(''); }}><option value="">All businesses</option>{data.businesses.map(b => <option key={b}>{b}</option>)}</select>
+        <select className={input} aria-label="Site or app" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites / apps</option>{siteNames.map(s => <option key={s}>{s}</option>)}</select>
+        <select className={input} aria-label="Assignee" value={assignee} onChange={e => setAssignee(e.target.value)}><option value="">Everyone</option>{assignees.map(a => <option key={a}>{a}</option>)}</select>
+        <select className={input} aria-label="Where the item came from" value={source} onChange={e => setSource(e.target.value as '' | Source)}><option value="">Any origin</option>{SOURCES.map(s => <option key={s}>{s}</option>)}</select>
+      </div>
+    </FilterBar>
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
       <span>Showing {visible.length} of {data.items.length} items{filtered ? ` · ${scope}` : ''}</span>
       <div className="flex items-center gap-2">

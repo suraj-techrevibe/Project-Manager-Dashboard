@@ -3,7 +3,7 @@ import type { WorkloadRow } from '../../types/pm';
 import InvestigationPanel from './investigation/InvestigationPanel';
 import CapacityView from './team/CapacityView';
 import MixView from './team/MixView';
-import { btnChip } from './ui/kit';
+import { PageBar } from './ui/layout';
 
 type Tab = 'capacity' | 'mix' | 'investigations';
 const TABS: { key: Tab; label: string; hint: string }[] = [
@@ -19,9 +19,7 @@ export default function TeamWorkloadPage({ workload }: { workload: WorkloadRow[]
   return (
     <div className="space-y-4">
       <div>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Team workload">
-          {TABS.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={btnChip(tab === t.key)}>{t.label}</button>)}
-        </div>
+        <PageBar label="Team workload" tabs={TABS.map((t) => ({ key: t.key, label: t.label, title: t.hint }))} value={tab} onChange={setTab} />
         <p className="mt-2 text-sm text-slate-600">{current.hint}</p>
       </div>
       {tab === 'capacity' && <CapacityView workload={workload} onOpenInvestigations={() => setTab('investigations')} />}

@@ -9,6 +9,7 @@ import { TOPIC_SUGGESTIONS, blankTopic, deriveFields, meetingToText, meetingWarn
 import { type OwnerResult, parseMeetingText } from '../../lib/parseMeetingText';
 import type { ActionItem, MeetingMinutesFull, MeetingMinutesSummary, MeetingWorkItem, MeetingWorkItemAction, MinutesStatus, MinutesTopic, Project } from '../../types/pm';
 import { ErrorNote, Field, err, ghostBtn, inputCls, primaryBtn, dangerBtn, formatTimestamp, useEmployees } from './Projects/ui';
+import { FilterBar, PageBar } from './ui/layout';
 import { visitPm } from '../../lib/pmNav';
 import PersonSelect from './ui/PersonSelect';
 
@@ -79,8 +80,9 @@ export default function StructuredMeetingMinutesPanel() {
   if (editing) return <WorkItemWizard key={editing.note?.key ?? 'meeting'} initial={editing.minute} copy={editing.copy} startPaste={!!editing.paste} note={editing.note} onCancel={closeWizard} onSaved={(m) => { if (editing.note) void completePrefill(editing.note, m.title); saved(m); }} />;
 
   return <div className="flex flex-col gap-4">
-    <div className="flex items-center justify-between gap-3"><div><h3 className="text-sm font-medium text-slate-700">Meeting minutes</h3><p className="text-xs text-slate-400">Agenda, discussion and follow-ups. Add Tasks only for things that should become a Taskmandu ticket.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => setActivityBuilderOpen(true)} className={ghostBtn}>Build from Taskmandu activity</button><button onClick={() => setEditing({ minute: null, copy: false, paste: true })} className={ghostBtn} title="Paste your meeting notes and fill the form automatically">Paste notes</button><button onClick={() => setEditing({ minute: null, copy: false })} className={primaryBtn}>New meeting</button></div></div>
-    <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search meetings…" className={inputCls} />
+    <PageBar label="Meeting minutes" primary={<button onClick={() => setEditing({ minute: null, copy: false })} className={primaryBtn}>+ New meeting</button>}
+      menu={[{ label: 'Build from Taskmandu activity', onSelect: () => setActivityBuilderOpen(true) }, { label: 'Paste notes', onSelect: () => setEditing({ minute: null, copy: false, paste: true }) }]} />
+    <FilterBar search={query} onSearch={setQuery} placeholder="Search meetings" />
     <ErrorNote message={error} />
     {loading && <p className="text-sm text-slate-500">Loading…</p>}
     {!loading && visible.length === 0 && <p className="text-sm text-slate-500">No meeting minutes yet.</p>}
