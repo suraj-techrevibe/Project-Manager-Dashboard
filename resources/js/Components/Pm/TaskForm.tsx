@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import AttachFile from './AttachFile';
 import AssignedByField from './ui/AssignedByField';
 
 export const taskInputCls = 'rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500';
@@ -32,7 +33,7 @@ export default function TaskForm({
         <input aria-label="Task title" className={`${taskInputCls} flex-1 font-medium`} value={title} disabled={titleDisabled} title={titleHint} onChange={(e) => onTitle(e.target.value)} placeholder="Task title / Requirement" />
         {onRemove && <button type="button" className="text-red-600" onClick={onRemove}>Remove</button>}
       </div>
-      <textarea aria-label="Description" className={`${taskInputCls} mt-2 min-h-32 w-full`} rows={5} value={description} onChange={(e) => onDescription(e.target.value)} placeholder="Discussion / description: what needs to be done, and what done looks like. Paste or drop screenshots here." />
+      <div><textarea aria-label="Description" className={`${taskInputCls} mt-2 min-h-32 w-full`} rows={5} value={description} onChange={(e) => onDescription(e.target.value)} placeholder="Discussion / description: what needs to be done, and what done looks like. Paste or drop screenshots here." /><AttachFile/></div>
       <div className={`mt-2 grid gap-2 ${narrow ? 'grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 [&>*]:w-full [&>*]:min-w-0' : project ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>{owner}{project}{priority}{due}</div>
       <AssignedByField className="mt-2" />
       {belowGrid}

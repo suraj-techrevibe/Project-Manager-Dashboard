@@ -298,6 +298,15 @@ async function insertFiles(el: Field, files: File[]) {
   if (ok && !failed) toast(ok > 1 ? `${ok} files added` : 'Added', 1500);
 }
 
+/** The "Attach file" button: phones can't drag or paste a file, so pick one and add it at the end of the box. */
+export function attachFiles(el: Field, files: File[]) {
+  const ok = files.filter(accepted);
+  if (ok.length < files.length) toast("That file type can't be attached.", 6000);
+  if (!ok.length) return;
+  el.setSelectionRange(el.value.length, el.value.length);
+  void insertFiles(el, ok);
+}
+
 export function installPasteMedia(): () => void {
   const onPaste = (e: ClipboardEvent) => {
     if (!isTextField(e.target) || e.target.readOnly || e.target.disabled) return;

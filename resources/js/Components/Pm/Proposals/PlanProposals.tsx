@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import AttachFile from '@/Components/Pm/AttachFile';
 import { createPortal } from 'react-dom';
 import { pmApi } from '../../../lib/pmApi';
 import type { PmOperationGoal, PmOperationPlan, PmRoadmapItem } from '../../../types/pm';
@@ -243,7 +244,7 @@ export default function PlanProposals({ active, focusPlan }: { active: boolean; 
       <div className="space-y-3">{editing.fields.map((f) => {
         const set = (value: string) => setEditing((e) => e && ({ ...e, values: { ...e.values, [f.key]: value } }));
         return <label key={f.key} className="block text-xs text-slate-600">{f.label}
-          {f.type === 'area' ? <textarea rows={3} className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}/>
+          {f.type === 'area' ? <><textarea rows={3} className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}/><AttachFile/></>
             : <input type={f.type ?? 'text'} className={input} value={editing.values[f.key]} onChange={(e) => set(e.target.value)}/>}
         </label>;
       })}</div>

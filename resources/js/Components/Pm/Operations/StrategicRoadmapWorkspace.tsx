@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import AttachFile from '@/Components/Pm/AttachFile';
 import Linkify from '../Linkify';
 import { pmApi, type RoadmapWeek } from '../../../lib/pmApi';
 import PopupForm from './PopupForm';
@@ -218,8 +219,8 @@ export default function StrategicRoadmapWorkspace() {
       <label className="text-xs text-slate-600">Start date<input type="date" className={inputClass} value={goalForm.start_date} onChange={e=>setGoalForm({...goalForm,start_date:e.target.value})}/></label>
       <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={goalForm.target_date} onChange={e=>setGoalForm({...goalForm,target_date:e.target.value})}/></label>
       <select className={inputClass} value={goalForm.status} onChange={e=>setGoalForm({...goalForm,status:e.target.value as GoalForm['status']})}><option value="active">Active</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
-      <textarea className={inputClass+' md:col-span-2'} rows={3} placeholder="Description / intended business outcome" value={goalForm.description} onChange={e=>setGoalForm({...goalForm,description:e.target.value})}/>
-      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Research notes / success measures" value={goalForm.source_notes} onChange={e=>setGoalForm({...goalForm,source_notes:e.target.value})}/>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={3} placeholder="Description / intended business outcome" value={goalForm.description} onChange={e=>setGoalForm({...goalForm,description:e.target.value})}/><AttachFile/></div>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={2} placeholder="Research notes / success measures" value={goalForm.source_notes} onChange={e=>setGoalForm({...goalForm,source_notes:e.target.value})}/><AttachFile/></div>
       <fieldset className="grid gap-3 rounded-lg border border-slate-200 p-3 md:col-span-2 md:grid-cols-2">
         <legend className="px-1 text-xs font-semibold text-slate-700">Budget (optional)</legend>
         <label className="text-xs text-slate-600">Price (A$)<input type="number" min={0} step="0.01" className={inputClass} value={goalForm.price} onChange={e=>setGoalForm({...goalForm,price:e.target.value})}/></label>
@@ -241,12 +242,12 @@ export default function StrategicRoadmapWorkspace() {
       <select className={inputClass} value={planForm.priority} onChange={e=>setPlanForm({...planForm,priority:e.target.value as PlanForm['priority']})}><option value="urgent">Urgent</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option><option value="auto">Automatic</option></select>
       <label className="text-xs text-slate-600">Start date<input type="date" className={inputClass} value={planForm.start_date} onChange={e=>setPlanForm({...planForm,start_date:e.target.value})}/></label>
       <label className="text-xs text-slate-600">Target date<input type="date" className={inputClass} value={planForm.target_date} onChange={e=>setPlanForm({...planForm,target_date:e.target.value})}/></label>
-      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Objective" value={planForm.objective} onChange={e=>setPlanForm({...planForm,objective:e.target.value})}/>
-      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Background / research context" value={planForm.background} onChange={e=>setPlanForm({...planForm,background:e.target.value})}/>
-      <textarea className={inputClass+' md:col-span-2'} rows={3} placeholder="Proposed approach" value={planForm.proposed_approach} onChange={e=>setPlanForm({...planForm,proposed_approach:e.target.value})}/>
-      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Expected outcomes" value={planForm.expected_outcomes} onChange={e=>setPlanForm({...planForm,expected_outcomes:e.target.value})}/>
-      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Risks and dependencies" value={planForm.risks} onChange={e=>setPlanForm({...planForm,risks:e.target.value})}/>
-      <textarea className={inputClass+' md:col-span-2'} rows={2} placeholder="Resources (people, tools, budget)" value={planForm.resource_requirements} onChange={e=>setPlanForm({...planForm,resource_requirements:e.target.value})}/>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={2} placeholder="Objective" value={planForm.objective} onChange={e=>setPlanForm({...planForm,objective:e.target.value})}/><AttachFile/></div>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={2} placeholder="Background / research context" value={planForm.background} onChange={e=>setPlanForm({...planForm,background:e.target.value})}/><AttachFile/></div>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={3} placeholder="Proposed approach" value={planForm.proposed_approach} onChange={e=>setPlanForm({...planForm,proposed_approach:e.target.value})}/><AttachFile/></div>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={2} placeholder="Expected outcomes" value={planForm.expected_outcomes} onChange={e=>setPlanForm({...planForm,expected_outcomes:e.target.value})}/><AttachFile/></div>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={2} placeholder="Risks and dependencies" value={planForm.risks} onChange={e=>setPlanForm({...planForm,risks:e.target.value})}/><AttachFile/></div>
+      <div className="md:col-span-2"><textarea className={inputClass+' w-full'} rows={2} placeholder="Resources (people, tools, budget)" value={planForm.resource_requirements} onChange={e=>setPlanForm({...planForm,resource_requirements:e.target.value})}/><AttachFile/></div>
     </div>
   </PopupForm>;
 
