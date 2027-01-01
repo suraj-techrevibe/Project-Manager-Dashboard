@@ -112,6 +112,8 @@ export type SystemSpecificationInput = Omit<SystemSpecification, 'id' | 'busines
 
 export type RoadmapWeek = { weeks: { id: number; name: string; start: string }[]; starts: string[]; items: Record<string, { week: string | null; sent: boolean }> };
 
+export type SavedPrompt = { id: number; key: 'goals' | null; title: string; body: string };
+
 export const pmApi = {
   assistantChat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
     api.post<AssistantReply>('/assistant/chat', { messages }, { timeout: 150_000 }),
@@ -219,6 +221,10 @@ export const pmApi = {
   createBusiness: (data: { name: string; description?: string | null; status?: 'active' | 'paused' }) => api.post<{ business: PmBusiness }>('/businesses', data),
   updateBusiness: (id: number, data: { name?: string; description?: string | null; status?: 'active' | 'paused' }) => api.patch<{ business: PmBusiness }>(`/businesses/${id}`, data),
   deleteBusiness: (id: number) => api.delete<{ deleted: true }>(`/businesses/${id}`),
+  prompts: () => api.get<{ prompts: SavedPrompt[] }>('/operation/prompts'),
+  createPrompt: (data: { key?: 'goals'; title: string; body: string }) => api.post<{ prompt: SavedPrompt }>('/operation/prompts', data),
+  updatePrompt: (id: number, data: { title: string; body: string }) => api.patch<{ prompt: SavedPrompt }>(`/operation/prompts/${id}`, data),
+  deletePrompt: (id: number) => api.delete<{ deleted: true }>(`/operation/prompts/${id}`),
   operationGoals: (params: Record<string, string> = {}) => api.get<{ goals: PmOperationGoal[] }>('/operation/goals', { params }),
   createOperationGoal: (data: PmOperationGoalInput) => api.post<{ goal: PmOperationGoal }>('/operation/goals', data),
   updateOperationGoal: (id: number, data: Partial<PmOperationGoalInput>) => api.patch<{ goal: PmOperationGoal }>(`/operation/goals/${id}`, data),

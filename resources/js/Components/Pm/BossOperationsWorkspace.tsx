@@ -32,6 +32,6 @@ export default function BossOperationsWorkspace() {
     {/* Both stay mounted so switching tabs does not lose an unsaved form. */}
     <div hidden={tab !== 'roadmap'}><StrategicRoadmapWorkspace /></div>
     <div hidden={tab !== 'proposals'}><PlanProposals active={tab === 'proposals'} focusPlan={focusPlan} /></div>
-    {tab === 'prompt' && <PromptTab />}
+    <div hidden={tab !== 'prompt'}><PromptTab /></div>
   </div>;
 }

@@ -8,6 +8,7 @@ use App\Http\Controllers\PmPageController;
 use App\Http\Controllers\PmInvestigationController;
 use App\Http\Controllers\PmOperationsController;
 use App\Http\Controllers\PmOperationWorkspaceController;
+use App\Http\Controllers\PmPromptController;
 use App\Http\Controllers\PmOperationDiscoveryController;
 use App\Http\Controllers\PmSystemSpecificationController;
 use App\Http\Controllers\PmProposalController;
@@ -182,6 +183,10 @@ Route::middleware(['auth', 'throttle:120,1'])->prefix('pm/api')->name('pm.')->gr
     });
 
     Route::prefix('operation')->name('operation.')->group(function () {
+        Route::get('prompts', [PmPromptController::class, 'index'])->name('prompts.index');
+        Route::post('prompts', [PmPromptController::class, 'store'])->name('prompts.store');
+        Route::patch('prompts/{prompt}', [PmPromptController::class, 'update'])->name('prompts.update');
+        Route::delete('prompts/{prompt}', [PmPromptController::class, 'destroy'])->name('prompts.destroy');
         Route::get('goals', [PmOperationWorkspaceController::class, 'goals'])->name('goals.index');
         Route::post('goals/reorder', [PmOperationWorkspaceController::class, 'reorderGoals'])->name('goals.reorder');
         Route::post('goals', [PmOperationWorkspaceController::class, 'storeGoal'])->name('goals.store');
