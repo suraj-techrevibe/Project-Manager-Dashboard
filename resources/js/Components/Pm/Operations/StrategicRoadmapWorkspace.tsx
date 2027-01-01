@@ -1,3 +1,4 @@
+import { Icon } from '../ui/kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AttachFile from '@/Components/Pm/AttachFile';
 import Linkify from '../Linkify';
@@ -458,8 +459,8 @@ export default function StrategicRoadmapWorkspace() {
           ? <button className={smallClass} onClick={()=>void move('goals', g.id, 'restore')}>Restore goal</button>
           : <div className="flex flex-wrap items-center gap-2">
             <button className={primaryClass + ' py-1.5'} onClick={()=>createPlanForGoal(g)}>+ New plan</button>
-            <button className={buttonClass + ' py-1.5'} onClick={()=>setPlanning(g.id)}>Plan hours</button>
-            <span className="ml-auto"><Menu label={`More actions for ${g.title}`} items={[{ label: 'Edit goal', onSelect: () => editGoal(g) }, { label: 'Delete goal', onSelect: () => void removeGoal(g), danger: true }]}/></span>
+            <button className={buttonClass + ' hidden py-1.5 sm:inline-block'} onClick={()=>setPlanning(g.id)}>Plan hours</button>
+            <span className="ml-auto"><Menu label={`More actions for ${g.title}`} items={[{ label: 'Edit goal', onSelect: () => editGoal(g) }, { label: 'Plan hours', onSelect: () => setPlanning(g.id) }, { label: 'Delete goal', onSelect: () => void removeGoal(g), danger: true }]}/></span>
           </div>}
       </section>
       {full && g.budget && money && <div className="rounded-2xl border border-slate-200 bg-white">
@@ -502,11 +503,11 @@ export default function StrategicRoadmapWorkspace() {
       <select aria-label="Filter roadmap by business" className={inputClass+' min-w-0 flex-1 sm:max-w-xs'} value={businessFilter} onChange={e=>{setBusinessFilter(e.target.value);setSelected(null);}}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
       <span className="hidden flex-1 sm:block"/>
       <button className={primaryClass+' shrink-0'} onClick={()=>{setEditingGoal(null);openForm(setGoalForm, emptyGoal());}}>+ New goal</button>
-      <Menu label="More goal actions" items={[{ label: 'Import from template', onSelect: () => { setImportNote(null); setImportOpen(true); } }]}/>
+      <Menu label="More goal actions" items={[{ label: 'Import from template', onSelect: () => { setImportNote(null); setImportOpen(true); } }, { label: selecting ? 'Stop selecting' : 'Select tasks', onSelect: () => { selecting ? stopSelecting() : setSelecting(true); } }]}/>
     </div>
     <div className={`${inGoal ? 'hidden lg:flex' : 'flex'} flex-wrap items-center gap-2`}>
-      <input aria-label="Search tasks" placeholder="Search tasks" className={filterClass+' w-full sm:w-auto sm:flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
-      <button type="button" aria-expanded={filtersOpen} className={buttonClass+' flex-1 py-1.5 sm:flex-none xl:hidden'} onClick={()=>setFiltersOpen(v => !v)}>Filters{activeFilters ? ` (${activeFilters})` : ''}</button>
+      <input aria-label="Search tasks" placeholder="Search tasks" className={filterClass+' flex-1'} value={filters.q} onChange={e=>setFilters({...filters,q:e.target.value})}/>
+      <button type="button" aria-expanded={filtersOpen} aria-label={`Filters${activeFilters ? `, ${activeFilters} set` : ''}`} className={buttonClass+' inline-flex shrink-0 items-center gap-1 py-1.5 xl:hidden'} onClick={()=>setFiltersOpen(v => !v)}><Icon name="filter" className="h-4 w-4"/>{activeFilters > 0 && <span className="text-xs font-bold text-indigo-700">{activeFilters}</span>}</button>
       <div className={`${filtersOpen ? 'grid' : 'hidden'} order-last w-full grid-cols-2 gap-2 sm:grid-cols-4 xl:order-none xl:flex xl:w-auto`}>
         <select aria-label="Status" className={filterClass+" pr-8"} value={filters.status} onChange={e=>setFilters({...filters,status:e.target.value})}><option value="all">Any status</option><option value="open">Not finished</option><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
         <select aria-label="Owner" className={filterClass+" pr-8"} value={filters.owner} onChange={e=>setFilters({...filters,owner:e.target.value})}><option value="all">Any owner</option><option value="none">No owner</option>{owners.map(o=><option key={o} value={o}>{o}</option>)}</select>
@@ -514,7 +515,7 @@ export default function StrategicRoadmapWorkspace() {
         <select aria-label="Sort tasks" className={filterClass+" pr-8"} value={filters.sort} onChange={e=>setFilters({...filters,sort:e.target.value as MilestoneSort})}><option value="sequence">My order (drag)</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select>
       </div>
       {(narrowed || filters.sort !== 'sequence') && <button className={buttonClass+' py-1.5'} onClick={()=>setFilters(NO_FILTERS)}>Clear</button>}
-      <button className={buttonClass+' flex-1 py-1.5 sm:flex-none'} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
+      <button className={buttonClass+' py-1.5 ' + (selecting ? '' : 'hidden sm:inline-block')} onClick={()=>selecting ? stopSelecting() : setSelecting(true)}>{selecting ? 'Cancel' : 'Select to push'}</button>
     </div>
     {archive.error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{archive.error}</p>}
     {selecting && <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">

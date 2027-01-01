@@ -42,7 +42,7 @@ export function FilterBar({ search, onSearch, placeholder = 'Search', active = 0
         {children && (
           <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
             className={`${btnSecondary} ${open || active ? '!border-indigo-300 !bg-indigo-50 !text-indigo-800' : ''}`}>
-            <Icon name="filter" className="h-4 w-4" />Filters
+            <Icon name="filter" className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Filters</span>
             {active > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-xs font-bold text-white">{active}</span>}
           </button>
         )}
