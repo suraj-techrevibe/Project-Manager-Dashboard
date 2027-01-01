@@ -124,7 +124,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const row = (t: Task, showProject = false) => {
     const who = ctx.people.find((s) => s.id === t.who);
     const actions = [...qaMenuItems(t.tmid || ctx.matches?.[String(t.id)]?.task_id, stage(ctx, t) === 'review'), ...(locked ? [] : [{ label: 'Move to next week →', onSelect: () => move(t, 1) }, { label: '← Move to previous week', onSelect: () => move(t, -1) }, { label: 'Remove from this week', onSelect: () => remove(t.id) }])];
-    return <div key={t.id} className="border-t border-slate-100 py-2.5">
+    return <div key={t.id} className="pm-taskcard mt-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <button type="button" className="block w-full break-words text-left text-sm font-medium text-slate-900 hover:text-indigo-700" onClick={() => setOpen(open === t.id ? null : t.id)} aria-expanded={open === t.id}>{t.title || 'Untitled'}</button>
@@ -136,10 +136,10 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
         </div>
         {actions.length > 0 && <Menu label={`Actions for ${t.title || 'task'}`} items={actions} />}
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <div className="col-span-2 min-w-0 sm:w-52 [&_input]:min-w-0 [&_select]:w-full"><PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} /></div>
-        <label className={`${muted} flex items-center gap-1.5`}>Hours<NumField aria-label={`Hours this week for ${t.title}`} step="0.5" className="w-full !py-1.5 sm:w-20" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
-        <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} min-w-0 !py-1.5`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
+      <div className="mt-2 flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
+        <div className="min-w-0 flex-1 sm:w-52 sm:flex-none [&_input]:min-w-0 [&_select]:w-full [&_select]:min-w-0"><PersonPicker api={api} ctx={ctx} value={t.who} label={`Owner of ${t.title}`} from={t.due} strict onChange={(v) => patchTask(t.id, (x) => { x.who = v; })} /></div>
+        <label className={`${muted} flex shrink-0 items-center gap-1.5`}><span className="sr-only sm:not-sr-only">Hours</span><NumField aria-label={`Hours this week for ${t.title}`} placeholder="Hrs" step="0.5" className="!w-14 !py-1.5 max-sm:!px-1.5 max-sm:text-center sm:!w-20" disabled={locked} value={planHours(p, t)} onCommit={(n) => edit((x) => { x.allocations ??= {}; x.allocations[String(t.id)] = n; })} /></label>
+        <input type="date" aria-label={`Due date of ${t.title}`} className={`${inputCls} min-w-0 !py-1.5 max-sm:w-[8.5rem] max-sm:shrink-0 max-sm:!px-1.5`} value={t.due} onChange={(e) => patchTask(t.id, (x) => { x.due = e.target.value; })} />
       </div>
       {open === t.id && <TaskEditor api={api} ctx={ctx} task={t} send={send} busy={busy} />}
     </div>;
@@ -148,7 +148,7 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
   const extRow = (x: ExtCard) => { const s = STAGES.find((y) => y.key === extStage(x))!; const who = (x.assignee ?? '').split(',')[0]?.trim() || 'Unassigned';
     const local = doc.tasks.find((t) => t.tmid === x.task_id); const isOpen = !!local && open === local.id;
     const toggleExt = () => { if (local) { setOpen(isOpen ? null : local.id); return; } const id = linkExternal(api, ctx, x); if (id !== undefined) setOpen(id); };
-    return <div key={x.task_id} className="-mx-2 rounded border-t border-dashed border-sky-200 bg-sky-50/50 px-2 py-2.5">
+    return <div key={x.task_id} className="pm-taskcard mt-2 rounded-xl border border-dashed border-sky-300 bg-sky-50/60 p-2.5 sm:p-3">
       <div className="flex items-start gap-2">
         <button type="button" className="block min-w-0 flex-1 break-words text-left text-sm font-medium text-slate-900 hover:text-indigo-700" onClick={toggleExt} aria-expanded={isOpen} title="Open to view and edit">{x.title}</button>
         {extStage(x) === 'review' && <Menu label={`Actions for ${x.title}`} items={qaMenuItems(x.task_id, true)} />}
