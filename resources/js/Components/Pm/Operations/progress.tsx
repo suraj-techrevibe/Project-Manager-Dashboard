@@ -95,13 +95,15 @@ export function ProgressBar({ summary, colorful = false }: { summary: Summary; c
     ? 'bg-gradient-to-r from-rose-500 via-orange-400 to-amber-400'
     : summary.health === 'at_risk'
       ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-yellow-300'
-      : 'bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400';
+      : summary.health === 'done'
+        ? 'bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400'
+        : 'bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400';
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <div role="progressbar" aria-label="Goal completion" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className={`${colorful ? 'h-4' : 'h-2.5'} min-w-[8rem] flex-1 overflow-hidden rounded-full shadow-inner ${colorful ? 'border border-white/10 bg-slate-700' : 'border border-slate-200 bg-slate-200'}`}>
+    <div role="progressbar" aria-label="Goal completion" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className={`h-2.5 min-w-[8rem] flex-1 overflow-hidden rounded-full border border-white/70 shadow-inner ${colorful ? 'bg-gradient-to-r from-slate-200 via-indigo-100 to-amber-100' : 'bg-slate-200'}`}>
       <div className={`h-full rounded-full transition-all duration-500 ${colorful ? colorfulFill : summary.health ? tones[summary.health].bar : 'bg-indigo-500'}`} style={{ width: `${summary.percent}%` }}/>
     </div>
-    <span className={`text-xs font-semibold ${colorful ? 'text-white' : 'text-slate-700'}`}>{summary.percent}% · {summary.done}/{summary.total}</span>
-    {summary.health && summary.health !== 'done' && <span className={`text-xs ${colorful ? 'text-indigo-200' : 'text-slate-500'}`}>{summary.reason}</span>}
+    <span className="text-xs font-semibold text-slate-700">{summary.percent}% · {summary.done}/{summary.total}</span>
+    {summary.health && summary.health !== 'done' && <span className="text-xs text-slate-500">{summary.reason}</span>}
   </div>;
 }
 
