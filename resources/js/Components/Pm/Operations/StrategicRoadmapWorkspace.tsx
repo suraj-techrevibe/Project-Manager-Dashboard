@@ -616,10 +616,10 @@ function HealthTracker({ milestones, goals }: { milestones: PmRoadmapItem[]; goa
   const health: Summary['health'] = !total ? null : count('off_track') ? 'off_track' : count('at_risk') ? 'at_risk' : done === total ? 'done' : count('on_track') ? 'on_track' : null;
   const today = new Date().toLocaleDateString('en-CA');
   const next = milestones.filter(m => m.target_date && m.target_date >= today && m.status !== 'completed' && m.status !== 'cancelled').sort((a,b)=>a.target_date!.localeCompare(b.target_date!))[0];
-  const chips: [string, number, string][] = [['Off track', count('off_track'), 'bg-rose-100 text-rose-700'], ['At risk', count('at_risk'), 'bg-amber-100 text-amber-800'], ['On track', count('on_track') + count('done'), 'bg-emerald-50 text-emerald-700'], ['Not started / not tracked', count(null), 'bg-slate-100 text-slate-600']];
-  return <section aria-label="Health tracker" className="pm-ink rounded-2xl border border-slate-200 bg-white p-3 sm:px-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress <span className="font-normal text-slate-500">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.filter(([, n]) => n > 0).map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-xs font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
-    <div className="mt-2"><ProgressBar colorful summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
-    {next && <p className="mt-2 text-xs text-slate-500">Next task: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
+  const chips: [string, number, string][] = [['Off track', count('off_track'), 'bg-rose-500/15 text-rose-200'], ['At risk', count('at_risk'), 'bg-amber-400/15 text-amber-200'], ['On track', count('on_track') + count('done'), 'bg-emerald-400/15 text-emerald-200'], ['Not started / not tracked', count(null), 'bg-white/10 text-slate-300']];
+  return <section aria-label="Health tracker" className="pm-ink rounded-2xl border border-indigo-300/20 bg-gradient-to-br from-[#080D2D] via-[#11143B] to-[#24205C] p-4 text-white shadow-lg shadow-indigo-950/10 sm:p-5">
+    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-base font-semibold text-white">Overall progress <span className="font-normal text-indigo-200">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.filter(([, n]) => n > 0).map(([name, n, tone]) => <span key={name} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
+    <div className="mt-4"><ProgressBar colorful summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
+    {next && <p className="mt-3 text-sm text-indigo-200">Next task: <span className="font-semibold text-white">{next.title}</span> · {shortDate(next.target_date!)}</p>}
   </section>;
 }
