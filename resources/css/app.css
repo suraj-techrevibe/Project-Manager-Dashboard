@@ -185,34 +185,26 @@ textarea[rows='1'] {
 .pm-app main .pm-checkin .pm-hero h2 { color: #fff; }
 .pm-app main .pm-checkin .pm-hero p, .pm-app main .pm-checkin .pm-hero p span { color: #e2e8f0; }
 .pm-app main .pm-checkin .pm-hero div > span.uppercase { color: #94a3b8; }
-.pm-app main .pm-checkin details.pm-focus { background: var(--pm-ink); border-color: transparent; }
-.pm-app main .pm-checkin details.pm-focus > summary { color: #fff; font-size: 1rem; }
-.pm-app main .pm-checkin details.pm-focus > summary span, .pm-app main .pm-checkin details.pm-focus > p { color: #cbd5e1; }
-.pm-app main .pm-checkin details.pm-focus > ul > li:not(.bg-white) { border-color: #334155; color: #cbd5e1; }
+/* Wider screens keep the dark risk list. */
+@media (min-width: 640px) {
+    .pm-app main .pm-checkin details.pm-focus { background: var(--pm-ink); border-color: transparent; }
+    .pm-app main .pm-checkin details.pm-focus > summary { color: #fff; font-size: 1rem; }
+    .pm-app main .pm-checkin details.pm-focus > summary span, .pm-app main .pm-checkin details.pm-focus > p { color: #cbd5e1; }
+    .pm-app main .pm-checkin details.pm-focus > ul > li:not(.bg-white) { border-color: #334155; color: #cbd5e1; }
+}
 
 /* The dark blue gradient used by the Command Center on Today. */
 .pm-app { --pm-ink: linear-gradient(135deg, #020617 0%, #0f172a 50%, #1e1b4b 100%); }
 
 /* ---- Phones: the main section of each page sits on that gradient. ---- */
 @media (max-width: 639px) {
-    .pm-app main :is(.pm-ink, .pm-week > *, #report-overview > :first-child) { background: var(--pm-ink); border-color: transparent; color: #e2e8f0; }
-    .pm-app main .pm-ink-tiles { background: var(--pm-ink); border-radius: 1rem; padding: 0.5rem; gap: 0.5rem; }
-    /* Light text on the gradient. Badges, buttons and fields keep their own colours. */
-    .pm-app main :is(.pm-ink, .pm-week) :is(h2, h3, h4, label, b, strong),
-    .pm-app main #report-overview > :first-child :is(h2, h3, h4, strong, span.font-semibold) { color: #fff; }
-    .pm-app main :is(.pm-ink, .pm-week) :is(p, span, label):is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700):not([class*="bg-"]) { color: #cbd5e1; }
-    .pm-app main .pm-ink button[class*="bg-slate-"], .pm-app main .pm-ink button:disabled { background: #6366f1; color: #fff; opacity: 0.75; }
-    /* A dim track, so an empty progress bar does not look full on the dark background. */
-    .pm-app main :is(.pm-ink, .pm-week) :is(.bg-slate-100, .bg-slate-200):is([role="progressbar"], .rounded-full:has(> div)) { background-color: rgba(255, 255, 255, 0.16); }
-    /* QA stage tabs. */
-    .pm-app main .pm-ink-tabs > div { background: var(--pm-ink); border-radius: 1rem; border-color: transparent; padding: 0.25rem 0.5rem 0; }
-    .pm-app main .pm-ink-tabs [role="tab"] { color: #cbd5e1; }
-    .pm-app main .pm-ink-tabs [role="tab"][aria-selected="true"] { color: #fff; border-color: #a5b4fc; }
-    .pm-app main .pm-ink-tabs .text-blue-700 { color: #93c5fd; }
-    .pm-app main .pm-ink-tabs .text-amber-700 { color: #fcd34d; }
-    .pm-app main .pm-ink-tabs .text-rose-700 { color: #fda4af; }
-    .pm-app main .pm-ink-tabs .text-emerald-700 { color: #6ee7b7; }
-    .pm-app main .pm-ink-tabs .text-violet-700 { color: #c4b5fd; }
+    /* Only the week summary keeps a navy header, like a project's. Other sections are plain white. */
+    .pm-app main .pm-week > * { background: var(--pm-ink); border-color: transparent; color: #e2e8f0; }
+    .pm-app main .pm-week :is(h2, h3, h4, label, b, strong) { color: #fff; }
+    .pm-app main .pm-week :is(p, span, label):is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700):not([class*="bg-"]) { color: #cbd5e1; }
+    .pm-app main .pm-week :is(.bg-slate-100, .bg-slate-200):is([role="progressbar"], .rounded-full:has(> div)) { background-color: rgba(255, 255, 255, 0.16); }
+    .pm-app main .pm-week .pm-pill, .pm-app main .pm-week span[class*="bg-indigo-"] { color: #c7d2fe !important; }
+    .pm-app main :is(.pm-ink, .pm-ink-tabs > div, #report-overview > :first-child) { background: #fff; }
     .pm-app main .pm-week label > select { color: #0f172a; }
 }
 
@@ -264,6 +256,9 @@ textarea[rows='1'] {
     .pm-app .pm-taskform .pm-tf-sub :is(input, select) { background-color: #fff !important; }
     .pm-app main .pm-checkin .pm-ticks > * { border-color: transparent; background-color: #fff; }
     .pm-app main .pm-checkin :is(.pm-focus) .pm-ticks > * { background-color: #eceef2; }
+    .pm-app main .pm-checkin details.pm-focus { background: #fff; }
+    .pm-app main .pm-checkin details.pm-focus > summary { color: #0f172a; font-size: 1rem; }
+    .pm-app main .pm-checkin details.pm-focus > ul > li { border-bottom: 1px solid #e2e8f0 !important; }
     .pm-app main .pm-checkin .pm-ticks > label:has(input:checked) { background-color: #e0e7ff; }
 }
 
@@ -392,3 +387,42 @@ textarea[rows='1'] {
 }
 .pm-taskform .pm-tf-meta:not(.pm-tf-grid) select { padding-right: 2rem; }
 @media (max-width: 639px) { .pm-app .pm-taskform .pm-tf-field > select, .pm-app .pm-taskform .pm-tf-field > div:last-child select { padding-right: 1.75rem !important; min-width: 8rem; } }
+
+/* ---- Every other page on phones: the same plain sheets as Projects. White, hairlines, navy header, one accent.
+   Colour means something: indigo = you can tap it, red = late. ---- */
+@media (max-width: 639px) {
+    .pm-app, .pm-app:has(.pm-today) { background: #f1f5f9; --pm-ink: #0f172a; }
+
+    /* Badges become plain words. */
+    .pm-app main :is(.pm-pill, .pm-badge, span.rounded-full, span.rounded, span.rounded-md):not(:empty):is([class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-emerald-50"], [class*="bg-emerald-100"], [class*="bg-green-50"], [class*="bg-green-100"], [class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"], [class*="bg-sky-50"], [class*="bg-sky-100"], [class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-violet-50"], [class*="bg-violet-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"]) { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0; padding-right: 0; }
+
+    /* Pastel washes and gradients become white with a hairline. */
+    .pm-app main :is(div, section, article, li, button, a):is([class*="bg-gradient"], [class*="bg-emerald-50"], [class*="bg-amber-50"], [class*="bg-rose-50"], [class*="bg-sky-50"], [class*="bg-blue-50"], [class*="bg-violet-50"], [class*="bg-indigo-50"], [class*="bg-yellow-50"], [class*="bg-orange-50"]):not(.pm-ink, .pm-focus, .pm-week, .pm-ink-tabs, [role="menuitem"]) { background-image: none !important; background-color: #fff !important; }
+    .pm-app main :is(.grid > div, .grid > button, .grid > a):is([class*="border-emerald"], [class*="border-amber"], [class*="border-rose"], [class*="border-sky"], [class*="border-blue"], [class*="border-violet"], [class*="border-indigo"], [class*="border-yellow"], [class*="border-orange"]) { border: 1px solid #e2e8f0 !important; }
+    /* Coloured icon squares become navy. */
+    .pm-app main :is(span, div):is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-violet-5"], [class*="bg-violet-6"], [class*="bg-sky-5"], [class*="bg-sky-6"], [class*="bg-amber-5"], [class*="bg-indigo-5"], [class*="bg-indigo-6"]):not(:has(button, input)) { background: #0f172a !important; }
+
+    /* The dark band is one flat navy. */
+    .pm-app main :is(.pm-ink, .pm-week, .pm-ink-tabs > div, .pm-ink-tiles:not(.pm-projects *)) { background-image: none !important; }
+    .pm-app main .pm-focus { background-image: none !important; }
+
+    /* Labels in sentence case, ⋯ without a box. */
+    .pm-app main .uppercase { text-transform: none; letter-spacing: 0; }
+    .pm-app main [aria-haspopup="menu"] { border: 0 !important; background: transparent !important; }
+}
+@media (max-width: 639px) {
+    /* Stat tiles: white cells split by hairlines. */
+    .pm-app main .grid > :is(div, button).border:not([aria-pressed="true"]) { background: #fff !important; box-shadow: 0 0 0 1px #e2e8f0 !important; }
+    .pm-app main :is(.pm-checkin, #report-overview) .grid > div:not([class*="border"]) { background: #fff; box-shadow: 0 0 0 1px #e2e8f0; }
+}
+@media (max-width: 639px) {
+    .pm-app main textarea:not(.pm-week textarea) { border: 1px solid #e2e8f0 !important; }
+    .pm-app main .pm-today section[aria-label="Today at a glance"] .grid > * { border-color: #e2e8f0 !important; }
+}
+@media (max-width: 639px) {
+    /* Plain buttons and ⋯ get a light grey fill. Buttons on the navy headers stay as they are. */
+    .pm-app :is(main, [role="dialog"]) button.border:is(.bg-white, .border-slate-200, .border-slate-300):not([aria-selected="true"], [aria-pressed], [role="tab"]) { background-color: #eef0f4 !important; }
+    .pm-app main [aria-haspopup="menu"]:not(.pm-ws-head *) { background-color: #eef0f4 !important; }
+    /* Today's section icons. */
+    .pm-app main .pm-today :is(span, div):is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-violet-5"], [class*="bg-violet-6"], [class*="bg-sky-5"], [class*="bg-sky-6"], [class*="bg-amber-5"], [class*="bg-indigo-5"], [class*="bg-indigo-6"]):not(:has(button, input)) { background: #7c3aed !important; color: #fff; }
+}

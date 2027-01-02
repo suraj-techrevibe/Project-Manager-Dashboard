@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { btnPrimary, btnSecondary } from '../ui/kit';
+import { Icon, btnPrimary, btnSecondary } from '../ui/kit';
 import { capacityWarnings, useCapacity } from '../../../lib/pmCapacity';
 import { LABELS, STAGES, nextWeekStartAfter, shiftDay, weekEnd, weekStart, calcPlan, dn, hours, hr, money, planHours, shown, stage, state, track, type ExtCard, type Label, type Plan, type Stage, type Task, isArchived } from '../../../lib/pmPlan';
 import RebalancePanel from './RebalancePanel';
@@ -293,11 +293,11 @@ export default function WeekView({ api, ctx, go, id }: Props & { id?: number }) 
     </Card></div>
     <div className={`${inside ? 'hidden lg:flex' : 'flex'} flex-wrap items-center gap-2`}>
       <input type="search" aria-label="Search this week's tasks" placeholder="Search tasks, people, projects…" className={`${inputCls} w-full min-w-0 sm:w-auto sm:flex-1`} value={q} onChange={(e) => setQ(e.target.value)} />
-      <button type="button" className={`${btnSecondary} flex-1 sm:flex-none`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>Filters{selected.length + (sortBy !== 'plan' ? 1 : 0) ? ` (${selected.length + (sortBy !== 'plan' ? 1 : 0)})` : ''}</button>
-      <div className="flex flex-1 rounded-lg border border-slate-200 bg-white p-0.5 sm:flex-none" role="group" aria-label="Group this week by">
+      <div className="flex rounded-lg border border-slate-200 bg-white p-0.5 sm:flex-none" role="group" aria-label="Group this week by">
         {([['project', 'By project'], ['team', 'By person']] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={group === k} onClick={() => setGroup(k)}
           className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold ${group === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{label}</button>)}
       </div>
+      {(() => { const n = selected.length + (sortBy !== 'plan' ? 1 : 0); return <button type="button" className={`${btnSecondary} ml-auto shrink-0 sm:ml-0`} aria-expanded={filtersOpen} aria-label={n ? `Filters (${n} on)` : 'Filters'} title="Filters" onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" className="h-4 w-4" />{n > 0 && <span className="text-xs font-bold tabular-nums">{n}</span>}</button>; })()}
     </div>
     {filtersOpen && <div className={away}><Card>
       <label className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">Sort<select aria-label="Sort tasks" className={`${inputCls} !py-1.5`} value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
