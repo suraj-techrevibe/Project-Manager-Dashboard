@@ -1,3 +1,4 @@
+import Menu from './Operations/Menu';
 import { useEffect, useMemo, useState } from 'react';
 import Linkify from './Linkify';
 import type { ReactNode } from 'react';
@@ -174,49 +175,15 @@ function TaskRow({ c, onOpen, onNudge, extra, compact }: { c: CcCard; onOpen: ()
   const due = dueText(t.due_at);
   const canOpen = Boolean((t.project_id && t.task_id) || t.url);
 
-  // Narrow columns: title gets the full width, buttons sit underneath.
-  if (compact) {
-    return (
-      <div className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
-        <div className="text-sm font-medium leading-snug text-slate-900">{t.title}</div>
-        <div className="mt-1.5 text-xs text-slate-500">
-          <span className="font-medium text-slate-600">{t.project_name ?? 'Standalone'}</span> · {t.assignee ?? 'Unassigned'}
-        </div>
-        <div className={`text-xs ${due.late && !extra ? 'font-semibold text-red-600' : 'text-slate-500'}`}>{extra ?? due.text}</div>
-        <div className="mt-3 flex gap-2">
-          <button onClick={onOpen} disabled={!canOpen} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40">
-            Open →
-          </button>
-          {onNudge && t.assignee && (
-            <button onClick={onNudge} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50" title="Copy a ready-to-send check-in message">
-              Nudge
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
+  const late = due.late && !extra;
   return (
-    <div className="flex min-w-0 flex-col items-stretch gap-3 rounded-xl border border-slate-100 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:p-3.5">
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-slate-900">{t.title}</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-          <span className="font-medium text-slate-600">{t.project_name ?? 'Standalone'}</span>
-          <span>·</span>
-          <span>{t.assignee ?? 'Unassigned'}</span>
-          <span>·</span>
-          <span className={due.late && !extra ? 'font-semibold text-red-600' : ''}>{extra ?? due.text}</span>
-        </div>
-      </div>
-      {onNudge && t.assignee && (
-        <button onClick={onNudge} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50" title="Copy a ready-to-send check-in message">
-          Nudge
-        </button>
-      )}
-      <button onClick={onOpen} disabled={!canOpen} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40">
-        Open →
+    <div className="flex min-w-0 items-start gap-2 rounded-xl border border-slate-200 bg-white p-3">
+      <button type="button" onClick={onOpen} disabled={!canOpen} className="min-w-0 flex-1 text-left">
+        <span className={`block text-sm font-medium leading-snug text-slate-900 ${compact ? '' : 'sm:truncate'}`}>{t.title}</span>
+        <span className="mt-1 block text-xs text-slate-500">{t.project_name ?? 'Standalone'} · {t.assignee ?? 'Unassigned'}</span>
+        <span className={`block text-xs ${late ? 'font-semibold text-red-700' : 'text-slate-500'}`}>{extra ?? due.text}</span>
       </button>
+      <Menu label={`Actions for ${t.title}`} items={[{ label: 'Open', onSelect: onOpen, disabled: !canOpen }, ...(onNudge && t.assignee ? [{ label: 'Copy check-in message', onSelect: onNudge }] : [])]} />
     </div>
   );
 }
@@ -345,7 +312,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
   ];
 
   return (
-    <div className="space-y-6 rounded-[2rem] bg-slate-50/80 p-1 sm:p-2">
+    <div className="pm-today space-y-6 sm:rounded-[2rem] sm:bg-slate-50/80 sm:p-2">
       {p.incoming && (
         <section id="grp-incoming" className="scroll-mt-24">
           {p.incoming}

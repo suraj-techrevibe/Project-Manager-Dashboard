@@ -240,7 +240,7 @@ textarea[rows='1'] {
 
 /* ---- Phones: no boxed cards. Full-width white sections on grey, space instead of borders. Delete to undo. ---- */
 @media (max-width: 639px) {
-    .pm-app { background: #eceef2; }
+    .pm-app { background: #f2ecdf; }
     .pm-app main :is(.space-y-3, .space-y-4, .space-y-6) > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
 
     /* Boxes lose their outline, corners and shadow. */
@@ -250,7 +250,7 @@ textarea[rows='1'] {
     .pm-app main :is(div, section, article, form, details, nav, aside, ul, li, header):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]):not(:is(.rounded-lg, .rounded-xl, .rounded-2xl) *, .grid > *):is(.p-3, .p-4, .p-5) { padding-top: 1rem; padding-bottom: 1rem; }
     .pm-app main .overflow-hidden:is(.rounded-xl, .rounded-2xl):not(:is(.rounded-lg, .rounded-xl, .rounded-2xl) *) { padding-left: 0; padding-right: 0; }
     /* A box inside a box is told apart by a grey fill. */
-    .pm-app main :is(.rounded-lg, .rounded-xl, .rounded-2xl) :is(div, section, article, form, details, nav, aside, ul, li, header):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]).bg-white { background-color: #f3f4f7; }
+    .pm-app main :is(.rounded-lg, .rounded-xl, .rounded-2xl) :is(div, section, article, form, details, nav, aside, ul, li, header):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]).bg-white { background-color: #f7f2e7; }
     .pm-app main :is(.pm-focus, .pm-ink) :is(div, section, article, form, details, nav, aside, ul, li, header):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]).bg-white, .pm-app main :is(.pm-focus, .pm-ink) li.bg-white { background-color: #fff; border-radius: 0 !important; border-width: 0 !important; }
     /* Summary tiles: flat cells split by a hairline of grey. */
     .pm-app main .grid:has(> :is(div, button).border) { gap: 1px; margin-left: -0.75rem; margin-right: -0.75rem; }
@@ -258,14 +258,14 @@ textarea[rows='1'] {
     .pm-app main .pm-ink-tiles { margin-left: -0.75rem; margin-right: -0.75rem; border-radius: 0; gap: 1px; padding: 0.75rem 0; }
 
     /* Fields and plain buttons: grey fill instead of an outline. White when they already sit on grey or dark. */
-    .pm-app :is(main, [role="dialog"]) :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { border-color: transparent; background-color: #f1f2f6; box-shadow: none; }
-    .pm-app :is(main, [role="dialog"]) button.border:is(.bg-white, .border-slate-200, .border-slate-300):not([aria-selected="true"]) { border-color: transparent; background-color: #e9ebf0; box-shadow: none; }
+    .pm-app :is(main, [role="dialog"]) :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { border-color: transparent; background-color: #f4eee2; box-shadow: none; }
+    .pm-app :is(main, [role="dialog"]) button.border:is(.bg-white, .border-slate-200, .border-slate-300):not([aria-selected="true"]) { border-color: transparent; background-color: #eee6d6; box-shadow: none; }
     .pm-app main :is(:is(.rounded-lg, .rounded-xl, .rounded-2xl) :is(div, section, article, form, details, nav, aside, ul, li, header):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]), .bg-slate-50, .pm-ink) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { background-color: #fff; }
     .pm-app main > * > :is(div, form) > :is(input, select), .pm-app main .flex > :is(input[type="search"], select):not(:is(.rounded-lg, .rounded-xl, .rounded-2xl) *) { background-color: #fff; }
     .pm-app :is(main, [role="dialog"]) :is(input, select, textarea):focus { border-color: #6366f1; }
 
     /* Task rows and the task form: flat, with room to breathe. */
-    .pm-app main .pm-taskcard { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin: 0.5rem -1rem 0; padding: 1rem; background: #f3f4f7; }
+    .pm-app main .pm-taskcard { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin: 0.5rem -1rem 0; padding: 1rem; background: #f7f2e7; }
     .pm-app main .pm-taskcard :is(input:not([type="checkbox"]), select, textarea) { background-color: #fff; }
     .pm-app main .pm-taskcard .pm-taskform, .pm-app main .pm-taskform { border: 0 !important; padding-left: 0; padding-right: 0; }
     .pm-app .pm-taskform .pm-tf-grid { gap: 0.5rem; }
@@ -274,8 +274,28 @@ textarea[rows='1'] {
     .pm-app main .pm-ink-tabs > div { border-radius: 0; margin-left: -0.75rem; margin-right: -0.75rem; padding-left: 1rem; padding-right: 1rem; }
     .pm-app main .pm-ink-tiles { border-radius: 0; }
     .pm-app main details.rounded-xl:not(.pm-focus) { background-color: #fff; }
-    .pm-app .pm-taskform .pm-tf-sub :is(input, select) { background-color: #f1f2f6 !important; }
+    .pm-app .pm-taskform .pm-tf-sub :is(input, select) { background-color: #f4eee2 !important; }
     .pm-app main .pm-checkin .pm-ticks > * { border-color: transparent; background-color: #fff; }
-    .pm-app main .pm-checkin :is(.pm-focus) .pm-ticks > * { background-color: #eceef2; }
+    .pm-app main .pm-checkin :is(.pm-focus) .pm-ticks > * { background-color: #f2ecdf; }
     .pm-app main .pm-checkin .pm-ticks > label:has(input:checked) { background-color: #e0e7ff; }
+}
+
+/* Cards are cream-white rather than stark white. */
+.pm-app main .bg-white { background-color: #fffdf8; }
+
+/* ---- Today on phones: clearly separated sections, one shared edge, room to breathe. ---- */
+@media (max-width: 639px) {
+    .pm-app main .pm-today.space-y-6 > :not([hidden]) ~ :not([hidden]),
+    .pm-app main .pm-today section.space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+    .pm-app main .pm-today :is(div, section, article, ul, li):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]) {
+        margin-left: 0 !important; margin-right: 0 !important;
+        border: 1px solid #e8dfcd !important; border-radius: 0.875rem !important;
+        padding: 0.875rem !important;
+    }
+    /* Rows inside a section: a softer cream, so they read as part of it. */
+    .pm-app main .pm-today section.rounded-xl :is(div, li).rounded-xl.border { background-color: #f9f5ec !important; padding: 0.75rem !important; }
+    .pm-app main .pm-today .grid:has(> :is(div, button).border) { gap: 0.5rem; margin: 0; }
+    .pm-app main .pm-today .grid > :is(div, button).border { border: 1px solid #e8dfcd !important; border-radius: 0.75rem !important; padding: 0.75rem !important; }
+    /* The dark banner keeps its own colours and the same edges. */
+    .pm-app main .pm-today section.text-white { border: 0 !important; border-radius: 0.875rem !important; padding: 1rem !important; }
 }
