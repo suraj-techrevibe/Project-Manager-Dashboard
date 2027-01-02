@@ -525,3 +525,26 @@ textarea[rows='1'] {
     html body .pm-app main .pm-today.pm-today #needs-you :is(.text-rose-600, .text-rose-700, .text-red-600) { color: #fda4af !important; }
     html body .pm-app main .pm-today.pm-today #needs-you :is(.text-indigo-600, .text-indigo-700, .text-violet-700), html body .pm-app main .pm-today.pm-today #needs-you button > span:last-child { color: #c7d2fe !important; }
 }
+
+/* ---- Operations & Requests on phones: colourful progress. Delete to undo. ---- */
+@media (max-width: 639px) {
+    html body .pm-app main .pm-ops.pm-ops [role="progressbar"] { background: #dfe2f5 !important; }
+    html body .pm-app main .pm-ops.pm-ops [role="progressbar"] > * { background: linear-gradient(90deg, #6366f1, #a855f7) !important; }
+    html body .pm-app main .pm-ops.pm-ops [role="progressbar"] > .bg-emerald-500 { background: linear-gradient(90deg, #10b981, #22d3ee) !important; }
+    html body .pm-app main .pm-ops.pm-ops [role="progressbar"] > .bg-amber-500 { background: linear-gradient(90deg, #f59e0b, #facc15) !important; }
+    html body .pm-app main .pm-ops.pm-ops [role="progressbar"] > .bg-rose-500 { background: linear-gradient(90deg, #f43f5e, #fb923c) !important; }
+
+    /* Overall progress card, on the same gradient as Today. */
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] { background: radial-gradient(120% 90% at 100% 0%, rgba(99, 102, 241, 0.38) 0%, rgba(99, 102, 241, 0) 60%), linear-gradient(145deg, #020617 0%, #0f172a 48%, #1e1b4b 100%) !important; border: 1px solid rgba(165, 180, 252, 0.22) !important; border-radius: 1rem !important; padding: 0.875rem !important; box-shadow: 0 10px 24px -12px rgba(30, 27, 75, 0.55); }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] :is(h3, p, p > span, h3 + div) { color: #f8fafc !important; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] :is(h3 > span, p) { color: #a5b4fc !important; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] p > span { color: #fff !important; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] [role="progressbar"] { background: rgba(255, 255, 255, 0.14) !important; height: 0.625rem; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] [role="progressbar"] ~ span { color: #fff !important; }
+}
+@media (max-width: 639px) {
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] h3 + div > span { background: #e2e8f0 !important; color: #334155 !important; border-radius: 999px !important; padding: 0.25rem 0.625rem !important; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] h3 + div > span[class*="emerald"] { background: #6ee7b7 !important; color: #064e3b !important; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] h3 + div > span[class*="amber"] { background: #fcd34d !important; color: #78350f !important; }
+    html body .pm-app main .pm-ops.pm-ops section[aria-label="Health tracker"] h3 + div > span[class*="rose"] { background: #fda4af !important; color: #881337 !important; }
+}

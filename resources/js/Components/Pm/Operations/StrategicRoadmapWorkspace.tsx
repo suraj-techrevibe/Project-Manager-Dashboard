@@ -498,7 +498,7 @@ export default function StrategicRoadmapWorkspace() {
     />
   </section>;
 
-  return <div ref={top} className="scroll-mt-20 space-y-4">
+  return <div ref={top} className="pm-ops scroll-mt-20 space-y-4">
     <div className={`${inGoal ? 'hidden lg:flex' : 'flex'} items-center gap-2`}>
       <select aria-label="Filter roadmap by business" className={inputClass+' min-w-0 flex-1 sm:max-w-xs'} value={businessFilter} onChange={e=>{setBusinessFilter(e.target.value);setSelected(null);}}><option value="all">All businesses</option><option value="none">Group-wide / no business</option>{businesses.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
       <span className="hidden flex-1 sm:block"/>
