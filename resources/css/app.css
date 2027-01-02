@@ -427,69 +427,101 @@ textarea[rows='1'] {
     .pm-app main .pm-today :is(span, div):is(.rounded-lg, .rounded-xl, .rounded-2xl):is([class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-violet-5"], [class*="bg-violet-6"], [class*="bg-sky-5"], [class*="bg-sky-6"], [class*="bg-amber-5"], [class*="bg-indigo-5"], [class*="bg-indigo-6"]):not(:has(button, input)) { background: #7c3aed !important; color: #fff; }
 }
 
-/* ---- Today on phones: light "day" layout. Last on purpose. Delete to undo. ---- */
+/* ---- Today on phones: key sections on the dark blue gradient, the rest softly tinted. Last on purpose. Delete to undo. ---- */
 @media (max-width: 639px) {
-    html .pm-app:has(.pm-today) { background: #f4f6fa; }
+    html .pm-app:has(.pm-today) { background: #e9ebf6; }
+
+    /* Key sections: My action list, Command center, Today at a glance. */
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div,
     html .pm-app main .pm-today section.pm-command.pm-command,
-    html .pm-app main .pm-today section.pm-glance.pm-glance { background: #fff !important; border: 1px solid #e2e8f0 !important; border-radius: 0.75rem !important; padding: 0.625rem !important; box-shadow: none; }
+    html .pm-app main .pm-today section.pm-glance.pm-glance {
+        background: radial-gradient(120% 80% at 100% 0%, rgba(99, 102, 241, 0.38) 0%, rgba(99, 102, 241, 0) 60%), linear-gradient(145deg, #020617 0%, #0f172a 48%, #1e1b4b 100%) !important;
+        border: 1px solid rgba(165, 180, 252, 0.22) !important; border-radius: 1rem !important; padding: 0.75rem !important;
+        box-shadow: 0 10px 24px -12px rgba(30, 27, 75, 0.55) !important;
+    }
     html .pm-app main .pm-today .pm-command > .pointer-events-none { display: none; }
-    html .pm-app main .pm-today :is(.pm-command.pm-command, .pm-glance.pm-glance) :is(h2, h3, div, p, span) { color: #0f172a !important; }
-    html .pm-app main .pm-today .pm-command.pm-command [role="menu"] button { color: #334155 !important; background: #fff !important; }
-    html .pm-app main .pm-today .pm-command.pm-command :is(.text-slate-300, .text-slate-400, .text-indigo-200), html .pm-app main .pm-today .pm-glance.pm-glance :is(p, h3 span) { color: #64748b !important; }
-    html .pm-app main .pm-today .pm-command.pm-command :is(.text-amber-200, .text-amber-300) { color: #b45309 !important; }
+    html .pm-app main .pm-today :is(.pm-command.pm-command, .pm-glance.pm-glance, section[aria-label="Today at a glance"][aria-label] > div) :is(h2, h3, div, p, span) { color: #f8fafc !important; }
+    html .pm-app main .pm-today .pm-command.pm-command :is(.text-slate-300, .text-slate-400, .text-indigo-200), html .pm-app main .pm-today .pm-glance.pm-glance h3 span { color: #a5b4fc !important; }
+    html .pm-app main .pm-today .pm-command.pm-command :is(.text-amber-200, .text-amber-300) { color: #fcd34d !important; }
     html .pm-app main .pm-today .pm-command h2 { font-size: 1rem; line-height: 1.35rem; margin-top: 0.125rem; }
     html .pm-app main .pm-today .pm-command h2 + p { display: none; }
-    html .pm-app main .pm-today .pm-command .mt-6 { margin-top: 0.5rem; padding-top: 0.5rem; border-color: #e2e8f0; }
+    html .pm-app main .pm-today .pm-command button[aria-label="Today actions"] { background: rgba(255, 255, 255, 0.1) !important; border-color: rgba(255, 255, 255, 0.22) !important; color: #fff !important; }
+    html .pm-app main .pm-today .pm-command.pm-command [role="menu"] { background: #fff !important; }
+    html .pm-app main .pm-today .pm-command.pm-command [role="menu"] button { color: #1e293b !important; background: #fff !important; }
+    html .pm-app main .pm-today .pm-command .mt-6 { margin-top: 0.625rem; padding-top: 0.625rem; border-color: rgba(255, 255, 255, 0.12); }
     html .pm-app main .pm-today .pm-command .mb-3 { display: none; }
-    html .pm-app main .pm-today .pm-glance > button { margin-bottom: 0.5rem; }
+    html .pm-app main .pm-today .pm-glance > button { margin-bottom: 0.5rem; background: transparent !important; }
     html .pm-app main .pm-today .pm-glance h3 { font-size: 0.875rem; }
     html .pm-app main .pm-today .pm-glance > button p { display: none; }
+    html .pm-app main .pm-today section.pm-command.pm-command { overflow: visible !important; z-index: 15; }
+    /* Last synced sits under the greeting, not beside it. */
+    html .pm-app main .pm-today .pm-command .relative > div:first-child { flex-wrap: wrap; }
+    html .pm-app main .pm-today .pm-command .relative > div:first-child > div:last-child { width: 100%; align-items: flex-start; padding-left: 2.75rem; }
 
-    /* Dashboard numbers in boxes. */
+    /* Dashboard numbers in glass boxes. */
     html .pm-app main .pm-today .pm-command .grid.grid.grid,
     html .pm-app main .pm-today .pm-glance .grid.grid.grid { display: grid; gap: 0.375rem !important; margin: 0 !important; padding: 0 !important; background: transparent; }
     html .pm-app main .pm-today .pm-command .grid.grid.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     html .pm-app main .pm-today .pm-glance .grid.grid.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    html .pm-app main .pm-today :is(.pm-command, .pm-glance) .grid.grid.grid > button { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-width: 0; margin: 0 !important; padding: 0.5rem 0.25rem !important; border: 1px solid #dbe1ea !important; border-radius: 0.625rem !important; background: #f8fafc !important; box-shadow: none !important; }
-    html .pm-app main .pm-today :is(.pm-command, .pm-glance) .grid.grid.grid > button > div:first-child { order: 2; justify-content: center; text-align: center; font-size: 0.625rem; line-height: 0.8rem; letter-spacing: 0; text-transform: none; font-weight: 600; color: #64748b !important; }
-    html .pm-app main .pm-today :is(.pm-command, .pm-glance) .grid.grid.grid > button > div:first-child span { font-size: inherit; color: #64748b !important; justify-content: center; }
+    html .pm-app main .pm-today :is(.pm-command.pm-command, .pm-glance.pm-glance) .grid.grid.grid > button,
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div .pm-chips > button {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-width: 0; margin: 0 !important; padding: 0.5rem 0.25rem !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important; border-radius: 0.75rem !important; background: rgba(255, 255, 255, 0.07) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important; --tw-ring-shadow: 0 0 #0000;
+    }
+    html .pm-app main .pm-today :is(.pm-command.pm-command, .pm-glance.pm-glance) .grid.grid.grid > button > div:first-child { order: 2; justify-content: center; text-align: center; font-size: 0.625rem; line-height: 0.8rem; letter-spacing: 0; text-transform: none; font-weight: 500; color: #c7d2fe !important; }
+    html .pm-app main .pm-today :is(.pm-command.pm-command, .pm-glance.pm-glance) .grid.grid.grid > button > div:first-child span { font-size: inherit; color: #c7d2fe !important; justify-content: center; }
     html .pm-app main .pm-today .pm-glance .grid.grid.grid > button > div:first-child > span ~ span, html .pm-app main .pm-today .pm-glance .grid.grid.grid > button > div:first-child > span > span { display: none; }
     html .pm-app main .pm-today :is(.pm-command, .pm-glance) .grid.grid.grid > button > div:nth-child(2) { margin: 0 !important; font-size: 1.375rem; line-height: 1.6rem; font-weight: 700; }
     html .pm-app main .pm-today :is(.pm-command, .pm-glance) .grid.grid.grid > button > div:nth-child(n+3) { display: none; }
-    html .pm-app main .pm-today .pm-glance .grid.grid.grid > button > div.text-red-300 { color: #dc2626 !important; }
-    html .pm-app main .pm-today .pm-glance .grid.grid.grid > button > div.text-orange-300 { color: #ea580c !important; }
-    html .pm-app main .pm-today .pm-glance .grid.grid.grid > button > div.text-rose-300 { color: #e11d48 !important; }
-}
-@media (max-width: 639px) {
+    html .pm-app main .pm-today .pm-glance.pm-glance .grid.grid.grid > button > div.text-red-300 { color: #fda4af !important; }
+    html .pm-app main .pm-today .pm-glance.pm-glance .grid.grid.grid > button > div.text-orange-300 { color: #fdba74 !important; }
+    html .pm-app main .pm-today .pm-glance.pm-glance .grid.grid.grid > button > div.text-rose-300 { color: #fda4af !important; }
+
+    /* Action list inside its dark card. */
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div > div:first-child button { background: rgba(255, 255, 255, 0.1) !important; color: #e0e7ff !important; --tw-ring-color: rgba(255, 255, 255, 0.22); }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div .pm-chips > button > span:last-child { font-size: 0.625rem; line-height: 0.8rem; color: #c7d2fe !important; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div .pm-chips > button > span.text-rose-600 { color: #fda4af !important; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div ul { background: transparent !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div ul :is(li, button) { background: transparent !important; border-color: rgba(255, 255, 255, 0.1) !important; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] > div ul li.text-emerald-700 { color: #6ee7b7 !important; }
+
+    /* Team and Quality: tinted, side by side. */
     html .pm-app main .pm-today section[aria-label="Today at a glance"][aria-label] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem !important; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > * { border: 1px solid #e2e8f0 !important; border-radius: 0.75rem !important; background: #fff !important; padding: 0.625rem !important; min-width: 0; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > div { grid-column: 1 / -1; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button { justify-content: flex-start; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > div > span > span:first-child { height: 1.5rem; width: 1.5rem; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > div > span > span:last-child { font-size: 0.75rem; line-height: 1rem; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > div { grid-column: 1 / -1; min-width: 0; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button { justify-content: flex-start; min-width: 0; padding: 0.625rem !important; border: 1px solid #c7d2fe !important; border-radius: 1rem !important; background: linear-gradient(160deg, #eef2ff 0%, #ddd6fe 100%) !important; box-shadow: 0 8px 18px -14px rgba(30, 27, 75, 0.5) !important; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > div > span > span:first-child { height: 1.5rem; width: 1.5rem; background: linear-gradient(135deg, #4f46e5, #1e1b4b) !important; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > div > span > span:last-child { font-size: 0.75rem; line-height: 1rem; color: #1e1b4b; }
     html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > span:nth-of-type(1) { margin-top: 0.5rem; gap: 0.375rem; align-items: stretch; flex-direction: row; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > span:nth-of-type(1) > span:not(.tabular-nums) { font-size: 0.625rem; line-height: 0.8rem; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > span:nth-of-type(1) > span:has(> .tabular-nums) { flex: 1 1 0; min-width: 0; align-items: center; text-align: center; gap: 0.125rem; border: 1px solid #dbe1ea; border-radius: 0.625rem; background: #f8fafc; padding: 0.5rem 0.25rem; }
-    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button:last-child > span:nth-of-type(1) { flex-direction: column; align-items: center; text-align: center; gap: 0.125rem; border: 1px solid #dbe1ea; border-radius: 0.625rem; background: #f8fafc; padding: 0.5rem 0.25rem; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > span:nth-of-type(1) > span:not(.tabular-nums) { font-size: 0.625rem; line-height: 0.8rem; color: #4338ca; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > span:nth-of-type(1) > span:has(> .tabular-nums) { flex: 1 1 0; min-width: 0; align-items: center; text-align: center; gap: 0.125rem; border: 1px solid #fff; border-radius: 0.75rem; background: rgba(255, 255, 255, 0.75); padding: 0.5rem 0.25rem; }
+    html .pm-app main .pm-today section[aria-label="Today at a glance"] > button:last-child > span:nth-of-type(1) { flex-direction: column; align-items: center; text-align: center; gap: 0.125rem; border: 1px solid #fff; border-radius: 0.75rem; background: rgba(255, 255, 255, 0.75); padding: 0.5rem 0.25rem; }
     html .pm-app main .pm-today section[aria-label="Today at a glance"] > button .tabular-nums { font-size: 1.375rem; line-height: 1.6rem; }
     html .pm-app main .pm-today section[aria-label="Today at a glance"] > button > span:nth-of-type(2) { display: none; }
     html .pm-app main .pm-today .pm-chips { margin-top: 0.5rem; }
-    html .pm-app main .pm-today .pm-chips + ul { margin-top: 0.375rem; }
-    html .pm-app main .pm-today .pm-chips + ul > li:not(:has(button)) { padding-top: 0.25rem; padding-bottom: 0.25rem; font-size: 0.75rem; }
-}
-@media (max-width: 639px) {
-    /* Progress bars turned white on white. */
+    html .pm-app main .pm-today .pm-chips + ul { margin-top: 0.5rem; }
+    html .pm-app main .pm-today .pm-chips + ul > li:not(:has(button)) { padding-top: 0.375rem; padding-bottom: 0.25rem; font-size: 0.75rem; }
+
+    /* Everything else: soft indigo tint instead of flat white. */
+    html .pm-app main .pm-today.pm-today :is(#needs-you, section[id^="grp-"] section:not(.pm-command, .pm-glance), #morning-digest) { background: linear-gradient(165deg, #ffffff 0%, #eef0ff 100%) !important; }
+    html .pm-app main .pm-today.pm-today section section .rounded-xl.border:not(button) { background-color: #e6e8fb !important; }
+
+    /* Progress bars. */
     html .pm-app main .pm-today.pm-today [style*="width"].rounded-full.bg-emerald-500 { background: #10b981 !important; }
     html .pm-app main .pm-today.pm-today [style*="width"].rounded-full.bg-amber-500 { background: #f59e0b !important; }
     html .pm-app main .pm-today.pm-today [style*="width"].rounded-full.bg-rose-500 { background: #f43f5e !important; }
-    html .pm-app main .pm-today.pm-today [style*="width"].rounded-full.bg-orange-500 { background: #f97316 !important; }
     html .pm-app main .pm-today.pm-today [style*="width"].rounded-full.bg-red-500 { background: #ef4444 !important; }
-    html .pm-app main .pm-today.pm-today div.rounded-full:has(> [style*="width"].rounded-full) { background: #e2e8f0 !important; }
-    /* Last synced sits under the greeting, not beside it. */
-    html .pm-app main .pm-today .pm-command .relative > div:first-child { flex-wrap: wrap; }
-    html .pm-app main .pm-today .pm-command .relative > div:first-child > div:last-child { width: 100%; align-items: flex-start; padding-left: 2.75rem; }
+    html .pm-app main .pm-today.pm-today div.rounded-full:has(> [style*="width"].rounded-full) { background: #dfe2f5 !important; }
 }
 @media (max-width: 639px) {
-    /* Let the Today ⋯ list open past the card. */
-    html .pm-app main .pm-today section.pm-command.pm-command { overflow: visible !important; z-index: 15; }
+    /* Outrank the earlier "flat white" phone rules. */
+    html body .pm-app main .pm-today.pm-today section[aria-label="Today at a glance"][aria-label] > button[type="button"] { background: linear-gradient(160deg, #e0e7ff 0%, #c4b5fd 100%) !important; border: 1px solid #a5b4fc !important; border-radius: 1rem !important; }
+    html body .pm-app main .pm-today.pm-today section.pm-command.pm-command button[aria-label="Today actions"][aria-haspopup] { background: rgba(255, 255, 255, 0.12) !important; border: 1px solid rgba(255, 255, 255, 0.24) !important; color: #fff !important; }
+
+    /* Needs you today: on the gradient too. */
+    html body .pm-app main .pm-today.pm-today #needs-you { background: linear-gradient(145deg, #020617 0%, #0f172a 48%, #1e1b4b 100%) !important; border: 1px solid rgba(165, 180, 252, 0.22) !important; border-radius: 1rem !important; overflow: hidden; }
+    html body .pm-app main .pm-today.pm-today #needs-you :is(ul, li, div, button) { background: transparent !important; border-color: rgba(255, 255, 255, 0.1) !important; }
+    html body .pm-app main .pm-today.pm-today #needs-you :is(h2, h3, p, span, div) { color: #f8fafc !important; }
+    html body .pm-app main .pm-today.pm-today #needs-you :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: #a5b4fc !important; }
+    html body .pm-app main .pm-today.pm-today #needs-you :is(.text-rose-600, .text-rose-700, .text-red-600) { color: #fda4af !important; }
+    html body .pm-app main .pm-today.pm-today #needs-you :is(.text-indigo-600, .text-indigo-700, .text-violet-700), html body .pm-app main .pm-today.pm-today #needs-you button > span:last-child { color: #c7d2fe !important; }
 }
