@@ -619,7 +619,7 @@ function HealthTracker({ milestones, goals }: { milestones: PmRoadmapItem[]; goa
   const chips: [string, number, string][] = [['Off track', count('off_track'), 'bg-rose-100 text-rose-700'], ['At risk', count('at_risk'), 'bg-amber-100 text-amber-800'], ['On track', count('on_track') + count('done'), 'bg-emerald-50 text-emerald-700'], ['Not started / not tracked', count(null), 'bg-slate-100 text-slate-600']];
   return <section aria-label="Health tracker" className="pm-ink rounded-2xl border border-slate-200 bg-white p-3 sm:px-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Overall progress <span className="font-normal text-slate-500">· goals</span></h3><div className="flex flex-wrap gap-1.5">{chips.filter(([, n]) => n > 0).map(([name, n, tone]) => <span key={name} className={`rounded-full px-2 py-1 text-xs font-semibold ${tone}`}>{n} {name.toLowerCase()}</span>)}</div></div>
-    <div className="mt-2"><ProgressBar summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
+    <div className="mt-2"><ProgressBar colorful summary={{ done, total, percent: total ? Math.round(done / total * 100) : 0, health, reason: '' }}/></div>
     {next && <p className="mt-2 text-xs text-slate-500">Next task: <span className="font-medium text-slate-700">{next.title}</span> · {shortDate(next.target_date!)}</p>}
   </section>;
 }
