@@ -335,7 +335,7 @@ export default function PmApp(props: Partial<TodayData> & { page?: PmPage }) {
         {mounted('today') && (
           <Pane show={page === 'today'}>
             {today ? (
-              <div className="flex flex-col gap-4">
+              <div className="pm-today flex flex-col gap-4">
                 <TodaySummary workload={today.workload} followups={today.meeting_followup?.counts?.total ?? 0} onGo={(p) => visitPm(p)} />
                 <TodayCommandCenter
                   counts={counts}

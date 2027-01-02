@@ -183,7 +183,7 @@ function TaskRow({ c, onOpen, onNudge, extra, compact }: { c: CcCard; onOpen: ()
           <span className="font-medium text-slate-600">{t.project_name ?? 'Standalone'}</span> · {t.assignee ?? 'Unassigned'}
         </div>
         <div className={`text-xs ${due.late && !extra ? 'font-semibold text-red-600' : 'text-slate-500'}`}>{extra ?? due.text}</div>
-        <div className="mt-3 flex gap-2">
+        <div className="pm-row-actions mt-3 flex gap-2">
           <button onClick={onOpen} disabled={!canOpen} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40">
             Open →
           </button>
@@ -209,14 +209,16 @@ function TaskRow({ c, onOpen, onNudge, extra, compact }: { c: CcCard; onOpen: ()
           <span className={due.late && !extra ? 'font-semibold text-red-600' : ''}>{extra ?? due.text}</span>
         </div>
       </div>
-      {onNudge && t.assignee && (
-        <button onClick={onNudge} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50" title="Copy a ready-to-send check-in message">
-          Nudge
+      <div className="pm-row-actions flex items-center gap-2">
+        {onNudge && t.assignee && (
+          <button onClick={onNudge} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50" title="Copy a ready-to-send check-in message">
+            Nudge
+          </button>
+        )}
+        <button onClick={onOpen} disabled={!canOpen} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40">
+          Open →
         </button>
-      )}
-      <button onClick={onOpen} disabled={!canOpen} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-40">
-        Open →
-      </button>
+      </div>
     </div>
   );
 }

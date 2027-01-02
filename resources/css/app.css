@@ -279,3 +279,39 @@ textarea[rows='1'] {
     .pm-app main .pm-checkin :is(.pm-focus) .pm-ticks > * { background-color: #eceef2; }
     .pm-app main .pm-checkin .pm-ticks > label:has(input:checked) { background-color: #e0e7ff; }
 }
+
+/* ---- Today on phones: every section shares one left and right edge. ---- */
+@media (max-width: 639px) {
+    .pm-app main .pm-today :is(div, section, article, ul, li, header):is(.rounded-lg, .rounded-xl, .rounded-2xl):is(.border, .shadow-sm):not(.absolute, .fixed, [role="menu"]),
+    .pm-app main .pm-today .grid:has(> :is(div, button).border) { margin-left: 0 !important; margin-right: 0 !important; }
+    /* The lower block had 4px of extra padding, which put it out of line with the cards above. */
+    .pm-app main .pm-today > :last-child { padding: 0 !important; background: transparent; }
+    /* The three summary cards, and cards that had lost their side padding. */
+    .pm-app main .pm-today section[aria-label="Today at a glance"] { margin: 0 !important; gap: 0.75rem; background: transparent; }
+    .pm-app main .pm-today section[aria-label="Today at a glance"] > * { margin: 0 !important; }
+    .pm-app main .pm-today #needs-you { padding-left: 0 !important; padding-right: 0 !important; }
+    .pm-app main .pm-today section[aria-label="Today at a glance"] > *,
+    .pm-app main .pm-today section.w-full.overflow-hidden:is(.rounded-xl, .rounded-2xl) { padding: 0.875rem !important; }
+}
+
+/* ---- Today on phones: containers run edge to edge, content keeps a small side padding. ---- */
+@media (max-width: 639px) {
+    .pm-app main .pm-today { margin-left: -0.75rem; margin-right: -0.75rem; }
+    .pm-app main .pm-today section[aria-label="Today at a glance"] > *,
+    .pm-app main .pm-today section:is(.rounded-xl, .rounded-2xl, .rounded-\[2rem\]) {
+        border-radius: 0 !important; border-left-width: 0 !important; border-right-width: 0 !important;
+        padding-left: 0.75rem !important; padding-right: 0.75rem !important;
+    }
+    .pm-app main .pm-today #needs-you { padding-left: 0 !important; padding-right: 0 !important; }
+    /* Headings that sit between containers line up with the content inside them. */
+    .pm-app main .pm-today section[id^="grp-"] > div.px-1 { padding-left: 0.75rem; padding-right: 0.75rem; }
+}
+
+/* Today on phones: Open and Nudge share one line; grey separation a little stronger. */
+@media (max-width: 639px) {
+    .pm-app main .pm-today .pm-row-actions { flex-direction: row !important; flex-wrap: nowrap; gap: 0.5rem; }
+    .pm-app main .pm-today .pm-row-actions > button { flex: 1 1 0; width: auto !important; margin: 0 !important; justify-content: center; }
+    .pm-app:has(.pm-today) { background: #e6e8ed; }
+    .pm-app main .pm-today section section .rounded-xl.border { background-color: #eef0f4 !important; }
+    .pm-app main .pm-today .pm-row-actions > button.border { background-color: #fff !important; }
+}
