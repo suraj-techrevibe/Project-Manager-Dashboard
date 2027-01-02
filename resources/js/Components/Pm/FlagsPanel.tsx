@@ -1032,7 +1032,7 @@ export default function FlagsPanel({
                   {/* Row 4: counts, tags, activity */}
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                     <span>{t.subtasks_count} subtask{t.subtasks_count === 1 ? '' : 's'}</span>
-                    <span>{t.comments_count} comment{t.comments_count === 1 ? '' : 's'}</span>
+                    <span title="Comments">💬 {t.comments_count}</span>
                     <span>{activityLabel(t.last_activity_at)}</span>
                     {t.tags.map((tag) => (
                       <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">

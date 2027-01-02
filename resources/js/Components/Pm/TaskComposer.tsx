@@ -86,13 +86,12 @@ export function TicketCard({ t, index, employees, projects, lockProject, allowNe
         {t.projectNeedsConfirmation && !t.projectConfirmed && !newProject && <p className="mt-2 text-xs text-amber-700">New project “{t.projectName}” requires confirmation before push.</p>}
         {duplicate && <p className="mt-2 text-xs text-amber-700">⚠ {duplicate}</p>}
       </>}
-      subtaskCols="md:grid-cols-[1fr_180px_140px_auto]"
+      subtaskCols="md:grid-cols-[1fr_180px_140px]"
       onAddSubtask={onAddSubtask}
-      subtasks={t.subtasks.map((s, si) => ({ key: s.uid, cells: [
+      subtasks={t.subtasks.map((s, si) => ({ key: s.uid, title: s.title, meta: [employees.find((e) => e.employeeId === (s.assigneeId || t.assigneeId))?.name ?? 'No owner', s.dueDate].filter(Boolean).join(' · '), onDelete: () => onRemoveSubtask(si), cells: [
         <input className={inputCls} value={s.title} onChange={(e) => onSubtask(si, { title: e.target.value })} placeholder="Action Item" />,
         <select className={inputCls} value={s.assigneeId || t.assigneeId} onChange={(e) => onSubtask(si, { assigneeId: e.target.value })}><option value="">Owner…</option>{employees.map((e) => <option key={e.employeeId} value={e.employeeId}>{e.name}</option>)}</select>,
         <input className={inputCls} type="date" min={today} value={s.dueDate} onChange={(e) => onSubtask(si, { dueDate: e.target.value })} />,
-        <button type="button" className="text-red-600" onClick={() => onRemoveSubtask(si)}>Remove</button>,
       ] }))}
       footer={t.state === 'failed' ? <div className="mt-2 flex justify-between text-xs text-red-600"><span>{t.error}</span>{onRetry && <button type="button" onClick={onRetry} disabled={busy}>Retry</button>}</div> : undefined}
     />

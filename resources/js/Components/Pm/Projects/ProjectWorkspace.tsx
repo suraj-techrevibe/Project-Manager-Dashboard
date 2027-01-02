@@ -5,6 +5,7 @@ import { pmApi } from '../../../lib/pmApi';
 import { keepTasksIfEmpty } from '../../../lib/normalizeProject';
 import type { Employee, Project, ProjectStatus } from '../../../types/pm';
 import { PROJECT_STATUSES } from '../../../types/pm';
+import Menu from '../Operations/Menu';
 import { Icon, Pill, StatTile } from '../ui/kit';
 import DocumentsTab from './DocumentsTab';
 import MembersTab from './MembersTab';
@@ -113,9 +114,9 @@ export default function ProjectWorkspace({
   const inProgress = project.tasks.filter((t) => t.status === 'In Progress').length;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="pm-lite pm-workspace flex flex-col gap-4">
       {/* Header card: where you are, what state it's in, and the actions */}
-      <header className="rounded-xl border border-slate-200 bg-gradient-to-br from-white to-indigo-50/40 p-4 shadow-sm sm:p-5">
+      <header className="pm-ws-head rounded-xl border border-slate-200 bg-gradient-to-br from-white to-indigo-50/40 p-4 shadow-sm sm:p-5">
         <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-1.5 text-xs text-slate-500">
           <button onClick={onBack} className="font-medium text-indigo-600 hover:text-indigo-800">
             Projects
@@ -135,7 +136,14 @@ export default function ProjectWorkspace({
             </div>
             {project.manager && <p className="mt-1 text-sm text-slate-500">Managed by {project.manager}</p>}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="pm-ws-menu absolute right-3 top-3 sm:hidden">
+            <Menu label="Project actions" items={[
+              { label: refreshing ? 'Refreshing…' : 'Refresh', disabled: refreshing, onSelect: () => void refresh() },
+              { label: 'Edit project', onSelect: () => setShowEdit(true) },
+              { label: 'Delete project', danger: true, onSelect: () => setConfirmDelete(true) },
+            ]} />
+          </div>
+          <div className="hidden flex-wrap items-center gap-2 sm:flex">
             <button onClick={refresh} disabled={refreshing} className={`${ghostBtn} inline-flex items-center gap-1.5 disabled:opacity-50`}>
               <Icon name="refresh" className="h-3.5 w-3.5" />
               {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -146,7 +154,7 @@ export default function ProjectWorkspace({
         </div>
 
         {/* Click a number to jump to the matching tab */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="pm-stats mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile label="Progress" value={`${progress.pct}%`} tone="ok" hint={`${progress.done} of ${progress.total} done`} onClick={() => setTab('tasks')} />
           <StatTile label="In progress" value={inProgress} tone="info" onClick={() => setTab('tasks')} />
           <StatTile label="Overdue" value={overdue} tone={overdue ? 'danger' : 'neutral'} onClick={() => setTab('tasks')} />
@@ -156,7 +164,7 @@ export default function ProjectWorkspace({
 
       <ErrorNote message={error} />
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="pm-ws-tabs overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div role="tablist" className="flex min-w-max">
           {tabs.map((t) => (
             <button

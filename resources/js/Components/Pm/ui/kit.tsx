@@ -391,7 +391,7 @@ export function StatTile({
 
 export function Pill({ tone = 'neutral', children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
   return (
-    <span title={title} className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${toneSoft[tone]}`}>
+    <span title={title} className={`pm-pill inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${toneSoft[tone]}`}>
       {children}
     </span>
   );

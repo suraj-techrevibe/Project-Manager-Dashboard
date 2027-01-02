@@ -258,13 +258,12 @@ export default function RequestFlow({ intake: initial, projects, prefillDraft, o
                 project={<input aria-label="Project" className={`${box} w-full`} disabled readOnly value={project?.name ?? (draft.project_to_create || 'New project')} />}
                 priority={<select aria-label="Priority" className={`${box} w-full`} value={r.priority} onChange={(e) => patch(r.key, { priority: e.target.value as Row['priority'] })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select>}
                 due={<input aria-label="Due date" type="date" className={`${box} w-full`} value={r.due} onChange={(e) => patch(r.key, { due: e.target.value })} />}
-                subtaskCols="md:grid-cols-[1fr_180px_140px_auto]"
+                subtaskCols="md:grid-cols-[1fr_180px_140px]"
                 onAddSubtask={() => patch(r.key, { subs: [...r.subs, { uid: keyN.current++, title: '', person_id: r.person_id, name: r.name, due: r.due }] })}
-                subtasks={r.subs.map((u) => ({ key: u.uid, cells: [
+                subtasks={r.subs.map((u) => ({ key: u.uid, title: u.title, meta: [people.find((x) => x.id === u.person_id)?.name ?? 'No owner', u.due].filter(Boolean).join(' · '), onDelete: () => patch(r.key, { subs: r.subs.filter((x) => x.uid !== u.uid) }), cells: [
                   <input aria-label="Sub-task" className={`${box} w-full`} value={u.title} onChange={(e) => patchSub(r.key, u.uid, { title: e.target.value })} placeholder="Action Item" />,
                   <select aria-label="Sub-task owner" className={`${box} w-full`} value={u.person_id} onChange={(e) => { const p = people.find((x) => x.id === e.target.value); patchSub(r.key, u.uid, { person_id: e.target.value, name: p?.name ?? '' }); }}><option value="">Owner…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>,
                   <input aria-label="Sub-task due date" type="date" className={`${box} w-full`} value={u.due} onChange={(e) => patchSub(r.key, u.uid, { due: e.target.value })} />,
-                  <button type="button" className="text-red-600" onClick={() => patch(r.key, { subs: r.subs.filter((x) => x.uid !== u.uid) })}>Remove</button>,
                 ] }))}
                 toolbar={<>
                   <label className="flex items-center gap-1 text-xs text-slate-500">Hours <input aria-label="Hours" type="number" min="0" step="0.5" className={`${box} w-20`} value={r.hours || ''} onChange={(e) => patch(r.key, { hours: Math.max(0, Number(e.target.value) || 0) })} /></label>

@@ -202,7 +202,7 @@ export default function ProjectsPanel({
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="pm-lite pm-projects flex flex-col gap-4">
       <PageBar label="Projects workspace" tabs={[{ key: 'projects', label: 'Projects' }, { key: 'tasks', label: 'All tasks' }]} value={workspaceView} onChange={setWorkspaceView}
         primary={<button onClick={() => setShowNew(true)} className={btnPrimary}>+ New project</button>}
         menu={[{ label: loading ? 'Loading…' : 'Refresh', disabled: loading, onSelect: () => void load() }]} />
@@ -244,7 +244,7 @@ export default function ProjectsPanel({
                 const progress = projectProgress(p);
                 const st = stats(p);
                 return (
-                  <li key={p._id}>
+                  <li key={p._id} className="pm-project">
                     <button onClick={() => openProject(p._id)} className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-4 py-3 text-left hover:bg-slate-50 md:grid-cols-[minmax(12rem,2.2fr)_6rem_minmax(8rem,1.4fr)_minmax(7rem,1fr)_8rem]">
                       <span className="flex min-w-0 items-center gap-2">
                         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${p.color || 'bg-slate-300'}`} />

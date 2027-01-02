@@ -189,13 +189,12 @@ export default function PasteView({ api, ctx, go, id, forPlan }: Props & { id?: 
               }}>Add “{r.ownerText}” as outside person</button></div>}
             {!unmatched && r.who === r.owner.id && r.owner.hint && <p className="mt-2 text-xs text-amber-700">{r.owner.hint}</p>}
           </>}
-          subtaskCols="md:grid-cols-[130px_1fr_80px_40px]" subtaskHeaders={['Phase', 'Subtask', 'Plan h', '']}
+          subtaskCols="md:grid-cols-[130px_1fr_80px]" subtaskHeaders={['Phase', 'Subtask', 'Plan h']}
           onAddSubtask={() => row(r.key, { subs: [...r.subs, { phase: 'Build', title: '', hrs: 0 }] })}
-          subtasks={r.subs.map((s, i) => ({ key: `${i}/${r.subs.length}`, cells: [
+          subtasks={r.subs.map((s, i) => ({ key: `${i}/${r.subs.length}`, title: s.title, meta: `${s.phase} · ${s.hrs || 0}h planned`, wide: 1, onDelete: () => row(r.key, { subs: r.subs.filter((_, j) => j !== i) }), cells: [
             <select aria-label="Phase" className={`${inputCls} w-full`} value={s.phase} onChange={(e) => sub(i, { phase: e.target.value })}>{PHASES.map((p) => <option key={p}>{p}</option>)}</select>,
             <input aria-label="Subtask" className={`${inputCls} w-full`} placeholder="Subtask" value={s.title} onChange={(e) => sub(i, { title: e.target.value })} />,
             <NumField className="w-full" aria-label="Planned hours" step="0.25" value={s.hrs} onCommit={(n) => sub(i, { hrs: n })} />,
-            <button type="button" className={`${btnSecondary} !px-0`} aria-label="Remove subtask" onClick={() => row(r.key, { subs: r.subs.filter((_, j) => j !== i) })}>×</button>,
           ] }))}
         />
       </div>;

@@ -1,3 +1,4 @@
+import Menu from '../Operations/Menu';
 import { useEffect, useRef, useState } from 'react';
 import Linkify from '../Linkify';
 import { setUrlParams, useUrlParam } from '../../../lib/urlState';
@@ -14,7 +15,6 @@ import {
   ConfirmModal,
   ErrorNote,
   Field,
-  dangerBtn,
   formatTimestamp,
   ghostBtn,
   inputCls,
@@ -208,33 +208,38 @@ export default function TaskDetail({
       const row = subD[x._id] ?? subDraft(x);
       return {
         key: x._id,
+        title: row.title,
+        meta: `${matchEmployee(row.assignees[0])?.name ?? 'No owner'} · ${row.status}`,
+        struck: row.remove,
+        onDelete: () => patchRow(x, { remove: !row.remove }),
         cells: [
           <input key="t" aria-label="Subtask title" className={`${inputCls} ${row.remove ? 'line-through opacity-50' : ''}`} value={row.title} disabled={row.remove} maxLength={200} onChange={(e) => patchRow(x, { title: e.target.value })} />,
           ownerSel(row.assignees, (ids) => patchRow(x, { assignees: ids }), 'Owner'),
           statusSel(row.status, (s) => patchRow(x, { status: s }), row.remove),
-          <button key="r" type="button" className="text-xs text-red-600" onClick={() => patchRow(x, { remove: !row.remove })}>{row.remove ? 'Undo' : 'Remove'}</button>,
         ],
       };
     }),
     ...newSubs.map((n) => ({
       key: n.key,
+      title: n.title,
+      meta: `${matchEmployee(n.assignees[0])?.name ?? 'No owner'} · New`,
+      onDelete: () => { setTouched(true); setNewSubs((list) => list.filter((v) => v.key !== n.key)); },
       cells: [
         <input key="t" aria-label="Subtask title" className={inputCls} value={n.title} maxLength={200} placeholder="New subtask" onChange={(e) => patchNew(n.key, { title: e.target.value })} />,
         ownerSel(n.assignees, (ids) => patchNew(n.key, { assignees: ids }), 'Owner'),
         <span key="s" className="text-xs text-slate-400">New</span>,
-        <button key="r" type="button" className="text-xs text-red-600" onClick={() => { setTouched(true); setNewSubs((list) => list.filter((v) => v.key !== n.key)); }}>Remove</button>,
       ],
     })),
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        {showBackButton ? <button onClick={onBack} className="text-sm text-slate-500 hover:text-slate-700">← Back to {project.name}</button> : <span className="text-xs text-slate-500">{project.name}</span>}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+    <div className="pm-lite pm-detail flex flex-col gap-4">
+      <div className="pm-detail-head flex items-center justify-between gap-2">
+        {showBackButton ? <button onClick={onBack} className="text-sm text-slate-500 hover:text-slate-700">← Back<span className="hidden sm:inline"> to {project.name}</span></button> : <span className="hidden text-xs text-slate-500 sm:inline">{project.name}</span>}
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-500">{taskKey}</span>
-          <Badge className={taskStatusColors[task.status]}>{task.status}</Badge>
-          <span className="text-slate-400">Created {formatTimestamp(task.createdAt)}{task.assignedByName && ` · by ${task.assignedByName}`}</span>
+          <span className="hidden text-slate-400 sm:inline">Created {formatTimestamp(task.createdAt)}{task.assignedByName && ` · by ${task.assignedByName}`}</span>
+          <Menu label="Task actions" items={[{ label: 'Delete task', danger: true, onSelect: () => setConfirmDelete(true) }]} />
         </div>
       </div>
 
@@ -261,12 +266,11 @@ export default function TaskDetail({
           {task.assignedToId.length > 1 && sameIds(d.assignees, task.assignedToId) && <p className="mt-2 text-xs text-slate-500">This task has {task.assignedToId.length} owners in Taskmandu; picking an owner here replaces them with one.</p>}
         </>}
         subtasks={subRows}
-        subtaskCols="md:grid-cols-[1fr_160px_130px_70px]"
-        subtaskHeaders={['Title', 'Owner', 'Status', '']}
+        subtaskCols="md:grid-cols-[1fr_160px_130px]"
+        subtaskHeaders={['Title', 'Owner', 'Status']}
         onAddSubtask={() => { setTouched(true); setNewSubs((list) => [...list, { key: `${Date.now()}-${list.length}`, title: '', assignees: [] }]); }}
         footer={
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button type="button" onClick={() => setConfirmDelete(true)} className={dangerBtn}>Delete task</button>
+          <div className="pm-detail-save mt-3 flex justify-end gap-2">
             <div className="flex gap-2">
               <button type="button" onClick={cancelEdit} disabled={!touched || busy !== null} className={ghostBtn}>Discard changes</button>
               <button type="button" onClick={saveAll} disabled={!touched || busy !== null || !d.title.trim()} className={primaryBtn}>{busy !== null ? 'Saving…' : 'Save changes'}</button>
@@ -275,7 +279,7 @@ export default function TaskDetail({
         }
       />
 
-      <Section title={`Comments (${task.comments.length})`}>
+      <Section title="Comments" className="pm-tone-talk" action={<span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-amber-800">{task.comments.length}</span>}>
         <CommentList comments={task.comments} />
         <div className="mt-3 flex gap-2">
           <input
@@ -303,9 +307,9 @@ export default function TaskDetail({
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Section({ title, action, children, className = '' }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className={`${className} rounded-xl border border-slate-200 bg-white p-4`}>
       <div className="mb-3 flex items-center justify-between">
         <h4 className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</h4>
         {action}

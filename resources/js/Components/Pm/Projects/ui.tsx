@@ -275,7 +275,7 @@ export function Badge({
   children: React.ReactNode;
 }) {
   return (
-    <span className={`shrink-0 rounded px-2 py-0.5 text-xs ${className}`}>
+    <span className={`pm-badge shrink-0 rounded px-2 py-0.5 text-xs ${className}`}>
       {children}
     </span>
   );

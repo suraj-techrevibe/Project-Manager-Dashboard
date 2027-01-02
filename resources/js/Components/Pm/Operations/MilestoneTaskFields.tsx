@@ -22,12 +22,14 @@ export default function MilestoneTaskFields({ title, onTitle, description, onDes
   const subtasks = task.subtasks ?? [];
   const updateSubtask = (index: number, patch: Partial<NonNullable<PmMilestoneTask['subtasks']>[number]>) => onTask({ subtasks: subtasks.map((row, i) => i === index ? { ...row, ...patch } : row) });
   const subtaskRows: SubtaskRow[] = subtasks.map((row, index) => ({
-    key: index,
+    key: `${index}/${subtasks.length}`,
+    title: row.title,
+    meta: [row.owner_name || 'No owner', row.due_date].filter(Boolean).join(' · '),
+    onDelete: () => onTask({ subtasks: subtasks.filter((_, i) => i !== index) }),
     cells: [
       <input aria-label={`Subtask ${index + 1} title`} className={taskInputCls} value={row.title} placeholder="Subtask title" onChange={e => updateSubtask(index, { title: e.target.value })} />,
       ownerSelect(ownerId(row.owner_id, row.owner_name), `Subtask ${index + 1} owner`, v => updateSubtask(index, { ...pick(v) })) ,
       <input aria-label={`Subtask ${index + 1} due date`} type="date" className={taskInputCls} value={row.due_date ?? ''} onChange={e => updateSubtask(index, { due_date: e.target.value || null })} />,
-      <button type="button" className="text-xs text-red-600" onClick={() => onTask({ subtasks: subtasks.filter((_, i) => i !== index) })}>Remove</button>,
     ],
   }));
   const unknown = [
@@ -52,7 +54,7 @@ export default function MilestoneTaskFields({ title, onTitle, description, onDes
       <label className={`${label} md:col-span-2`}>Notes / how to test<textarea className={`${taskInputCls} w-full`} rows={2} value={task.notes ?? ''} onChange={e => onTask({ notes: e.target.value })}/></label>
     </div>}
     notices={unknown.length > 0 ? <p className="mt-2 text-xs text-amber-700">{[...new Set(unknown)].join(' ')}</p> : undefined}
-    subtasks={subtaskRows} subtaskCols="md:grid-cols-[1fr_180px_140px_70px]" subtaskHeaders={['Subtask', 'Owner', 'Due date', '']}
+    subtasks={subtaskRows} subtaskCols="md:grid-cols-[1fr_180px_140px]" subtaskHeaders={['Subtask', 'Owner', 'Due date']}
     onAddSubtask={() => onTask({ subtasks: [...subtasks, { title: '', owner_id: task.owner_id ?? null, owner_name: task.owner_name ?? null, due_date: task.due_date ?? null }] })}
   />;
 }

@@ -5,7 +5,7 @@ import Linkify from '../Linkify';
 import { PHASES, PRIORITIES, blankStaff, cost, hours, hr, leaveIn, leaveText, money, type Ctx, type Doc, type Plan, type Task } from '../../../lib/pmPlan';
 import { addStandardPhases, findTask, newTask, setState } from './actions';
 import { TASK_NOTE_TEMPLATE, parseTaskNote } from '../../../lib/parseTaskNote';
-import { ConfirmButton, NumField, SentPill, StatePill, Warn, inputCls, muted } from './shared';
+import { ConfirmButton, NumField, Warn, inputCls, muted } from './shared';
 import type { PlanApi } from './usePlanManager';
 
 /** `from`/`to` (a due date or plan period) mark people who are on leave then, so you see it before assigning. */
@@ -60,22 +60,20 @@ export default function TaskEditor({ api, ctx, task: t, send, busy }: { api: Pla
     due={<input type="date" aria-label="Due date" className={inputCls} value={t.due} onChange={(e) => edit((x) => { x.due = e.target.value; })} />}
     notices={(() => { const away = leaveIn(ctx, ctx.people.find((s) => s.id === t.who), t.due); return away.length ? <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{ctx.people.find((s) => s.id === t.who)?.name} is on leave on the due date: {away.map(leaveText).join(', ')}. Pick another owner or change the due date.</p> : null; })()}
     toolbar={<>
-      <StatePill ctx={ctx} t={t} /><SentPill ctx={ctx} t={t} />
       {!sent && <select aria-label="Status" className={inputCls} value={k} onChange={(e) => setState(api, t.id, e.target.value as Task['st'])}>{[['todo', 'To do'], ['progress', 'In progress'], ['done', 'Done'], ['cancelled', 'Cancelled'], ['archived', 'Archived']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
       {(k === 'done' || k === 'archived' || ctx.live[t.tmid ?? '']?.status === 'Completed') && <input type="date" aria-label="Done on" title="Done on" className={inputCls} value={t.doneOn} onChange={(e) => edit((x) => { x.doneOn = e.target.value; })} />}
       <select aria-label="Quick size" title="Fills Build hours from the Hours guide" className={inputCls} value="" onChange={(e) => { const v = doc.sizes[e.target.value]; if (v === undefined) return; edit((x, d) => { let u = x.subs.find((s) => s.phase === 'Build'); if (!u) { u = { id: d.nid++, phase: 'Build', title: 'Build', hrs: 0, act: '' }; x.subs.push(u); } u.hrs = v; }); }}>
         <option value="">Size…</option>{Object.keys(doc.sizes).map((s) => <option key={s}>{s}</option>)}</select>
       <b className="text-sm">{hr(hours(t))} · {money(cost(ctx, t))}</b>
     </>}
-    narrow subtaskCols="xl:grid-cols-[120px_1fr_72px_72px_40px]" subtaskHeaders={['Phase', 'Subtask', 'Plan h', 'Actual h', '']}
+    narrow subtaskCols="xl:grid-cols-[120px_1fr_72px_72px]" subtaskHeaders={['Phase', 'Subtask', 'Plan h', 'Actual h']}
     onAddSubtask={() => edit((x, d) => { x.subs.push({ id: d.nid++, phase: 'Build', title: '', hrs: 0, act: '' }); })}
     subtaskActions={<button type="button" className="text-sm text-indigo-600" title="Adds planning, requirements, test, QA and rework from the Build hours" onClick={() => edit((x, d) => addStandardPhases(d, x))}>+ Standard phases</button>}
-    subtasks={t.subs.map((u) => ({ key: u.id, cells: [
+    subtasks={t.subs.map((u) => ({ key: u.id, title: u.title, meta: `${u.phase} · ${u.hrs || 0}h planned${u.act ? ` · ${u.act}h actual` : ''}`, wide: 1, onDelete: () => edit((x) => { x.subs = x.subs.filter((y) => y.id !== u.id); }), cells: [
       <select aria-label="Phase" className={`${inputCls} w-full`} value={u.phase} onChange={(e) => subEdit(u.id, (s) => { s.phase = e.target.value; })}>{PHASES.map((p) => <option key={p}>{p}</option>)}</select>,
       <input aria-label="Subtask" className={`${inputCls} w-full`} placeholder="Subtask" value={u.title} onChange={(e) => subEdit(u.id, (s) => { s.title = e.target.value; })} />,
       <NumField className="w-full" aria-label="Planned hours" placeholder="Plan h" step="0.25" value={u.hrs} onCommit={(n) => subEdit(u.id, (s) => { s.hrs = n; })} />,
       <NumField className="w-full" aria-label="Actual hours" step="0.25" placeholder="Actual" value={u.act === '' ? '' : u.act} onCommit={(n) => subEdit(u.id, (s) => { s.act = n || ''; })} />,
-      <button type="button" className={`${btnSecondary} !px-0`} aria-label="Remove subtask" onClick={() => edit((x) => { x.subs = x.subs.filter((y) => y.id !== u.id); })}>×</button>,
     ] }))}
     footer={<>
       <div className="mt-2 flex flex-wrap items-center gap-2">

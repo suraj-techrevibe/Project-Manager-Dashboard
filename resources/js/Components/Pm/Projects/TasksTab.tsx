@@ -154,7 +154,7 @@ export default function TasksTab({
                   e.preventDefault();
                   drop(col.statuses);
                 }}
-                className={`flex flex-col gap-2 rounded-xl border border-t-4 bg-slate-50 p-2 ${col.accent} ${isOver ? 'ring-2 ring-slate-400/40' : 'border-slate-200'}`}
+                className={`${tasks.length === 0 ? 'max-sm:hidden' : ''} flex flex-col gap-2 rounded-xl border border-t-4 bg-slate-50 p-2 ${col.accent} ${isOver ? 'ring-2 ring-slate-400/40' : 'border-slate-200'}`}
               >
                 <div className="flex items-center justify-between px-1 text-xs font-medium text-slate-600">
                   <span>{col.title} <span className="text-slate-400">{tasks.length}</span></span>

@@ -215,6 +215,11 @@ function statusTone(status: string): Tone {
   return 'neutral';
 }
 
+const TONE_EDGE: Record<string, string> = { ok: 'border-l-emerald-400', danger: 'border-l-rose-400', brand: 'border-l-indigo-400', warn: 'border-l-amber-400', neutral: 'border-l-sky-300' };
+const TONE_TEXT: Record<string, string> = { ok: 'text-emerald-700', danger: 'text-rose-700', brand: 'text-indigo-700', warn: 'text-amber-700', neutral: 'text-sky-700' };
+const statusEdge = (s: string) => TONE_EDGE[statusTone(s)] ?? TONE_EDGE.neutral;
+const statusText = (s: string) => TONE_TEXT[statusTone(s)] ?? TONE_TEXT.neutral;
+
 function priorityTone(p: string): Tone {
   const s = p.toLowerCase();
   return s === 'urgent' || s === 'high' || s === 'critical' ? 'danger' : s === 'medium' ? 'warn' : 'neutral';
@@ -322,11 +327,11 @@ export default function AllTasksPanel({
   const isExpanded = (t: TaskRow) => openMap[t.key] ?? expandAll ?? filterActive;
 
   return (
-    <section className="rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="pm-lite pm-alltasks rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="pm-at-head flex flex-row gap-3 border-b border-slate-100 p-4 items-center justify-between">
         <div>
           <h3 className="text-base font-semibold tracking-tight text-slate-900">All tasks</h3>
-          <p className="text-xs text-slate-500">Every task from your Taskmandu projects with its sub-tasks, plus standalone tasks.</p>
+          <p className="hidden text-xs text-slate-500 sm:block">Every task from your Taskmandu projects with its sub-tasks, plus standalone tasks.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => setCreateOpen(true)} className={btnSecondary}>+ New task</button>
@@ -337,7 +342,7 @@ export default function AllTasksPanel({
         </div>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto border-b border-slate-100 px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="pm-at-quick flex gap-1.5 overflow-x-auto border-b border-slate-100 px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {QUICK.map((q) => (
           <button
             key={q.key}
@@ -354,7 +359,7 @@ export default function AllTasksPanel({
         ))}
       </div>
 
-      <div className="border-b border-slate-100 p-4">
+      <div className="pm-at-filter border-b border-slate-100 p-4">
         <FilterBar search={search} onSearch={(v) => { setSearch(v); reset(); }} placeholder="Search tasks and sub-tasks"
           active={[project, staff, status, priority].filter((x) => x.length).length}
           onClear={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); reset(); }}>
@@ -368,9 +373,9 @@ export default function AllTasksPanel({
         </FilterBar>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-slate-500">
+      <div className="pm-at-count flex flex-wrap items-center gap-2 px-4 py-2 text-xs text-slate-500">
         {anyFilter && <button type="button" className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100" onClick={() => { setProject([]); setStaff([]); setStatus([]); setPriority([]); setSearch(''); setQuick('all'); reset(); }}>Clear all filters</button>}
-        <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks · {rows.length} tasks, {subtaskTotal} sub-tasks in total{filterActive && ' · matching sub-tasks are highlighted'}</span>
+        <span>Showing {Math.min(limit, visible.length)} of {visible.length} matching tasks <span className="hidden sm:inline">· {rows.length} tasks, {subtaskTotal} sub-tasks in total</span>{filterActive && ' · matching sub-tasks are highlighted'}</span>
       </div>
 
       {loading && rows.length === 0 ? (
@@ -400,7 +405,7 @@ export default function AllTasksPanel({
               const hasSubs = t.subs.length > 0;
               return (
                 <li key={t.key}>
-                  <div className="flex w-full flex-col gap-2 px-4 py-3 text-left md:grid md:grid-cols-[minmax(0,1fr)_10rem_8rem_8rem] md:items-center md:gap-4">
+                  <div className={`pm-at-row flex w-full flex-col gap-1 border-l-4 px-4 py-3 text-left md:border-l-0 md:gap-4 md:grid md:grid-cols-[minmax(0,1fr)_10rem_8rem_8rem] md:items-center ${statusEdge(t.status)}`}>
                     <div className="min-w-0">
                       <button
                         type="button"
@@ -414,6 +419,11 @@ export default function AllTasksPanel({
                         {t.title}
                       </button>
                       <div className="mt-0.5 truncate text-xs text-slate-500">{t.projectName ?? 'Standalone task'}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs md:hidden">
+                        <span className={`font-semibold ${statusText(t.status)}`}>{t.status}</span>
+                        <span className={due.late ? 'font-semibold text-red-600' : 'text-slate-500'}>{due.late ? `Overdue ${due.text}` : due.text}</span>
+                        <span className={t.assignees.length ? 'text-slate-700' : 'font-medium text-amber-700'}>{t.assignees.length ? t.assignees.join(', ') : 'Unassigned'}</span>
+                      </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                         {t.priority && <Pill tone={priorityTone(t.priority)}>{t.priority}</Pill>}
                         {hasSubs ? (
@@ -428,22 +438,19 @@ export default function AllTasksPanel({
                         ) : (
                           <span>{t.subCount} sub-tasks</span>
                         )}
-                        <span>{t.comments} comments</span>
+                        {t.comments > 0 && <span title="Comments" className="tabular-nums">💬 {t.comments}</span>}
                         {t.hours ? <span>{t.hours}h</span> : null}
                       </div>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-xs md:block">
-                      <span className="text-slate-400 md:hidden">Staff</span>
+                    <div className="hidden text-xs md:block">
                       <span className={`break-words ${t.assignees.length ? 'text-slate-700' : 'font-medium text-amber-700'}`}>
                         {t.assignees.length ? t.assignees.join(', ') : 'Unassigned'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 md:block">
-                      <span className="text-xs text-slate-400 md:hidden">Status</span>
+                    <div className="hidden md:block">
                       <Pill tone={statusTone(t.status)}>{t.status}</Pill>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-xs md:block">
-                      <span className="text-slate-400 md:hidden">Due</span>
+                    <div className="hidden text-xs md:block">
                       <span className={due.late ? 'font-semibold text-red-600' : 'text-slate-600'}>{due.late ? `Overdue · ${due.text}` : due.text}</span>
                     </div>
                   </div>
