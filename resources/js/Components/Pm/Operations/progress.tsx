@@ -17,7 +17,7 @@ export function checklistOf(task: PmOperationTask | null | undefined): PmOperati
       .map((item) => ({ text: item.text, done: Boolean(item.done) }));
   }
   const lines = (typeof task.description === 'string' ? task.description : '')
-    .split(/\\r\\n|\\r|\\n/).map((l) => l.trim().replace(/^[-*•]\\s*/, '').trim()).filter(Boolean);
+    .split(/\r\n|\r|\n/).map((l) => l.trim().replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
   const title = typeof task.title === 'string' ? task.title.trim() : '';
   return (lines.length ? lines : (title ? [title] : [])).map((text) => ({ text, done: false }));
 }
@@ -25,7 +25,7 @@ export function checklistOf(task: PmOperationTask | null | undefined): PmOperati
 /** Keeps a line's tick while the checklist box is being edited. */
 export function editChecklist(previous: PmOperationCheck[], value: string): PmOperationCheck[] {
   const ticked = new Set(previous.filter((c) => c.done).map((c) => c.text.trim()));
-  return value.split('\\n').map((text) => ({ text, done: ticked.has(text.trim()) }));
+  return value.split('\n').map((text) => ({ text, done: ticked.has(text.trim()) }));
 }
 
 const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
