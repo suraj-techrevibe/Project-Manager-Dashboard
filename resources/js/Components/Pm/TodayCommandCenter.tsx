@@ -3,6 +3,7 @@ import Linkify from './Linkify';
 import type { ReactNode } from 'react';
 import type { Employee, PmFlag, Project, Severity, SinceItem, SinceSummary, SubtaskFlag, TaskFocus, WorkloadRow } from '../../types/pm';
 import SinceStrip from './SinceStrip';
+import Menu from './Operations/Menu';
 import { levelOf } from './TeamWorkload';
 
 /* ------------------------------------------------------------------ */
@@ -142,7 +143,7 @@ function GroupHeader({ title, sub }: { title: string; sub?: string }) {
 
 function JumpNav({ items }: { items: { id: string; label: string; badge?: number }[] }) {
   return (
-    <nav aria-label="Command center sections" className="sticky top-0 z-20 -mx-1 flex flex-wrap gap-1.5 bg-slate-50/90 px-1 py-2 backdrop-blur">
+    <nav aria-label="Command center sections" className="sticky top-0 z-20 -mx-1 max-sm:mx-0 flex flex-wrap gap-1.5 bg-slate-50/90 px-1 py-2 backdrop-blur">
       {items.map((i) => (
         <button key={i.id} type="button" onClick={() => document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm hover:border-indigo-300 hover:text-indigo-700">
@@ -356,12 +357,21 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
 
       <section id="grp-today" className="scroll-mt-24 space-y-3">
       {/* ===== 1. Hero ===== */}
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-7 text-white shadow-xl shadow-slate-900/10 sm:p-9">
+      <section className="pm-command relative isolate overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-7 text-white shadow-xl shadow-slate-900/10 sm:p-9">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
         <div className="relative">
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div className="max-w-3xl">
+        <div className="flex flex-wrap items-start justify-between gap-5 max-sm:flex-nowrap max-sm:gap-2">
+          {/* Phones: every action lives in one list on the left. */}
+          <div className="sm:hidden">
+            <Menu label="Today actions" leftOnPhone items={[
+              { label: 'Copy stand-up', phoneOnly: true, onSelect: p.onCopyStandup },
+              { label: p.showDigest ? 'Hide morning digest' : 'Morning digest', phoneOnly: true, onSelect: p.onToggleDigest },
+              ...(p.pinCount > 0 ? [{ label: `★ Focus (${p.pinCount}/${p.maxPins})`, phoneOnly: true, onSelect: p.onTogglePinned }] : []),
+              ...links.map((l) => ({ label: `Go to ${l.label}`, phoneOnly: true, onSelect: () => p.onNavigate?.(l.tab) })),
+            ]} />
+          </div>
+          <div className="max-w-3xl max-sm:min-w-0 max-sm:flex-1">
             <div className="text-xs font-semibold uppercase tracking-widest text-indigo-200">Command center · {today}</div>
             <h2 className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
               {greeting}.{' '}
@@ -376,7 +386,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
             </p>
           </div>
           <div className="flex flex-col items-start gap-2 sm:items-end">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:hidden">
               <button onClick={p.onCopyStandup} className="rounded-xl border border-white/30 px-4 py-2 text-sm font-medium text-white hover:bg-white/10">
                 Copy stand-up
               </button>
@@ -418,7 +428,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
         </div>
 
         {/* Redirect buttons */}
-        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5">
+        <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-white/10 pt-5 max-sm:hidden">
           <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Go to</span>
           {links.map((l) => (
             <button key={l.tab} onClick={() => p.onNavigate?.(l.tab)} className="rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/20">
@@ -430,7 +440,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
       </section>
 
       {/* ===== 2. Big numbers ===== */}
-      <section className="w-full min-w-0 overflow-hidden rounded-xl border border-[#493b31] bg-[#211d1a] p-3 shadow-sm sm:p-5">
+      <section className="pm-glance w-full min-w-0 overflow-hidden rounded-xl border border-[#493b31] bg-[#211d1a] p-3 shadow-sm sm:p-5">
         <button type="button" onClick={() => setGlanceOpen((v) => !v)} className="mb-4 w-full min-w-0 text-left">
           <h3 className="flex items-center gap-2 text-xl font-semibold text-[#f0e7df]">
             Today at a glance<span className="text-xs text-[#b5a99e]">{glanceOpen ? '▾' : '▸'}</span>
@@ -683,7 +693,7 @@ export default function TodayCommandCenter(p: CommandCenterProps) {
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-xl font-semibold text-slate-900">Sub-task progress</h3>
+              <h3 className="text-xl font-semibold text-slate-900 max-sm:text-sm">Sub-task progress</h3>
               <p className="mt-0.5 text-sm text-slate-500">Completion is read directly from Taskmandu sub-task status.</p>
             </div>
             <div className="text-right">

@@ -52,8 +52,8 @@ export default function TodaySummary({ workload, followups, onGo }: Props) {
   return <section aria-label="Today at a glance" className="grid gap-4 md:grid-cols-[1.6fr_1fr_1fr]">
     <div className={`${shell} border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-white p-5`}>
       <Head icon="check" title="My action list" tint="bg-indigo-600 text-white" action={<button type="button" className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50" onClick={() => go({ special: null, view: 'open' })}>Open all ›</button>} />
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">{chips.map((c, k) => <button key={c.label} type="button" onClick={() => go(c.focus)} aria-label={`${c.n} ${c.label}. Open in action list`}
-        className={`flex flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left ring-1 transition hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${stat[k]}`}>{num(c.n, c.bad)}<span className="text-xs font-medium text-slate-600">{c.label}</span></button>)}</div>
+      <div className="pm-chips mt-4 grid grid-cols-4 gap-1.5 sm:gap-2">{chips.map((c, k) => <button key={c.label} type="button" onClick={() => go(c.focus)} aria-label={`${c.n} ${c.label}. Open in action list`}
+        className={`flex flex-col gap-1.5 rounded-xl px-3 py-2.5 text-left max-sm:min-w-0 max-sm:items-center max-sm:gap-1 max-sm:px-1 max-sm:py-2 max-sm:text-center ring-1 transition hover:shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${stat[k]}`}>{num(c.n, c.bad)}<span className="text-xs font-medium text-slate-600">{c.label}</span></button>)}</div>
       <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100 bg-white/80">
         {items === null && <li className="px-3 py-3 text-xs text-slate-500">Loading…</li>}
         {items !== null && !important.length && <li className="px-3 py-3 text-sm text-emerald-700">Nothing urgent in your action list.</li>}
