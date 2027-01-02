@@ -17,7 +17,7 @@ export function checklistOf(task: PmOperationTask | null | undefined): PmOperati
       .map((item) => ({ text: item.text, done: Boolean(item.done) }));
   }
   const lines = (typeof task.description === 'string' ? task.description : '')
-    .split(/\r\n|\r|\n/).map((l) => l.trim().replace(/^[-*•]\s*/, '').trim()).filter(Boolean);
+    .split(/\\r\\n|\\r|\\n/).map((l) => l.trim().replace(/^[-*•]\\s*/, '').trim()).filter(Boolean);
   const title = typeof task.title === 'string' ? task.title.trim() : '';
   return (lines.length ? lines : (title ? [title] : [])).map((text) => ({ text, done: false }));
 }
@@ -25,7 +25,7 @@ export function checklistOf(task: PmOperationTask | null | undefined): PmOperati
 /** Keeps a line's tick while the checklist box is being edited. */
 export function editChecklist(previous: PmOperationCheck[], value: string): PmOperationCheck[] {
   const ticked = new Set(previous.filter((c) => c.done).map((c) => c.text.trim()));
-  return value.split('\n').map((text) => ({ text, done: ticked.has(text.trim()) }));
+  return value.split('\\n').map((text) => ({ text, done: ticked.has(text.trim()) }));
 }
 
 const localToday = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -89,11 +89,18 @@ export function HealthPill({ summary }: { summary: Summary }) {
   return <span title={summary.reason} className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${tones[summary.health].pill}`}>● {tones[summary.health].text}</span>;
 }
 
-export function ProgressBar({ summary }: { summary: Summary }) {
+export function ProgressBar({ summary, colorful = false }: { summary: Summary; colorful?: boolean }) {
   if (!summary.total) return null;
+  const colorfulFill = summary.health === 'off_track'
+    ? 'bg-gradient-to-r from-rose-500 via-orange-400 to-amber-400'
+    : summary.health === 'at_risk'
+      ? 'bg-gradient-to-r from-amber-400 via-orange-400 to-yellow-300'
+      : summary.health === 'done'
+        ? 'bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400'
+        : 'bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400';
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-    <div role="progressbar" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className="h-2 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-slate-200">
-      <div className={`h-full rounded-full transition-all ${summary.health ? tones[summary.health].bar : 'bg-indigo-500'}`} style={{ width: `${summary.percent}%` }}/>
+    <div role="progressbar" aria-label="Goal completion" aria-valuenow={summary.percent} aria-valuemin={0} aria-valuemax={100} className={`h-2.5 min-w-[8rem] flex-1 overflow-hidden rounded-full border border-white/70 shadow-inner ${colorful ? 'bg-gradient-to-r from-slate-200 via-indigo-100 to-amber-100' : 'bg-slate-200'}`}>
+      <div className={`h-full rounded-full transition-all duration-500 ${colorful ? colorfulFill : summary.health ? tones[summary.health].bar : 'bg-indigo-500'}`} style={{ width: `${summary.percent}%` }}/>
     </div>
     <span className="text-xs font-semibold text-slate-700">{summary.percent}% · {summary.done}/{summary.total}</span>
     {summary.health && summary.health !== 'done' && <span className="text-xs text-slate-500">{summary.reason}</span>}
